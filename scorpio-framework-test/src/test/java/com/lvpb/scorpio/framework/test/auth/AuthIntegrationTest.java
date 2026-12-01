@@ -22,9 +22,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @author lvpb
  */
 @SpringBootTest(classes = AuthTestApplication.class, properties = {
-        "spring.autoconfigure.exclude=com.baomidou.dynamic.datasource.spring.boot.autoconfigure.DynamicDataSourceAutoConfiguration",
+        "spring.autoconfigure.exclude=com.baomidou.dynamic.datasource.spring.boot.autoconfigure.DynamicDataSourceAutoConfiguration,org.redisson.spring.starter.RedissonAutoConfigurationV4",
         "scorpio.datasource.enabled=false",
         "scorpio.tenant.enabled=false",
+        "scorpio.file.enabled=false",
+        "scorpio.excel.enabled=false",
+        "scorpio.job.enabled=false",
         "scorpio.auth.permission-source=provider"
 })
 class AuthIntegrationTest {

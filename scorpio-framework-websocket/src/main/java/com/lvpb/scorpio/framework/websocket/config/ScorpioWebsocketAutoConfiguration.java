@@ -36,7 +36,7 @@ import java.util.stream.Stream;
 /**
  * websocket 模块自动装配（36 号 Q10 装配收口）。
  *
- * <p><b>装配链</b>：enabled 缺省 true → 会话注册表 → 认证器（<b>缺席
+ * <p><b>装配链</b>：{@code scorpio.websocket.enabled=true} 才装配 → 会话注册表 → 认证器（<b>缺席
  * 启动失败</b>——WEBSOCKET_AUTHENTICATOR_REQUIRED，连接无认证不可降级
  * fail-closed）→ 频道授权器（缺席 DENY_ALL 保守缺省——ROOM/DEVICE 拒绝）→
  * 路由器分级（RedissonClient 在场 → Redis 路由；缺席 → 本地路由+WARN
@@ -48,7 +48,7 @@ import java.util.stream.Stream;
 @Slf4j
 @AutoConfiguration
 @Import(ScorpioCoreConfiguration.class)
-@ConditionalOnProperty(prefix = WebsocketConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(prefix = WebsocketConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ScorpioWebsocketProperties.class)
 public class ScorpioWebsocketAutoConfiguration implements SmartInitializingSingleton {
 

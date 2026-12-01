@@ -38,10 +38,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
-import java.util.stream.Stream;
 
 /**
- * plugin 模块自动装配（38 号 Q7——协议层无条件+宿主层条件化+自知六维）。
+ * plugin 模块自动装配。模块总开关缺省关闭；打开后协议层装配，宿主层再按 host-enabled 条件化。
  *
  * <p><b>装配两层</b>（Q7 裁决）：</p>
  * <ul>
@@ -64,7 +63,7 @@ import java.util.stream.Stream;
 @Slf4j
 @AutoConfiguration
 @Import(ScorpioCoreConfiguration.class)
-@ConditionalOnProperty(prefix = PluginConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(prefix = PluginConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ScorpioPluginProperties.class)
 public class ScorpioPluginAutoConfiguration implements SmartInitializingSingleton {
 

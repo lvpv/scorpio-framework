@@ -55,7 +55,7 @@ import java.util.List;
 @Slf4j
 @AutoConfiguration
 @Import(ScorpioCoreConfiguration.class)
-@ConditionalOnProperty(prefix = OutboundConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(prefix = OutboundConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ScorpioOutboundProperties.class)
 public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingleton {
 

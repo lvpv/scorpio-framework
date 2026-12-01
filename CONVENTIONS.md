@@ -47,6 +47,16 @@
 - 零报错零警告
 - 测试方法英文驼峰 + 中文 Javadoc
 
-## 7. 一模块一验收（R14）
+## 7. 依赖白名单
+
+三方版本只在 `scorpio-framework-dependencies`。父 POM 不再单独钉 logback。
+
+构建期 `maven-enforcer-plugin` 要求 Java 21，并禁止 `mybatis-plus-spring-boot3-starter` 进入 classpath。
+
+直接依赖的收紧（Redis、Quartz、crypto 改为 optional）按 `docs/02-syntheses/19` 的 FR-1 进行。新增非 optional 依赖前先改那份白名单说明。
+
+L3 模块 outbound、websocket、plugin 缺省关闭，使用方必须写 `scorpio.<module>.enabled=true`。
+
+## 8. 一模块一验收（R14）
 
 契约测试绿 → `examples/generic-<module>` → `examples/lowcode-slice` → 下一模块。

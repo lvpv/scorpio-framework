@@ -14,9 +14,8 @@ import java.util.List;
  * 三表 append-only（无 del_flag 无 update——36 号决策⑨防篡改第一道），
  * 表结构归 system 层。</p>
  *
- * <p><b>缺席防线</b>：Store 缺席时模块不装配 + WARN（S-Degrade 家族——
- * 审计是增强非必需，不炸启动；编程式 API 调用时报
- * {@code LOG_STORE_UNAVAILABLE}）。</p>
+ * <p><b>缺席防线</b>：没有业务实现时装配 {@code Slf4jLogStore}，
+ * 审计打结构化日志并 WARN，不落库、不阻止启动。</p>
  *
  * @author lvpb
  */

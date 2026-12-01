@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.time.Duration;
 
 /**
- * plugin 配置面（38 号 Q7——三段全安全缺省：零配置起步即完整可用）。
+ * plugin 配置面。L3 能力，模块总开关缺省关闭。
  *
  * @author lvpb
  */
@@ -15,9 +15,9 @@ import java.time.Duration;
 public class ScorpioPluginProperties {
 
     /**
-     * 模块总开关（缺省 true）
+     * 模块总开关。缺省关闭，须显式 {@code scorpio.plugin.enabled=true}。
      */
-    private boolean enabled = true;
+    private boolean enabled = false;
 
     /**
      * 插件目录（描述+jar 的发现位置；host-enabled=auto 时扫描此目录）

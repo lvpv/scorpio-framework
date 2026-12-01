@@ -17,9 +17,9 @@ import java.util.List;
 public class ScorpioOutboundProperties {
 
     /**
-     * 模块总开关（缺省 true——L3 出站能力 opt-out；白名单控制另按场景级开关）
+     * 模块总开关。L3 能力，缺省关闭，须显式 {@code scorpio.outbound.enabled=true}。
      */
-    private boolean enabled = true;
+    private boolean enabled = false;
 
     /**
      * 未配置场景的缺省白名单控制档（Q1 裁决：WHITELIST-OFF 缺省免管——

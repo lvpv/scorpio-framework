@@ -20,9 +20,9 @@ import java.util.List;
 public class ScorpioWebsocketProperties {
 
     /**
-     * 模块总开关（缺省 true）
+     * 模块总开关。L3 能力，缺省关闭，须显式 {@code scorpio.websocket.enabled=true}。
      */
-    private boolean enabled = true;
+    private boolean enabled = false;
 
     /**
      * Netty 独立端口（36 号 Q2——MVC 18080 不动；缺省 18081）
