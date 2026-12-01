@@ -1,0 +1,113 @@
+server:
+  port: 18081
+spring:
+  application:
+    name: lowcode-slice
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+      - com.alibaba.druid.spring.boot4.autoconfigure.DruidDataSourceAutoConfigure
+  datasource:
+    dynamic:
+      primary: master
+      strict: true
+      datasource:
+        master:
+          url: jdbc:h2:mem:lowcode_slice_master;MODE=MySQL;DB_CLOSE_DELAY=-1
+          username: sa
+          password:
+          driver-class-name: org.h2.Driver
+        tenant_demo:
+          url: jdbc:h2:mem:lowcode_slice_tenant;MODE=MySQL;DB_CLOSE_DELAY=-1
+          username: sa
+          password:
+          driver-class-name: org.h2.Driver
+  flyway:
+    enabled: false
+  quartz:
+    job-store-type: jdbc
+    jdbc:
+      initialize-schema: always
+    properties:
+      org.quartz.scheduler.instanceName: lowcode-slice-job
+      org.quartz.jobStore.driverDelegateClass: org.quartz.impl.jdbcjobstore.StdJDBCDelegate
+      org.quartz.jobStore.tablePrefix: QRTZ_
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+scorpio:
+  datasource:
+    enabled: true
+    flyway:
+      enabled: false
+    defaults:
+      validation-query: SELECT 1
+  tenant:
+    enabled: true
+    multi-tenant: true
+    isolation-mode: FIELD
+    dev-header-resolver-enabled: true
+  auth:
+    enabled: true
+    global-check: false
+  crypto:
+    enabled: true
+  cache:
+    enabled: true
+  protection:
+    enabled: true
+  expression:
+    enabled: true
+  policy:
+    enabled: true
+  datapermission:
+    enabled: true
+    unconfigured-table-policy: DENY
+  mq:
+    enabled: true
+    transport: local
+    outbox:
+      enabled: false
+  log:
+    enabled: true
+    operation:
+      enabled: true
+  file:
+    enabled: true
+    simple-mode: true
+    local-storage-path: ${java.io.tmpdir}/scorpio-slice-file
+    endpoint-enabled: false
+  excel:
+    enabled: true
+    task-enabled: false
+    mask-enabled: false
+    permission-enabled: false
+  job:
+    enabled: true
+  trans:
+    enabled: true
+    cache-enabled: true
+    dict-store-enabled: false
+  oauth:
+    enabled: true
+    protocol-endpoint-enabled: true
+  sso:
+    enabled: true
+    protocol-endpoint-enabled: true
+    server:
+      enabled: true
+    client:
+      enabled: false
+  open:
+    enabled: true
+  outbound:
+    enabled: true
+    scene-default-policy-mode: WHITELIST_OFF
+  websocket:
+    enabled: true
+    port: 18182
+    path: /ws
+  plugin:
+    enabled: true
+    runtime:
+      host-enabled: false

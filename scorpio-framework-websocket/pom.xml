@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-websocket</artifactId>
+    <packaging>jar</packaging>
+    <name>Scorpio Framework Websocket</name>
+    <description>Netty 实时通道网关（016 段——独立端口 Netty 服务器[SmartLifecycle]/首帧认证租户 Principal/五频道订阅授权/跨实例路由[本地默认·Redis 在场升级 S-Degrade]/连接治理四限+背压水位/推送 SPI+指标；零表零 Store）</description>
+
+    <dependencies>
+        <!-- core 硬（上下文/异常/SmartLifecycle 基座） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-core</artifactId>
+        </dependency>
+
+        <!-- cache optional（36 号 Q1/Q7——在场得 Redis 路由[Redisson RTopic 发布订阅]
+             与跨实例会话索引；缺席降级本地路由单实例形态[宪法 S-Degrade 预裁]；
+             RedissonClient 经 redisson-spring-boot-starter compile 传递可达） -->
+        <!-- cache 硬依赖：RedisRealtimeRouter 编译期引用 Redisson -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-cache</artifactId>
+        </dependency>
+
+        <!-- Netty（36 号 Q2——SB 4.1.2 dependencies 内置 netty-bom 4.2.19.Final，
+             版本随 SB BOM 管理零新坐标；WebSocketServerProtocolHandler/
+             FrameAggregator 在 netty-codec-http[解包实证]） -->
+        <dependency>
+            <groupId>io.netty</groupId>
+            <artifactId>netty-codec-http</artifactId>
+        </dependency>
+
+        <!-- Spring Boot 基础 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Lombok（编译期注解处理器——模块级决策必须显式声明） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

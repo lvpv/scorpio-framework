@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-file</artifactId>
+    <packaging>jar</packaging>
+    <name>Scorpio Framework File</name>
+    <description>文件基础设施（013 段——对象存储抽象/元数据治理/秒传分片/多维统计/极简档）</description>
+
+    <dependencies>
+        <!-- core（上下文/异常/事件基建） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-core</artifactId>
+        </dependency>
+
+        <!-- crypto 硬（31 号 Q3——存储密钥 FPC1 解密） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-crypto</artifactId>
+        </dependency>
+
+        <!-- web optional（31 号 Q1——endpoint 门控形态的传输端点） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-web</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- AWS SDK v2 s3 单件（31 号 Q10——S3 兼容三协议；optional：local-only 部署零 AWS 依赖） -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- Spring Boot 基础 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Lombok（编译期注解处理器——模块级决策必须显式声明） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

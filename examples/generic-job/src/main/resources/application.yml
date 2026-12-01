@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: generic-job
+  datasource:
+    url: jdbc:h2:mem:generic_job;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  quartz:
+    job-store-type: jdbc
+    jdbc:
+      initialize-schema: always
+    properties:
+      org.quartz.scheduler.instanceName: generic-job
+      org.quartz.jobStore.driverDelegateClass: org.quartz.impl.jdbcjobstore.StdJDBCDelegate
+      org.quartz.jobStore.tablePrefix: QRTZ_
+
+scorpio:
+  job:
+    enabled: true
+  protection:
+    enabled: true
+  cache:
+    enabled: true

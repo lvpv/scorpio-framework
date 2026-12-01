@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: generic-outbound
+scorpio:
+  cache:
+    enabled: true
+  protection:
+    enabled: true
+  crypto:
+    enabled: true
+  outbound:
+    enabled: true
+    scene-default-policy-mode: WHITELIST_OFF

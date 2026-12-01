@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-sso</artifactId>
+    <name>Scorpio Framework SSO</name>
+    <description>Scorpio 会话传播门模块（L2，21 号规格）—— SSO Server（/sso/* 协议端点：auth/doLogin/signout/pushS 四端点经 SaSsoServerProcessor.dister 分发）/ SSO Client（login/logout/pushC/logoutCall——ticketResultHandle 桥接管登录走 scorpio 会话协议：复合 loginId + Session 预载）/ SsoClientProvider SPI（DB 化接入方注册表——官方 clients 仅 yml/代码注册的 scorpio 必做差异项）/ 三模式全支持默认模式三（isHttp——跨 Redis 前后端分离最通用）/ 推送同步管道（message-push 机制 + SsoMessageHandler SPI）。与 oauth 分家（06 号裁决 3）：信任边界内会话传播 ≠ 跨边界委托授权。依赖：auth 硬（doLoginHandle 桥登录门面，三层登录统一）+ sa-token-sso。</description>
+
+    <dependencies>
+        <!-- auth（doLoginHandle 桥 AuthFacade——三层登录统一引擎；边界单向永不反向） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-auth</artifactId>
+        </dependency>
+
+        <!-- Sa-Token SSO 组件（1.46 双 Processor/双 Strategy/双 Config 实证 API 面；
+             配置绑定由官方 SaSsoBeanRegister 自动装配——sa-token.sso-server.* / sa-token.sso-client.* 直配零透传） -->
+        <dependency>
+            <groupId>cn.dev33</groupId>
+            <artifactId>sa-token-sso</artifactId>
+        </dependency>
+
+        <!-- Sa-Token SSO HTTP 通道（P1-1 修复补齐：模式三 isHttp 为缺省模式，
+             checkTicket 走 HTTP 校验——无此插件抛 NotImplException[2026-11-01
+             example-sso 实测踩坑，BOM 已预登记 1.46.0 但全工程零消费]；compile
+             依赖——协议端点例外语义，sso 的存在意义即跨端会话校验） -->
+        <dependency>
+            <groupId>cn.dev33</groupId>
+            <artifactId>sa-token-rest-client</artifactId>
+        </dependency>
+
+        <!-- Spring Boot 基础（auto-configure 注解体系） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- spring-webmvc（/sso/* 协议端点编译面——STS 协议端点例外，与 oauth /oauth2/* 同性质；
+             provided：模块不强依赖 web 容器形态，运行期由业务 starter-web 提供 -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

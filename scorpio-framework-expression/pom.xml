@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-expression</artifactId>
+    <packaging>jar</packaging>
+    <name>Scorpio Framework Expression</name>
+    <description>安全表达式与公式执行底座（015 段——Aviator 沙箱[空类白名单+禁六 Feature+真超时]/变量白名单编译期校验/函数代码 SPI/依赖 DAG/STRICT-LENIENT 双模式；全模块最干净依赖面：core 硬 + Aviator 纯独立 jar，零表零 Store）</description>
+
+    <dependencies>
+        <!-- core 硬（上下文/异常——35 号 Q1 裁决：其余全零） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-core</artifactId>
+        </dependency>
+
+        <!-- Aviator（35 号 Q2——单引擎；纯独立 jar 零传递负担[双层评审实证]；
+             BOM 钉 5.4.4） -->
+        <dependency>
+            <groupId>com.googlecode.aviator</groupId>
+            <artifactId>aviator</artifactId>
+        </dependency>
+
+        <!-- Spring Boot 基础 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Lombok（编译期注解处理器——模块级决策必须显式声明） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

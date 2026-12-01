@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-id</artifactId>
+    <packaging>jar</packaging>
+    <name>Scorpio Framework Id</name>
+    <description>ID 生成适配与治理层（018 段——CosId 5.0 引擎让渡[算法/租约/号段/窗口唯一性]；ScorpioIdService 自有门面[对冲核心依赖可替换性]/MP ASSIGN_ID 桥/DynamicSegmentRegistry 动态 bizKey/SequenceFormatter 单号格式化；JDBC store 唯一正选[Redis 排除——持久化红线]）</description>
+
+    <dependencies>
+        <!-- core 硬（上下文/异常——门面与治理的基座） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-core</artifactId>
+        </dependency>
+
+        <!-- CosId（37 号修订版——引擎让渡；starter 仅引 core+autoconfigure 零传递） -->
+        <dependency>
+            <groupId>me.ahoo.cosid</groupId>
+            <artifactId>cosid-spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- CosId JDBC store（租约+号段的存储协调——业务侧执行
+             schema-<dialect>.sql；MySQL ≥8.4 承诺线/8.0 过 TCK 登记风险） -->
+        <dependency>
+            <groupId>me.ahoo.cosid</groupId>
+            <artifactId>cosid-store-jdbc</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- mybatis optional（MP 桥唯一下沉点——ScorpioIdentifierGenerator） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-mybatis</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- Spring Boot 基础 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Lombok（编译期注解处理器——模块级决策必须显式声明） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

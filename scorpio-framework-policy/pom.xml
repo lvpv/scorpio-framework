@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-policy</artifactId>
+    <name>Scorpio Framework Policy</name>
+    <description>Scorpio 策略解析模块（007 段——26 号规格）：接口级访问策略"一次解析、多处共读"共享基础设施。五维度（AUTH 鉴权/TENANT 租户隔离/RATE_LIMIT 接口级 QPS/ENCRYPT 加密预留位/LOG 日志预留位）；三态数据模型（INHERIT/ENABLE/DISABLE——DB 只存覆盖行零表依赖，PolicyStore SPI 归业务 system 实现）；PolicyFilter 请求级一次解析→RequestPolicyContext ThreadLocal→auth/tenant/crypto/log/protection 五模块共读；内存快照+RTopic 跨实例广播+定时校准（cache 三通道样板）；Ant 匹配+通配安全红线（/** 免登录硬拦——forge 坑①⑪ 免疫）；contextPath 归一化一次（forge 坑⑦ 免疫）。</description>
+
+    <dependencies>
+        <!-- core 契约（上下文/异常体系） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-core</artifactId>
+        </dependency>
+
+        <!-- cache 模块（RTopic 广播跨实例刷新——可选消费，无 Redis=单实例模式） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-cache</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- Spring Boot 基础 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Web provided（PolicyFilter 编译面——无 web 部署快照/解析编程面仍可用） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

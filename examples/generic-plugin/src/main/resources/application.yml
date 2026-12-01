@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: generic-plugin
+scorpio:
+  job:
+    enabled: false
+  plugin:
+    enabled: true
+    runtime:
+      host-enabled: false

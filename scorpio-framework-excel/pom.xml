@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-excel</artifactId>
+    <packaging>jar</packaging>
+    <name>Scorpio Framework Excel</name>
+    <description>导入导出任务引擎（014 段——Fesod 流式引擎/注册式数据源/持久化任务/文件中心产物/公式防护）</description>
+
+    <dependencies>
+        <!-- core（上下文/异常/事件基建） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-core</artifactId>
+        </dependency>
+
+        <!-- file 硬（32 号 G1 回填——产物存储/源文件读取是能力本体） -->
+        <!-- 路线B 依赖解耦：file 降 optional——excel 业务面只依赖自有 ExcelFileChannel SPI，
+             file 在场由装配桥实现（@ConditionalOnClass），缺席时任务档 fail-fast 指引引入 -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-file</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- crypto 硬（ExcelCellFormatter 编译/运行均引用 DesensitizeService；
+             mask 关闭时 ObjectProvider 可空降级原值，但类必须在 classpath） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-crypto</artifactId>
+        </dependency>
+
+        <!-- Fesod 引擎（32 号 Q2——单实现不 SPI；BOM 钉 2.1.0-incubating） -->
+        <dependency>
+            <groupId>org.apache.fesod</groupId>
+            <artifactId>fesod-sheet</artifactId>
+        </dependency>
+
+        <!-- Spring Boot 基础 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Lombok（编译期注解处理器——模块级决策必须显式声明） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

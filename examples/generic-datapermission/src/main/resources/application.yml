@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: generic-datapermission
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+      - com.alibaba.druid.spring.boot4.autoconfigure.DruidDataSourceAutoConfigure
+scorpio:
+  datapermission:
+    enabled: true
+    unconfigured-table-policy: DENY
+  mybatis:
+    enabled: false

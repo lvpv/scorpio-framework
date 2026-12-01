@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-trans</artifactId>
+    <packaging>jar</packaging>
+    <name>Scorpio Framework Trans</name>
+    <description>展示值翻译编排器（017 段——注解声明/对象图扫描/批量任务收集/三类 Provider SPI/缓存/治理协作/字典官方两表）</description>
+
+    <dependencies>
+        <!-- core 硬（上下文/异常/PageResult——翻译编排基座） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-core</artifactId>
+        </dependency>
+
+        <!-- cache 硬依赖：AutoConfiguration 编译期引用 CacheClient，optional 会 CNFE -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-cache</artifactId>
+        </dependency>
+
+        <!-- crypto 硬依赖：TranslationService 编译期引用 DesensitizeService，optional 会 CNFE -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-crypto</artifactId>
+        </dependency>
+
+        <!-- excel optional（Q9-Ext——G4 桥接 TransDictProviderAdapter 编译可见；
+             业务不同时引 excel 时不传递；mybatis 模块先例第三次） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-excel</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- AspectJ（@TranslateResult 切面——SB 4.1.2 无 starter-aop，
+             直依 aspectjweaver 同 protection/datapermission 实证姿势） -->
+        <dependency>
+            <groupId>org.aspectj</groupId>
+            <artifactId>aspectjweaver</artifactId>
+        </dependency>
+        <!-- TransactionalEventListener（字典变更 AFTER_COMMIT 清缓存） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
+
+        <!-- Spring Boot 基础 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Lombok（编译期注解处理器——模块级决策必须显式声明） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

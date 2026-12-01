@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-open</artifactId>
+    <packaging>jar</packaging>
+    <name>Scorpio Framework Open</name>
+    <description>开放接口安全接入内核（010 段——@OpenApi 声明 + 签名/防重放/调用方限流编排 + Idempotency-Key 幂等 + 动态策略 SPI + 审计事件）</description>
+
+    <dependencies>
+        <!-- core（EventBus/DomainEvent 审计事件 + 上下文 + 异常基座） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-core</artifactId>
+        </dependency>
+
+        <!-- web（Filter 序基建——防线编排载体） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-web</artifactId>
+        </dependency>
+
+        <!-- protection 硬（28 号 Q2/Q5 复用纪律：SignatureService 验签+防重放、
+             RateLimitService 调用方配额、SignAppCredentials 凭据档案） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-protection</artifactId>
+        </dependency>
+
+        <!-- auth optional（28 号 Q7/P2-⑨：ApiKeyResolver 身份同轨——缺席时凭据即身份降级） -->
+        <!-- auth 硬依赖：装配期可能引用 ApiKeyResolver 类名；optional 易 CNFE -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-auth</artifactId>
+        </dependency>
+
+        <!-- mq optional（28 号 Q6：审计 RELIABLE 事件——缺席时审计降级 slf4j 双轨） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-mq</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- Spring Boot 基础（自动装配注解体系 + AOP 切面） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+    <!-- spring-webmvc（P2 清理：经 web 硬依赖 starter-web 传递，免冗余声明） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-aspects</artifactId>
+        </dependency>
+
+        <!-- Lombok（编译期注解处理器——模块级决策必须显式声明） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

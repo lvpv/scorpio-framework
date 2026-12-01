@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: generic-websocket
+  autoconfigure:
+    exclude:
+      - org.redisson.spring.starter.RedissonAutoConfigurationV2
+scorpio:
+  cache:
+    enabled: false
+  websocket:
+    enabled: true
+    port: 18181
+    path: /ws

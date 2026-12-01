@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-outbound</artifactId>
+    <packaging>jar</packaging>
+    <name>Scorpio Framework Outbound</name>
+    <description>受控出站出口（011 段——白名单/SSRF/DNS 重绑定防线/场景化 OkHttp/熔断隔离/出站审计/镜像签名）</description>
+
+    <dependencies>
+        <!-- core（上下文/异常/事件基建） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-core</artifactId>
+        </dependency>
+
+        <!-- protection 硬（29 号 Q7/Q9 复用纪律：签名生成面算法核心/熔断域/限流内核） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-protection</artifactId>
+        </dependency>
+
+        <!-- crypto 硬（29 号 Q7：secret 经 FPC1 解密——02 号基线） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-crypto</artifactId>
+        </dependency>
+
+        <!-- mq optional（29 号 Q6：出站审计 RELIABLE 事件——缺席 slf4j 双轨降级） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-mq</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- cache optional（Redisson 底座：熔断跨实例态/白名单快照广播——protection 已硬引，
+             此处显式声明传递语义） -->
+        <!-- cache 硬依赖：熔断/快照广播编译期引用 Redisson/CacheClient -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-cache</artifactId>
+        </dependency>
+
+        <!-- OkHttp 5.x（29 号 Q2——KMP 结构必须用 -jvm 坐标） -->
+        <dependency>
+            <groupId>com.squareup.okhttp3</groupId>
+            <artifactId>okhttp-jvm</artifactId>
+        </dependency>
+
+        <!-- Spring Boot 基础（自动装配注解体系） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Lombok（编译期注解处理器——模块级决策必须显式声明） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

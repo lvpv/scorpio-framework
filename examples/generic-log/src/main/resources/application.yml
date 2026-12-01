@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: generic-log
+  main:
+    web-application-type: servlet
+
+server:
+  port: 0
+
+scorpio:
+  log:
+    enabled: true
+    operation:
+      enabled: true

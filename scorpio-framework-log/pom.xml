@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-log</artifactId>
+    <packaging>jar</packaging>
+    <name>Scorpio Framework Log</name>
+    <description>操作/登录/安全三类日志的采集与投递层（023 段——@OperationLog 注解切面[默认零 payload 红线+显式声明脱敏快照]/LogMasker 三层脱敏/三投递模式[SYNC+ASYNC 有界队列批量+RELIABLE Outbox]/auth 四事件监听/LogStore SPI 零表归 system）</description>
+
+    <dependencies>
+        <!-- core 硬（上下文/异常/JsonUtils/DomainEvent/IpRegionParser） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-core</artifactId>
+        </dependency>
+
+        <!-- web 硬（39 号 Q1+评审纠偏——LogRequestCollector 从
+             HttpServletRequest 直取六件；log 与 plugin 同为依赖 web 的两模块） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-web</artifactId>
+        </dependency>
+
+        <!-- mq optional（39 号 Q4——RELIABLE 投递通道；缺席降级 ASYNC+WARN
+             [宪法"mq 不在自动降级"的 scorpio 化：降档不降功能]） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-mq</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- crypto optional（Q3——@LogMask 的 PHONE/EMAIL 等规则族复用
+             DesensitizeService[框架复用纪律第三次]；缺席降级字段名黑名单单层） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-crypto</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- auth optional（39 号 Q5——登录日志监听 auth 四事件
+             [LoginSuccess/LoginFailure/UserLogout/UserKickout]；
+             在场监听缺席不装——批 4 集成期补批 0 漏列） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-auth</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- 事务同步 / REQUIRES_NEW 独立投递（切面无事务现场兜底） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
+
+        <!-- AspectJ（操作日志切面——第五次实证姿势） -->
+        <dependency>
+            <groupId>org.aspectj</groupId>
+            <artifactId>aspectjweaver</artifactId>
+        </dependency>
+
+        <!-- Spring Boot 基础 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Lombok（编译期注解处理器——模块级决策必须显式声明） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

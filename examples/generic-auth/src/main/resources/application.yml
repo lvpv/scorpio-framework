@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: generic-auth
+server:
+  port: 18084
+scorpio:
+  auth:
+    enabled: true
+    global-check: false
+  tenant:
+    enabled: false

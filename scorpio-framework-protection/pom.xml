@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-protection</artifactId>
+    <name>Scorpio Framework Protection</name>
+    <description>Scorpio 防护模块（006 段——25 号规格）：五域统一内核——幂等防重（@Idempotent 三策略 + Lua Token 状态机）/ 业务互斥（@Lock + watchdog 纪律）/ 限流（@RateLimit + 桶 digest 治理）/ 签名验签（三形态：per-path 域 + @Signature + 材料化门面；六要素签名串 + HMAC + 身份链注入）/ 防重放（nonce SETNX TTL=2×窗）。fail 语义矩阵：正确性 fail-closed / 性能 fail-open / 单实例降级本地。三消费面：任意接口开放（本模块）/ openapi 能力平台（L3）/ outbound（L3）。不引 lock4j（显式租约语义分歧）与 sa-token-sign（全局 Filter 撞 22 号红线）。</description>
+
+    <dependencies>
+        <!-- core 契约（上下文/异常体系——key 预置变量三源） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-core</artifactId>
+        </dependency>
+
+        <!-- cache 模块（06 号宪法：RedissonClient 在场 + KV 直通——nonce 存储/Redis 基础设施） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-cache</artifactId>
+        </dependency>
+        <!-- Spring Boot 基础（自动装配注解体系） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- AOP（四注解切面） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-aspects</artifactId>
+        </dependency>
+
+        <!-- Web MVC provided（签名 Interceptor 注册需 WebMvcConfigurer——在 spring-webmvc 包
+             而非 spring-web（评审修正）；auth 的 servlet provided 同款姿势，无 web 部署
+             防护内核编程面仍可用） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

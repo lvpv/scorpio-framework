@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: generic-expression
+scorpio:
+  expression:
+    enabled: true

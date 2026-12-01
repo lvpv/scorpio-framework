@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-mq</artifactId>
+    <packaging>jar</packaging>
+    <name>Scorpio Framework MQ</name>
+    <description>事件基础设施（008 段——EventBus 实现 + 事务 Outbox + 聚合序号 + RTopic 广播 + 三 Transport）</description>
+
+    <dependencies>
+        <!-- core（EventBus/DomainEvent/Registry/ContextSnapshot 契约 + 异常基座） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-core</artifactId>
+        </dependency>
+
+        <!-- B-5 裁决（m22265）：store.mybatis 整体删除——OutboxStore 纯 SPI 归能力中心实现；
+             表结构（jar 内 scorpio-mq/scorpio-event-tables.sql）随 jar 供同源参照 -->
+
+        <!-- cache 模块（optional——Redisson 底座：BROADCAST RTopic + redis Stream Transport；
+             缺席时广播降级本地一发、Transport 不可选 redis（26 号 Q6 裁决） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-cache</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- RocketMQ 原生客户端（optional——queue.type=rocketmq 的 Transport 实现；
+             不用 spring-boot-starter（规避 SB4 版本兼容风险），原生 Producer/Consumer 生命周期自管 -->
+        <dependency>
+            <groupId>org.apache.rocketmq</groupId>
+            <artifactId>rocketmq-client</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- 事务同步/独立事务（REQUIRES_NEW） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
+
+        <!-- Spring Boot 基础（自动装配注解体系） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Lombok（编译期注解处理器——模块级决策必须显式声明） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

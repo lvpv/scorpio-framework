@@ -1,0 +1,225 @@
+package com.lvpb.scorpio.framework.log.config;
+
+import cn.hutool.core.util.ObjectUtil;
+import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
+import com.lvpb.scorpio.framework.core.event.EventBus;
+import com.lvpb.scorpio.framework.core.util.VersionUtils;
+import com.lvpb.scorpio.framework.log.aspect.OperationLogAspect;
+import com.lvpb.scorpio.framework.log.delivery.AsyncBatchDelivery;
+import com.lvpb.scorpio.framework.log.delivery.LogDelivery;
+import com.lvpb.scorpio.framework.log.delivery.LogDeliveryRouter;
+import com.lvpb.scorpio.framework.log.delivery.ReliableDelivery;
+import com.lvpb.scorpio.framework.log.delivery.SyncDelivery;
+import com.lvpb.scorpio.framework.log.listener.AuthEventListener;
+import com.lvpb.scorpio.framework.log.service.LogService;
+import com.lvpb.scorpio.framework.log.spi.LogStore;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+
+import java.util.List;
+
+/**
+ * log 模块自动装配（39 号 Q7——Store 缺席防线+三段条件装配+自知五维）。
+ *
+ * <p><b>模块总开关</b>（P0-2 修复补齐）：类级 scorpio.log.enabled 缺省 true
+ * ——与三段子开关（operation/login/security）形成两层结构，模块级 opt-out
+ * 可达（能力按独立开关分档宪法）。</p>
+ *
+ * <p><b>Store 缺席防线</b>（S-Degrade 家族）：log 的存在意义是写存储——
+ * 核心件（投递器/切面/监听器/LogService）全部 {@code @ConditionalOnBean(LogStore)}
+ * 挂防线，Store 缺席时零装配 + WARN（审计是增强非必需，不炸启动——与
+ * websocket 认证器缺席同族；编程式调用由调用方感知）。Store Bean 由
+ * 业务或 system 官方 mybatis 实现注册（业务 Bean 恒优先——注册于用户
+ * 配置期，恒先于 AutoConfiguration 处理，条件判定可靠）。</p>
+ *
+ * <p><b>三段条件装配</b>：切面随 operation.enabled / 监听器随 login.enabled
+ * + auth 在场（@ConditionalOnClass）/ LogService 随 security.enabled——
+ * 开关是启动期装配决策（改配置需重启），缺省全开零负担起步。</p>
+ *
+ * <p><b>RELIABLE 装配</b>：EventBus Bean 在场（mq 模块装配且启用）才注册
+ * ReliableDelivery——缺席时 Router 的 RELIABLE 路由落空降级 ASYNC
+ * （Q4"降档不降功能"）。</p>
+ *
+ * @author lvpb
+ */
+@Slf4j
+@AutoConfiguration
+@Import(ScorpioCoreConfiguration.class)
+@ConditionalOnProperty(prefix = "scorpio.log", name = "enabled", matchIfMissing = true)
+@EnableConfigurationProperties(ScorpioLogProperties.class)
+public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
+
+    private final ApplicationContext applicationContext;
+    private final ScorpioLogProperties properties;
+
+    /**
+     * 构造注入。
+     *
+     * @param applicationContext 应用上下文（自知面读取 Bean 在场态）
+     * @param properties         配置面
+     */
+    public ScorpioLogAutoConfiguration(ApplicationContext applicationContext,
+                                       ScorpioLogProperties properties) {
+        this.applicationContext = applicationContext;
+        this.properties = properties;
+    }
+
+    // ==================== 投递器（Store 在场即装） ====================
+
+    /**
+     * 同步投递器（SYNC——业务线程直写）。
+     *
+     * @param store 存储实现
+     * @return 投递器
+     */
+    @Bean
+    @ConditionalOnBean(LogStore.class)
+    @ConditionalOnMissingBean(SyncDelivery.class)
+    public SyncDelivery syncDelivery(LogStore store) {
+        return new SyncDelivery(store);
+    }
+
+    /**
+     * 异步批量投递器（ASYNC 缺省档——有界队列+批量+满降级同步）。
+     *
+     * @param store      存储实现
+     * @param properties 配置面（async 段）
+     * @return 投递器
+     */
+    @Bean
+    @ConditionalOnBean(LogStore.class)
+    @ConditionalOnMissingBean(AsyncBatchDelivery.class)
+    public AsyncBatchDelivery asyncBatchDelivery(LogStore store, ScorpioLogProperties properties) {
+        return new AsyncBatchDelivery(store, properties);
+    }
+
+    /**
+     * 可靠投递器（RELIABLE——Store 与 mq EventBus 双在场才装；缺席由 Router
+     * 降级 ASYNC。批 8 自评审补 LogStore 条件：Store 缺席时全部件不装配，
+     * 避免 Router 缺席而 ReliableDelivery 孤立在场的自知面失真）。
+     *
+     * @param eventBus 事件总线（mq 的 SpringEventBus）
+     * @return 投递器
+     */
+    @Bean
+    @ConditionalOnBean({LogStore.class, EventBus.class})
+    @ConditionalOnMissingBean(ReliableDelivery.class)
+    public ReliableDelivery reliableDelivery(EventBus eventBus) {
+        return new ReliableDelivery(eventBus);
+    }
+
+    // ==================== 路由与消费面 ====================
+
+    /**
+     * 投递路由器（DEFAULT 解析+目标缺席降级——切面/监听器/LogService 共用）。
+     *
+     * @param properties  配置面
+     * @param deliveries  在场投递器列表（Spring 自动收集）
+     * @return 路由器
+     */
+    @Bean
+    @ConditionalOnBean(LogStore.class)
+    @ConditionalOnMissingBean(LogDeliveryRouter.class)
+    public LogDeliveryRouter logDeliveryRouter(ScorpioLogProperties properties,
+                                               List<LogDelivery> deliveries) {
+        return new LogDeliveryRouter(properties, deliveries);
+    }
+
+    /**
+     * 操作日志切面（@OperationLog——operation.enabled 控制，缺省 true）。
+     *
+     * @param properties 配置面
+     * @param router     投递路由器
+     * @return 切面
+     */
+    @Bean
+    @ConditionalOnBean(LogStore.class)
+    @ConditionalOnProperty(prefix = "scorpio.log.operation", name = "enabled",
+            havingValue = "true", matchIfMissing = true)
+    @ConditionalOnMissingBean(OperationLogAspect.class)
+    public OperationLogAspect operationLogAspect(ScorpioLogProperties properties,
+                                                 LogDeliveryRouter router,
+                                                 org.springframework.beans.factory.ObjectProvider<org.springframework.transaction.PlatformTransactionManager> transactionManagerProvider) {
+        return new OperationLogAspect(properties, router,
+                transactionManagerProvider.getIfAvailable());
+    }
+
+    /**
+     * 登录日志监听器（auth 四事件——auth optional 在场+login.enabled 控制）。
+     *
+     * <p>注：类在场条件用 name 字符串形式（项目四模块先例[CONVENTIONS §9]——
+     * 装配类字节码零 auth 类引用，类加载安全；AuthEventListener 本体的
+     * 实例化发生在条件评估通过后，签名引用 auth 事件类安全）。</p>
+     *
+     * @param properties 配置面
+     * @param router     投递路由器
+     * @return 监听器
+     */
+    @Bean
+    @ConditionalOnBean(LogStore.class)
+    @ConditionalOnClass(name = "com.lvpb.scorpio.framework.auth.event.AuthLoginSuccessEvent")
+    @ConditionalOnProperty(prefix = "scorpio.log.login", name = "enabled",
+            havingValue = "true", matchIfMissing = true)
+    @ConditionalOnMissingBean(AuthEventListener.class)
+    public AuthEventListener authEventListener(ScorpioLogProperties properties,
+                                               LogDeliveryRouter router) {
+        return new AuthEventListener(properties, router);
+    }
+
+    /**
+     * 日志编程式服务（安全日志首期写入面——security.enabled 控制）。
+     *
+     * @param properties 配置面
+     * @param router     投递路由器
+     * @return 服务
+     */
+    @Bean
+    @ConditionalOnBean(LogStore.class)
+    @ConditionalOnProperty(prefix = "scorpio.log.security", name = "enabled",
+            havingValue = "true", matchIfMissing = true)
+    @ConditionalOnMissingBean(LogService.class)
+    public LogService logService(ScorpioLogProperties properties, LogDeliveryRouter router) {
+        return new LogService(properties, router);
+    }
+
+    // ==================== 自知（五维） ====================
+
+    /**
+     * 自知五维（装配收口）：三段开关/Store 形态/投递形态/队列参数/脱敏状态。
+     */
+    @Override
+    public void afterSingletonsInstantiated() {
+        LogStore store = applicationContext.getBeanProvider(LogStore.class).getIfAvailable();
+        if (ObjectUtil.isNull(store)) {
+            log.warn("[scorpio][log] LogStore SPI 缺席——日志核心件未装配（@OperationLog 注解/登录监听/"
+                    + "recordSecurity 均静默跳过）；请实现 LogStore SPI 或引入 system 层官方实现");
+            return;
+        }
+        boolean reliablePresent = ObjectUtil.isNotNull(
+                applicationContext.getBeanProvider(EventBus.class).getIfAvailable());
+        boolean operationEnabled = properties.getOperation().isEnabled();
+        boolean loginEnabled = properties.getLogin().isEnabled();
+        boolean securityEnabled = properties.getSecurity().isEnabled();
+        log.info("[scorpio][log] {} 装配完成——Store: {} | 三段开关: operation={} login={} security={} | "
+                        + "投递形态: SYNC+ASYNC 恒在, RELIABLE {}（缺席时 RELIABLE 路由降级 ASYNC） | "
+                        + "队列: 容量 {} 批量 {} 间隔 {}ms | 脱敏: {}（字段名黑名单红线恒生效不可关）",
+                VersionUtils.resolveRevision(ScorpioLogAutoConfiguration.class),
+                store.getClass().getSimpleName(),
+                operationEnabled, loginEnabled, securityEnabled,
+                reliablePresent ? "在场（Outbox 可靠）" : "缺席（mq 未引入）",
+                properties.getAsync().getQueueCapacity(),
+                properties.getAsync().getBatchSize(),
+                properties.getAsync().getFlushInterval().toMillis(),
+                properties.getMask().isEnabled() ? "开（@LogMask 注解层生效）" : "关（仅黑名单单层）");
+    }
+}

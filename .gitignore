@@ -1,0 +1,13 @@
+target/
+*.class
+*.jar
+.flattened-pom.xml
+.idea/
+*.iml
+.DS_Store
+.classpath
+.project
+.settings/
+
+# 后台任务注册表与临时产物
+/.temp/

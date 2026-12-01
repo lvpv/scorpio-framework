@@ -1,0 +1,5 @@
+# SB 4 实测：EnvironmentPostProcessor 接口自 org.springframework.boot.env 迁移至
+# org.springframework.boot（SB 4 自身构件即用此键注册），旧键仅作废弃兼容加载。
+# Druid 兜底退让时序早于容器初始化，详见 DruidFallbackEnvironmentPostProcessor。
+org.springframework.boot.EnvironmentPostProcessor=\
+com.lvpb.scorpio.framework.datasource.config.DruidFallbackEnvironmentPostProcessor

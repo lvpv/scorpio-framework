@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: generic-open
+server:
+  port: 18092
+scorpio:
+  auth:
+    enabled: true
+    global-check: false
+  cache:
+    enabled: true
+  protection:
+    enabled: true
+  open:
+    enabled: true
+  tenant:
+    enabled: false
+sa-token:
+  token-name: Authorization
+  is-read-header: true
+  is-read-cookie: false

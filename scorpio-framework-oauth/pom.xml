@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-oauth</artifactId>
+    <name>Scorpio Framework OAuth</name>
+    <description>Scorpio 委托授权协议门模块（L3，18 号规格——2026-11-01 纯化：SSO 分家后仅 OAuth2-Server）—— OAuth2-Server（协议端点例外：RFC 6749/7009 标准路径启用即注册 + Strategy 三回调桥）/grant 三 Handler（Password 重写+SmsCode+Social）/OIDC（id_token JWT 由 sa-token-oauth2 自带 jwt 支撑）/OpenId 双路线（DB 随机串推荐 + hash 兜底）/三层身份（OpenId/UnionId subjectId 对齐官方）。纯化裁决（06 号裁决 3）：ApiKey 迁 auth（机器身份）、SSO 迁 scorpio-framework-sso（会话传播门）——oauth=跨边界委托授权单组件。协议端点例外：路径由公开协议规定。依赖：auth 硬（17 号边界裁定单向）+ sa-token-oauth2。</description>
+
+    <dependencies>
+        <!-- auth（17 号边界裁定：协议门建立在登录引擎上，单向永不反向） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-auth</artifactId>
+        </dependency>
+
+        <!-- Sa-Token OAuth2 协议（18 号 Q-O01 查证：传递 core+jwt(OIDC)+sign——全家族内部） -->
+        <dependency>
+            <groupId>cn.dev33</groupId>
+            <artifactId>sa-token-oauth2</artifactId>
+        </dependency>
+
+        <!-- sa-token-sso 已迁 scorpio-framework-sso（06 号裁决 3：SSO 分家——会话传播门独立模块）；
+             sa-token-apikey 已迁 scorpio-framework-auth（机器身份归身份引擎——迁移漏删清理） -->
+
+        <!-- Spring Boot 基础（auto-configure 注解体系） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- servlet API（Filter 编译面——provided） -->
+        <!-- spring-webmvc（/oauth2/* 协议端点编译面——RFC 端点例外落地，18 号 v1.1；
+             provided：模块不强依赖 web 容器形态，运行期由业务 starter-web 提供
+             （同 auth 模块 SaInterceptor 挂载的 provided 模式） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

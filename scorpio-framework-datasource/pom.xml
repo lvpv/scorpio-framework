@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-datasource</artifactId>
+    <name>Scorpio Framework Datasource</name>
+    <description>Scorpio 多源治理模块（L2，15 号规格）—— 动态数据源（dynamic-ds 4.6.0 引入即得）/动态驱动加载（DriverLoader+DriverShim，信创库现场零发版接入）/驱动准入白名单（运行时注册表，空即放行配置即执法）/方言家族（六库含 DM·Kingbase，Registry 双通道可扩展）/多库迁移编排（主源 SB 原生、非主源逐库）/通用切库原语（Scope 事务边界防护+TaskDecorator 异步保持）。仅依赖 core，与 mybatis 平行（容器 DataSource Bean 契约协作）；单库项目不需要引入。依赖白名单：core、dynamic-datasource boot4、flyway-core；禁 Servlet/Redis/Sa-Token/Security。</description>
+
+    <dependencies>
+        <!-- core 契约（L2 仅依赖 core；CONVENTIONS 1.5：白名单传递物免声明） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-core</artifactId>
+        </dependency>
+
+        <!-- 动态数据源全家（引入即获得 @DS/分组/懒加载/故障转移原生能力；
+             传递 mybatis-spring 4.0.0 已由 BOM 钉 4.1.0 仲裁覆盖——15 号 Q-D02） -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>dynamic-datasource-spring-boot4-starter</artifactId>
+        </dependency>
+
+        <!-- MP 注解包（纯枚举/注解零传递）：方言家族的 DbType 对齐载体（15 号 Q-D07——
+             方言与 MP 分页方言同源不造第二套枚举） -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-annotation</artifactId>
+        </dependency>
+
+        <!-- Druid 池（Creator 双路构建：预置 setDriverClassName / 动态 setDriver(Shim)——15 号 Q-D04；
+             与 mybatis 模块同坐标同版本，BOM 已管理） -->
+        <dependency>
+            <groupId>com.alibaba</groupId>
+            <artifactId>druid-spring-boot-4-starter</artifactId>
+        </dependency>
+
+        <!-- 多库迁移编排编译期需要（版本走 SB 基线 12.4.0；
+             单库迁移归 mybatis 的 starter-flyway——D 裁决，本模块不引） -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+
+        <!-- Lombok（编译期工具例外：provided 不传递，必须每模块显式声明；见 CONVENTIONS 1.5） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

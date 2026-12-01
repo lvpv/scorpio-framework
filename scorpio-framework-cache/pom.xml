@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-cache</artifactId>
+    <name>Scorpio Framework Cache</name>
+    <description>Scorpio 缓存模块（005 段——24 号规格）：Redisson 单栈底座（三拓扑 yml 驱动 + 拓扑自知）+ 受管注解缓存（四件套/身份三档/四段混合 key/store 三模式/MULTI 三防线）+ 编程门面（受管 11 + KV 直通 6）+ 五计数可观测；击穿互斥默认开（watchdog 纪律）；fail-open 宪法（锁通道异常全并发不阻塞业务）；下游 protection/websocket/job 的 Redis 基础设施承诺。四不做：调度（→job）/请求锁（→protection）/动态配置（模式覆盖）/实例注册。</description>
+
+    <dependencies>
+        <!-- core 契约（TenantContext/UserContext/异常体系——身份域直读，24 号 Q4） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-core</artifactId>
+        </dependency>
+
+        <!-- Spring Boot 基础（自动装配注解体系） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Redisson 单栈底座（24 号 Q2——exclusion data-redis 在 BOM 条目统一管理；
+             starter 建 RedissonClient（spring.data.redis 三拓扑驱动）） -->
+        <dependency>
+            <groupId>org.redisson</groupId>
+            <artifactId>redisson-spring-boot-starter</artifactId>
+        </dependency>
+        <!-- SB4 redis 装配链必要件（2026-11-07 backlog 清理实证发现）：starter 的 V4 装配类
+             @ConditionalOnClass(DataRedisAutoConfiguration) 硬要求本模块类在场，starter 对
+             SB4 autoconfigure 仅 optional 不传递——缺此依赖则 V4 跳过、RedissonClient 缺席，
+             cache/auth/protection/policy 的 Redis 底座全降级；版本 SB BOM 管理 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-data-redis</artifactId>
+        </dependency>
+
+        <!-- L1 本地缓存引擎（MULTI/LOCAL 模式——逐条目 Expiry；版本 SB BOM 管理 3.2.4） -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+
+        <!-- AOP（切面；SB 4.1 无 starter-aop——spring-aspects = spring-aop + aspectjweaver） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-aspects</artifactId>
+        </dependency>
+
+        <!-- 事务联动（写时序 afterCommit——有事务提交后写/无事务直行；TransactionSynchronizationManager 编译面） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
+
+        <!-- Lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

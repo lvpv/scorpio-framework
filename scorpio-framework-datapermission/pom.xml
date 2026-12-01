@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-datapermission</artifactId>
+    <name>Scorpio Framework Data Permission</name>
+    <description>Scorpio 行级数据权限模块（L2，19 号规格——RBAC 之上的数据可见性）：MP 官方 DataPermissionInterceptor + MultiDataPermissionHandler（SELECT/UPDATE/DELETE 三语句改写，按 Table 回调，count/别名/JOIN 官方内建处理）+ 谓词并集（DataScopeSet——多角色 OR，非 min 取宽）+ 结构化谓词（SqlPredicate 对象族——04 号红线禁止字符串拼接）+ 四 SPI（表配置/用户范围/自定义码谓词/部门闭包——零表依赖，数据归业务）+ 7 值内置范围（19 号裁决 Q4：1 全部/2 本租户/3 本人/4 本部门/5 本部门及以下/6 自定义部门/7 行政区划——NULL=未配置，0 废码不设）+ 业务自定义码 100+（DataScopePredicateProvider）+ 降级链（缺列降级 SELF + ERROR 告警，本人列也缺才拒绝——19 号 Q3-A 用户裁决）+ fail-closed 宪法（未配置表默认 DENY，永不默认放行）+ 跳过通道（@IgnoreDataScope + Scope——AOP 对齐 @IgnoreTenant 先例）+ 写守卫（越权改删影响行 0——19 号 Q5 裁决补 forge 缺口）。依赖：mybatis（拦截器挂入其编排预留位——收集模式）+ core（UserInfo 上下文）。</description>
+
+    <dependencies>
+        <!-- mybatis（拦截器编排接入点——datapermission 提供 DataPermissionInterceptor Bean，
+             mybatis 的 scorpioMybatisPlusInterceptor 经 ObjectProvider 收集，19 号 Q7 裁决：
+             tenant → datapermission → 分页） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-mybatis</artifactId>
+        </dependency>
+
+        <!-- Spring Boot 基础（auto-configure 注解体系） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- AspectJ（@IgnoreDataScope 切面——19 号 Q3-B；SB 4.1.2 已移除 spring-boot-starter-aop
+             （BOM 不再管理，example-tenant 实测踩坑同款姿势）：直接依赖 aspectjweaver（BOM 管
+             1.9.25.1）+ spring-aop 经 mybatis→SB 传递；框架不强制依赖——无 AOP 环境切面退场、
+             注解为无害标记（与 tenant @IgnoreTenant 同哲学） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-aspects</artifactId>
+        </dependency>
+
+        <!-- spring-web（P1-31 请求出口清理 Filter 编译面——OncePerRequestFilter；
+             provided：运行期由业务 starter-web 提供，纯 job 进程 Filter 不装配） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

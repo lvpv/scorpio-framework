@@ -1,0 +1,181 @@
+package com.lvpb.scorpio.framework.file.storage;
+
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.file.constant.FileConstants;
+import com.lvpb.scorpio.framework.file.exception.FileReason;
+import com.lvpb.scorpio.framework.file.spi.ObjectStorage;
+import com.lvpb.scorpio.framework.file.store.StorageConfig;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * 本地文件存储（31 号 Q2/Q7——分片目录+临时原子移动+会话持久化）。
+ *
+ * <p><b>路径安全</b>：objectKey 系统生成（{@code {basePath}/{yyyyMM}/{uuid}.{ext}}）
+ * 永不含原始文件名——路径穿越在源头免疫；写入一律 temp+atomic move（旧平台精华）。
+ * <b>presign 不支持</b>（语义事实）——FileService 编排 HMAC 回落。</p>
+ *
+ * @author lvpb
+ */
+public class LocalObjectStorage implements ObjectStorage {
+
+    private Path basePath;
+
+    /**
+     * 构造（无参——basePath 经 init 注入）。
+     */
+    public LocalObjectStorage() {
+    }
+
+    @Override
+    public String storageType() {
+        return StorageConfig.TYPE_LOCAL;
+    }
+
+    @Override
+    public void init(StorageConfig config) {
+        // normalize+toAbsolutePath：相对 basePath 与 resolve 后的 normalize 形态对齐——
+        // 否则 startsWith 前缀判定误报穿越（实测坑：./ 前缀在 resolve().normalize() 后被剥离）
+        this.basePath = Paths.get(StrUtil.blankToDefault(config.basePath(), "./data/file"))
+                .toAbsolutePath().normalize();
+        FileUtil.mkdir(basePath.toFile());
+    }
+
+    @Override
+    public void upload(String bucket, String objectKey, InputStream stream, long size, String contentType) {
+        Path target = resolveSecure(bucket, objectKey);
+        Path temp = target.resolveSibling(target.getFileName() + ".tmp-" + IdUtil.fastSimpleUUID());
+        try {
+            FileUtil.mkdir(target.getParent().toFile());
+            Files.copy(stream, temp, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException e) {
+            FileUtil.del(temp.toFile());
+            throw new IllegalStateException("本地存储写入失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public InputStream download(String bucket, String objectKey) {
+        try {
+            return Files.newInputStream(resolveSecure(bucket, objectKey));
+        } catch (IOException e) {
+            throw new FrameworkException(FileReason.FILE_NOT_FOUND);
+        }
+    }
+
+    @Override
+    public void delete(String bucket, String objectKey) {
+        FileUtil.del(resolveSecure(bucket, objectKey).toFile());
+    }
+
+    @Override
+    public String presign(String bucket, String objectKey, Duration ttl) {
+        // 语义事实：本地文件系统无身份委派机制——FileService 编排层 HMAC 回落
+        throw new FrameworkException(FileReason.FILE_PRESIGN_INVALID);
+    }
+
+    @Override
+    public boolean supportsPresign() {
+        return false;
+    }
+
+    @Override
+    public boolean testConnection(StorageConfig config) {
+        try {
+            Path probe = Paths.get(StrUtil.blankToDefault(config.basePath(), "./data/file"));
+            FileUtil.mkdir(probe.toFile());
+            return Files.isDirectory(probe) && Files.isWritable(probe);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // ==================== 分片（Q7——目录形态） ====================
+
+    @Override
+    public String initMultipart(String bucket, String objectKey) {
+        String uploadId = IdUtil.fastSimpleUUID();
+        FileUtil.mkdir(multipartDir(uploadId).toFile());
+        return uploadId;
+    }
+
+    @Override
+    public String uploadPart(String bucket, String objectKey, String uploadId,
+                             int partNumber, InputStream part, long partSize) {
+        Path partFile = multipartDir(uploadId).resolve(partNumber + ".part");
+        try {
+            Files.copy(part, partFile, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new IllegalStateException("分片写入失败#" + partNumber + ": " + e.getMessage(), e);
+        }
+        return String.valueOf(partNumber);
+    }
+
+    @Override
+    public void completeMultipart(String bucket, String objectKey, String uploadId, List<String> partETags) {
+        Path target = resolveSecure(bucket, objectKey);
+        Path temp = target.resolveSibling(target.getFileName() + ".tmp-" + uploadId);
+        Path dir = multipartDir(uploadId);
+        try {
+            FileUtil.mkdir(target.getParent().toFile());
+            // 按序号拼接（partETags 是序号占位——排序目录内 .part 文件保证顺序）
+            List<Path> parts;
+            try (var stream = Files.list(dir)) {
+                parts = stream.filter(p -> p.getFileName().toString().endsWith(".part"))
+                        .sorted(Comparator.comparingInt(p -> Integer.parseInt(
+                                p.getFileName().toString().replace(".part", ""))))
+                        .toList();
+            }
+            if (parts.size() != partETags.size()) {
+                throw new FrameworkException(FileReason.FILE_PARTS_INCOMPLETE);
+            }
+            try (var out = Files.newOutputStream(temp)) {
+                for (Path part : parts) {
+                    Files.copy(part, out);
+                }
+            }
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            FileUtil.del(dir.toFile());
+        } catch (FrameworkException e) {
+            throw e;
+        } catch (IOException e) {
+            FileUtil.del(temp.toFile());
+            throw new IllegalStateException("分片合并失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public void abortMultipart(String bucket, String objectKey, String uploadId) {
+        FileUtil.del(multipartDir(uploadId).toFile());
+    }
+
+    // ==================== 内部 ====================
+
+    /**
+     * 安全路径解析（objectKey 归一化防穿越——系统生成键之外的防御纵深）。
+     */
+    private Path resolveSecure(String bucket, String objectKey) {
+        Path resolved = basePath.resolve(bucket).resolve(objectKey).normalize();
+        if (!resolved.startsWith(basePath)) {
+            throw new FrameworkException(FileReason.FILE_NAME_INVALID);
+        }
+        return resolved;
+    }
+
+    private Path multipartDir(String uploadId) {
+        return basePath.resolve(FileConstants.MULTIPART_DIR).resolve(uploadId);
+    }
+}

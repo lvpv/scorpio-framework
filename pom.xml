@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.lvpb.scorpio</groupId>
+    <artifactId>scorpio-framework</artifactId>
+    <version>${revision}</version>
+    <packaging>pom</packaging>
+
+    <name>Scorpio Framework</name>
+    <description>Scorpio L1 机制框架（干净仓）。按需引入原子模块，零业务表。</description>
+
+    <modules>
+        <module>scorpio-framework-dependencies</module>
+        <module>scorpio-framework-parent</module>
+        <module>scorpio-framework-core</module>
+        <module>scorpio-framework-web</module>
+        <module>scorpio-framework-mybatis</module>
+        <module>scorpio-framework-id</module>
+        <module>scorpio-framework-tenant</module>
+        <module>scorpio-framework-crypto</module>
+        <module>scorpio-framework-auth</module>
+        <module>scorpio-framework-cache</module>
+        <module>scorpio-framework-protection</module>
+        <module>scorpio-framework-expression</module>
+        <module>scorpio-framework-policy</module>
+        <module>scorpio-framework-datapermission</module>
+        <module>scorpio-framework-mq</module>
+        <module>scorpio-framework-log</module>
+        <module>scorpio-framework-file</module>
+        <module>scorpio-framework-excel</module>
+        <module>scorpio-framework-job</module>
+        <module>scorpio-framework-trans</module>
+        <module>scorpio-framework-oauth</module>
+        <module>scorpio-framework-sso</module>
+        <module>scorpio-framework-open</module>
+        <module>scorpio-framework-outbound</module>
+        <module>scorpio-framework-websocket</module>
+        <module>scorpio-framework-plugin</module>
+        <module>scorpio-framework-datasource</module>
+        <module>scorpio-framework-test</module>
+        <module>examples/generic-web</module>
+        <module>examples/generic-mybatis</module>
+        <module>examples/generic-datasource</module>
+        <module>examples/generic-id</module>
+        <module>examples/generic-tenant</module>
+        <module>examples/generic-crypto</module>
+        <module>examples/generic-auth</module>
+        <module>examples/generic-cache</module>
+        <module>examples/generic-protection</module>
+        <module>examples/generic-expression</module>
+        <module>examples/generic-policy</module>
+        <module>examples/generic-datapermission</module>
+        <module>examples/generic-mq</module>
+        <module>examples/generic-log</module>
+        <module>examples/generic-file</module>
+        <module>examples/generic-excel</module>
+        <module>examples/generic-job</module>
+        <module>examples/generic-trans</module>
+        <module>examples/generic-oauth</module>
+        <module>examples/generic-sso</module>
+        <module>examples/generic-open</module>
+        <module>examples/generic-outbound</module>
+        <module>examples/generic-websocket</module>
+        <module>examples/generic-plugin</module>
+        <module>examples/lowcode-slice</module>
+    </modules>
+
+    <properties>
+        <revision>1.0.0-SNAPSHOT</revision>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>21</maven.compiler.release>
+        <flatten.version>1.8.0</flatten.version>
+    </properties>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>flatten-maven-plugin</artifactId>
+                <version>${flatten.version}</version>
+                <configuration>
+                    <updatePomFile>true</updatePomFile>
+                    <flattenMode>resolveCiFriendliesOnly</flattenMode>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>flatten</id>
+                        <phase>validate</phase>
+                        <goals><goal>flatten</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>flatten.clean</id>
+                        <phase>clean</phase>
+                        <goals><goal>clean</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: generic-file
+
+scorpio:
+  file:
+    enabled: true
+    simple-mode: true
+    local-storage-path: ${java.io.tmpdir}/scorpio-generic-file
+    endpoint-enabled: false

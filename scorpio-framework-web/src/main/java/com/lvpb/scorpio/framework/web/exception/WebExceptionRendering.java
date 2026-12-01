@@ -1,0 +1,104 @@
+package com.lvpb.scorpio.framework.web.exception;
+
+import cn.hutool.core.util.ObjectUtil;
+import com.lvpb.scorpio.framework.core.action.ActionResult;
+import com.lvpb.scorpio.framework.core.exception.BusinessException;
+import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
+
+/**
+ * 业务异常 → HTTP 响应的共享渲染工具（13 号规格 v1.5 修订，2026-10-31）
+ *
+ * <p><b>抽取动因（example-tenant 实测双缺陷回填）：</b></p>
+ * <ul>
+ *   <li><b>Filter 层异常断供</b>——TenantWebFilter 抛 BusinessException
+ *       （TENANT_DISABLED 等）时无人转译，冒到容器层成 Tomcat 裸 500——
+ *       web 模块新增 {@code ExceptionTranslationFilter}（Filter 链异常统一
+ *       转译），需与 GlobalExceptionHandler 共享同一套映射纪律
+ *       （200 方案 + 协议级码段 401/403/429 同值同义）——本类即唯一事实源；</li>
+ *   <li><b>MyBatis 包装透传</b>——SQL 改写期（TenantLineInnerInterceptor）
+ *       抛的业务异常被 MyBatisSystemException 包装，兜底处理器需沿 cause 链
+ *       解包（{@link #findBusinessException}）。</li>
+ * </ul>
+ *
+ * <p>traceId 依赖 core 的 ActionResult 工厂自动填充（Filter 场景由
+ * ExceptionTranslationFilter 的 order 保证 TraceFilter 已先序签发且未清理）。</p>
+ *
+ * @author lvpb
+ */
+public final class WebExceptionRendering {
+
+    /**
+     * cause 链嗅探深度上限（环形 cause 防御）
+     */
+    private static final int CAUSE_CHAIN_MAX_DEPTH = 16;
+
+    private WebExceptionRendering() {
+    }
+
+    /**
+     * 业务异常渲染（code + message + data 三要素；message 兜底取异常码默认消息）。
+     *
+     * @param ex 业务异常（非 null）
+     * @return ActionResult
+     */
+    public static ActionResult<Object> render(@NonNull BusinessException ex) {
+        String message = ObjectUtil.defaultIfNull(ex.getMessage(), ex.getExceptionCode().message());
+        return ActionResult.build(ex.getCode(), message, ex.getData());
+    }
+
+    /**
+     * 协议级业务码的 HTTP 状态映射（Q-F1-04 冻结规格落地 + 25 号批 1 评审扩展）：
+     *
+     * <p><b>优先通道</b>：码自带 {@code ExceptionCode.httpStatus()}（core 契约扩展——
+     * protection 等防护域码表五档携带 401/400/409/429/503，REST 语义对外可见）。</p>
+     *
+     * <p><b>回落通道</b>（无携带——现有行为不变）：UNAUTHORIZED → 401 /
+     * FORBIDDEN → 403 / TOO_MANY_REQUESTS → 429；其余业务码 → 200（200 方案核心
+     * ——业务错误落 body，禁止 200+500 错位态）。</p>
+     *
+     * @param ex 业务异常（非 null）
+     * @return HTTP 状态
+     */
+    public static HttpStatus httpStatusOf(@NonNull BusinessException ex) {
+        // 优先：码自带 HTTP 语义（ExceptionCode 契约扩展——default 200 不破坏现有码表）
+        if (ObjectUtil.isNotNull(ex.getExceptionCode()) && ex.getExceptionCode().httpStatus() != 200) {
+            return HttpStatus.valueOf(ex.getExceptionCode().httpStatus());
+        }
+        long code = ex.getCode();
+        if (code == CoreExceptionCode.UNAUTHORIZED.code()) {
+            return HttpStatus.UNAUTHORIZED;
+        }
+        if (code == CoreExceptionCode.FORBIDDEN.code()) {
+            return HttpStatus.FORBIDDEN;
+        }
+        if (code == CoreExceptionCode.TOO_MANY_REQUESTS.code()) {
+            return HttpStatus.TOO_MANY_REQUESTS;
+        }
+        return HttpStatus.OK;
+    }
+
+    /**
+     * 沿 cause 链解包业务异常（MyBatis/Spring DAO 体系包装透传通道）：
+     * SQL 改写期（租户拦截器/乐观锁等）抛的 BusinessException 会被
+     * PersistenceException → MyBatisSystemException 逐层包装——本方法
+     * 递归找首个 BusinessException 供兜底处理器按业务语义转译。
+     *
+     * @param ex 顶层异常（可 null）
+     * @return cause 链上的业务异常；无则 null
+     */
+    public static @Nullable BusinessException findBusinessException(@Nullable Throwable ex) {
+        Throwable current = ex;
+        int depth = 0;
+        while (ObjectUtil.isNotNull(current) && depth < CAUSE_CHAIN_MAX_DEPTH) {
+            if (current instanceof BusinessException business) {
+                return business;
+            }
+            current = current.getCause();
+            depth++;
+        }
+        return null;
+    }
+}

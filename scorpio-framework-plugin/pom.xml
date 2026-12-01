@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.lvpb.scorpio</groupId>
+        <artifactId>scorpio-framework-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../scorpio-framework-parent</relativePath>
+    </parent>
+
+    <artifactId>scorpio-framework-plugin</artifactId>
+    <packaging>jar</packaging>
+    <name>Scorpio Framework Plugin</name>
+    <description>插件协议与安全边界层（019 段——scorpio-plugin.json 严格读取三层防线/SemVer 依赖图/Ed25519 许可 fail-open+包签名 fail-closed 双通道/ZIP 手工解析四防线/FeatureGate 四点门禁[HTTP+AOP+Job 双层+MQ 注册期]+项目级检查模式/迁移纯模型/IN_PROCESS 运行时宿主三件套+PROCESS 协议位；零新坐标——Ed25519 JDK 内建）</description>
+
+    <dependencies>
+        <!-- core 硬（上下文/异常/JSON 基座） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-core</artifactId>
+        </dependency>
+
+        <!-- web 硬（38 号 Q1 裁决——FeatureGate HTTP 门禁需要拦截器基座；
+             plugin 是 scorpio 唯一依赖 web 的框架模块——门禁完整性优先于依赖洁癖） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-web</artifactId>
+        </dependency>
+
+        <!-- job optional（Q3 四点门禁之③ Job 注册+执行双层检查——
+             @ConditionalOnClass 按在场装配，trans→excel/id→mybatis 后第三次同型） -->
+        <!-- job 硬依赖：FeatureGate Job 门禁编译期引用处理器类型 -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-job</artifactId>
+        </dependency>
+
+        <!-- mq optional（Q3 四点门禁之④ MQ 消费者注册期检查——同上） -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-mq</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- AspectJ（Service AOP 门禁切面——SB 4.1.2 无 starter-aop，
+             直依 aspectjweaver 同 protection/datapermission/websocket 第四次实证姿势） -->
+        <dependency>
+            <groupId>org.aspectj</groupId>
+            <artifactId>aspectjweaver</artifactId>
+        </dependency>
+
+        <!-- Spring Boot 基础 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Lombok（编译期注解处理器——模块级决策必须显式声明） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

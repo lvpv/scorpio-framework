@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: generic-tenant
+  datasource:
+    url: jdbc:h2:mem:generic_tenant;MODE=MySQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+server:
+  port: 18083
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      logic-delete-field: delFlag
+      logic-not-delete-value: 0
+scorpio:
+  tenant:
+    enabled: true
+    multi-tenant: true
+    isolation-mode: FIELD
+    dev-header-resolver-enabled: true

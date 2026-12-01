@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: generic-mq
+
+scorpio:
+  mq:
+    enabled: true
+    transport: local
+    outbox:
+      enabled: false

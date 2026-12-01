@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: generic-excel
+
+scorpio:
+  excel:
+    enabled: true
+    task-enabled: false
+    mask-enabled: false
+    permission-enabled: false

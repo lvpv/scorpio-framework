@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: generic-policy
+server:
+  port: 18086
+scorpio:
+  policy:
+    enabled: true
