@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.example.genericopen;
 
-import com.lvpb.scorpio.framework.auth.spi.AuthProvider;
-import com.lvpb.scorpio.framework.auth.spi.AuthUser;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthUser;
 import com.lvpb.scorpio.framework.auth.strategy.PasswordHasher;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;

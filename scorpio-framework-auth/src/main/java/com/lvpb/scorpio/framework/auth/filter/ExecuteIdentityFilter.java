@@ -31,11 +31,6 @@ import com.lvpb.scorpio.framework.auth.resolver.NativeTokenResolver;
  */
 public class ExecuteIdentityFilter implements Filter {
 
-    /**
-     * token 请求头名（12 号命名基线）
-     */
-    public static final String TOKEN_HEADER = "scorpio-token";
-
     private final List<UnifiedTokenResolver> resolvers;
 
     /**

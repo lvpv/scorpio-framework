@@ -1,4 +1,4 @@
-package com.lvpb.scorpio.framework.auth.spi;
+package com.lvpb.scorpio.framework.auth.spi.policy;
 
 /**
  * 策略鉴权判读器（26 号消费端接线——auth 对 policy 的唯一消费面）

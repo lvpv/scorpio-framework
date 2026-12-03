@@ -1,4 +1,4 @@
-package com.lvpb.scorpio.framework.auth.spi;
+package com.lvpb.scorpio.framework.auth.spi.ip;
 
 import java.util.List;
 import org.jspecify.annotations.NonNull;

@@ -1,8 +1,8 @@
 package com.lvpb.scorpio.example.genericsso;
 
 import com.lvpb.scorpio.framework.auth.facade.LoginCommand;
-import com.lvpb.scorpio.framework.auth.spi.AuthProvider;
-import com.lvpb.scorpio.framework.auth.spi.AuthUser;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthUser;
 import com.lvpb.scorpio.framework.auth.strategy.LoginStrategy;
 import com.lvpb.scorpio.framework.auth.strategy.PasswordHasher;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;

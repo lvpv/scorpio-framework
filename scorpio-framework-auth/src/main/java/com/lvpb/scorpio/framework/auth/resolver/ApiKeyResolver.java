@@ -14,7 +14,7 @@ import cn.hutool.core.util.ObjectUtil;
  *
  * <p>机器身份：apikey param 校验 → loginId 提取（双形态：
  * USER 委托型=普通用户 id / SERVICE 服务型=服务账号 id——extra.actorType 声明）。
- * ApiKey 请求不走 scorpio-token header 而走 apikey 参数。</p>
+ * ApiKey 请求不走会话 token 头而走 apikey 参数。</p>
  *
  * @author lvpb
  */

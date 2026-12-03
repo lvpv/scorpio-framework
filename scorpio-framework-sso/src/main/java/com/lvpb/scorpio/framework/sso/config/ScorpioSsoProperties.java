@@ -4,19 +4,17 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * sso 模块配置面（21 号规格二——分开关装配，互不牵连）
+ * scorpio-framework-sso 配置面——<b>仅模块开箱开关</b>，禁止镜像 Sa-Token 协议字段。
  *
- * <p><b>两层开关</b>：{@code enabled} 总开关（模块启停——与 oauth
- * {@code scorpio.oauth.enabled} 同构）+ 角色子开关（server / client——
- * 联邦形态可同开，多级认证中心场景）。</p>
+ * <h3>分层（零透传）</h3>
+ * <ul>
+ *   <li>{@code scorpio.sso.*}：是否装配本模块、角色（server/client）、端点挂载；</li>
+ *   <li>{@code sa-token.sso-server.*} / {@code sa-token.sso-client.*}：ticket 超时、
+ *       secret-key、is-http、server-url、client、allow-url…——官方前缀直配，本类不复写。</li>
+ * </ul>
  *
- * <p><b>sa-token 原生前缀零透传</b>（官方 SaSsoBeanRegister 自动装配实证——
- * 1.46 webmvc-reactor-v2v3v4-common 经 @ConfigurationProperties 绑定 +
- * @Autowired 注入 SaSsoManager）：{@code sa-token.sso-server.*}
- * （mode/ticket-timeout/is-slo/allow-url/secret-key/is-check-sign/home-route…）
- * / {@code sa-token.sso-client.*}（server-url/auth-url/is-http/is-slo/
- * curr-sso-login/curr-sso-logout-call/secret-key…）业务直配——scorpio
- * 只承载开关与桥，协议细节零透传（同 oauth 纪律）。</p>
+ * <p>客户端开箱：{@code client.enabled=true} → ticketResultHandle +（默认）H5 三接口；
+ * 业务只再写 {@code sa-token.sso-client} 中心参数即可。</p>
  *
  * @author lvpb
  */
@@ -24,52 +22,34 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("scorpio.sso")
 public class ScorpioSsoProperties {
 
-    /**
-     * 模块总开关（false=整模块停用：端点/桥/校验全不装配）
-     */
+    /** 模块总开关（false=整模块不装配） */
     private boolean enabled = false;
 
     /**
-     * 协议端点让渡开关（默认 true=框架内置 /sso/* 端点）。
-     *
-     * <p>让渡语义同 oauth 侧（2026-11-01 用户诉求：端点应可业务自定义）——
-     * false 时内置端点不注册，业务自写 Controller 挂双 Processor.dister()
-     * （聚合式）或拆分式精确方法（官方 custom-api 方式二）；配合官方
-     * {@code SaSsoConsts.Api.*} 常量覆写可改组件内部路由路径。</p>
+     * 是否挂载官方协议分发 {@code /sso/*}（Server: auth/signout…；Client: login/logout…）。
+     * 默认 true；业务自建 Controller 调用 Processor 时可关。
      */
     private boolean protocolEndpointEnabled = true;
 
     /**
-     * SSO Server 侧（认证中心）
+     * 是否挂载前后端分离 H5 门面（isLogin / getSsoAuthUrl / doLoginByTicket）。
+     * 默认 true，且仅在 {@code client.enabled=true} 时生效；一体版重定向可关。
      */
+    private boolean h5EndpointEnabled = true;
+
     private Server server = new Server();
 
-    /**
-     * SSO Client 侧（被纳管子系统——联邦形态可与 server 同开）
-     */
     private Client client = new Client();
 
-    /**
-     * SSO Server 配置（认证中心角色开关）。
-     */
     @Data
     public static class Server {
-
-        /**
-         * SSO Server 开关（true=装配协议端点分发 + Strategy 桥 + SPI 注册表红线校验）
-         */
+        /** true=认证中心角色（Strategy / SPI 注册表） */
         private boolean enabled = false;
     }
 
-    /**
-     * SSO Client 配置（被纳管角色开关）。
-     */
     @Data
     public static class Client {
-
-        /**
-         * SSO Client 开关（true=装配 ticketResultHandle 桥 + 协议端点分发兜底）
-         */
+        /** true=被纳管客户端角色（ticketResultHandle + 可选 H5） */
         private boolean enabled = false;
     }
 }

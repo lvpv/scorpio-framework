@@ -4,7 +4,7 @@ import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
-import com.lvpb.scorpio.framework.auth.spi.IpAccessRuleSource;
+import com.lvpb.scorpio.framework.auth.spi.ip.IpAccessRuleSource;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
@@ -12,6 +12,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -27,18 +28,11 @@ import java.io.IOException;
  *
  * @author lvpb
  */
+@RequiredArgsConstructor
 public class IpAccessFilter implements Filter {
 
-    private final IpAccessRuleSource ruleSource;
-
-    /**
-     * 构造注入（ruleSource 可空——无管控系统零开销）。
-     *
-     * @param ruleSource 规则源 SPI（可空）
-     */
-    public IpAccessFilter(@Nullable IpAccessRuleSource ruleSource) {
-        this.ruleSource = ruleSource;
-    }
+    /** 规则源 SPI（可空——无管控系统零开销） */
+    private final @Nullable IpAccessRuleSource ruleSource;
 
     /**
      * IP 管控检查。

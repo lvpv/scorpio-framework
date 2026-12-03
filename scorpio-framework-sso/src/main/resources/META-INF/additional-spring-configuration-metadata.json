@@ -1,0 +1,52 @@
+{
+  "groups": [
+    {
+      "name": "scorpio.sso",
+      "type": "com.lvpb.scorpio.framework.sso.config.ScorpioSsoProperties",
+      "description": "SSO 模块开箱开关。协议细节请配置 sa-token.sso-server.* / sa-token.sso-client.*，勿在本前缀重复。"
+    }
+  ],
+  "properties": [
+    {
+      "name": "scorpio.sso.enabled",
+      "type": "java.lang.Boolean",
+      "description": "模块总开关。",
+      "defaultValue": false
+    },
+    {
+      "name": "scorpio.sso.protocol-endpoint-enabled",
+      "type": "java.lang.Boolean",
+      "description": "是否挂载 /sso/* 官方协议分发端点（非 sa-token 字段）。",
+      "defaultValue": true
+    },
+    {
+      "name": "scorpio.sso.h5-endpoint-enabled",
+      "type": "java.lang.Boolean",
+      "description": "client 角色下是否挂载 H5 三接口；默认 true。",
+      "defaultValue": true
+    },
+    {
+      "name": "scorpio.sso.server.enabled",
+      "type": "java.lang.Boolean",
+      "description": "认证中心角色。",
+      "defaultValue": false
+    },
+    {
+      "name": "scorpio.sso.client.enabled",
+      "type": "java.lang.Boolean",
+      "description": "被纳管客户端角色。",
+      "defaultValue": false
+    }
+  ],
+  "hints": [
+    {
+      "name": "scorpio.sso.enabled",
+      "values": [
+        {
+          "value": "true",
+          "description": "再配 scorpio.sso.server|client.enabled，协议参数走 sa-token.sso-*"
+        }
+      ]
+    }
+  ]
+}

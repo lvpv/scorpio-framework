@@ -1,5 +1,6 @@
-package com.lvpb.scorpio.framework.auth.spi;
+package com.lvpb.scorpio.framework.auth.spi.user;
 
+import com.lvpb.scorpio.framework.core.enums.EnableStatus;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -12,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  * @param userId   用户 ID（非 null）
  * @param username 登录名（非 null）
  * @param password 密码（存储哈希；登录校验用——session 档预载时可 null）
- * @param status   用户状态（null 视为 ENABLED）
+ * @param status   用户状态码（null 视为 {@link EnableStatus#ENABLED}）
  */
 public record AuthUser(
         Long userId,
@@ -33,11 +34,11 @@ public record AuthUser(
     }
 
     /**
-     * 是否禁用（null 视为启用——元数据缺省不拦截登录，与 TenantInfo 同语义）。
+     * 是否禁用（null / 空视为启用）。
      *
      * @return true 表示已禁用
      */
     public boolean isDisabled() {
-        return "DISABLED".equals(status);
+        return EnableStatus.fromCode(status).isDisabled();
     }
 }

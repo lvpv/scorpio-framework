@@ -1,4 +1,4 @@
-package com.lvpb.scorpio.framework.auth.spi;
+package com.lvpb.scorpio.framework.auth.spi.apikey;
 
 import org.jspecify.annotations.Nullable;
 

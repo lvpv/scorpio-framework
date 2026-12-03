@@ -1,10 +1,10 @@
 package com.lvpb.scorpio.framework.auth.bridge;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.auth.spi.ApiKeyData;
-import com.lvpb.scorpio.framework.auth.spi.ApiKeyProvider;
-import cn.dev33.satoken.apikey.template.SaApiKeyTemplate;
+import com.lvpb.scorpio.framework.auth.spi.apikey.ApiKeyData;
+import com.lvpb.scorpio.framework.auth.spi.apikey.ApiKeyProvider;
 import cn.dev33.satoken.apikey.model.ApiKeyModel;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -15,21 +15,18 @@ import org.jspecify.annotations.Nullable;
  *
  * @author lvpb
  */
+@RequiredArgsConstructor
 public class ApiKeyDataLoaderBridge implements cn.dev33.satoken.apikey.loader.SaApiKeyDataLoader {
 
+    /** ApiKey 数据 SPI */
     private final ApiKeyProvider apiKeyProvider;
 
     /**
-     * 构造注入。
+     * 是否维护「账号→ApiKey」反向索引。
      *
-     * @param apiKeyProvider ApiKey 数据 SPI
-     */
-    public ApiKeyDataLoaderBridge(ApiKeyProvider apiKeyProvider) {
-        this.apiKeyProvider = apiKeyProvider;
-    }
-
-    /**
-     * 框架不再维护索引（DB 模式——由业务侧管理）。
+     * <p>官方默认 true；scorpio 固定 false：{@code getLoginIdByApiKey} 的 loginId 取自
+     * ApiKeyModel 数据源而非反向索引（字节码实证），关闭索引不影响鉴权解析链，
+     * 仅影响「按账号反查 ApiKey 列表」管理场景——该能力归业务 SPI/管理端。</p>
      *
      * @return false
      */

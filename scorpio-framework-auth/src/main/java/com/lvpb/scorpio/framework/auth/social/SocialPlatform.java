@@ -15,5 +15,7 @@ public enum SocialPlatform {
     /** Gitee */
     GITEE,
     /** 微信（个人/小程序——差异大，Profile 由业务补充 17 号裁决） */
-    WECHAT_OPEN
+    WECHAT_OPEN,
+    /** 本地 Mock IdP（example / H5 联调，不依赖外网密钥） */
+    MOCK
 }

@@ -2,8 +2,8 @@ package com.lvpb.scorpio.framework.test.auth;
 
 import com.lvpb.scorpio.framework.auth.strategy.PasswordHasher;
 import com.lvpb.scorpio.framework.auth.resolver.UnifiedTokenResolver;
-import com.lvpb.scorpio.framework.auth.spi.AuthProvider;
-import com.lvpb.scorpio.framework.auth.spi.AuthUser;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthUser;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

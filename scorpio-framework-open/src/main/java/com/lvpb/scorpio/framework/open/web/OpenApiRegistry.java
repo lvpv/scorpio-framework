@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.open.web;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.auth.spi.ExcludePathContributor;
+import com.lvpb.scorpio.framework.auth.spi.path.ExcludePathContributor;
 import com.lvpb.scorpio.framework.open.annotation.OpenApi;
 import com.lvpb.scorpio.framework.open.config.ScorpioOpenProperties;
 import lombok.extern.slf4j.Slf4j;

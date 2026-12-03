@@ -22,6 +22,9 @@ import java.util.List;
  * @param refreshTokenTimeout refresh-token 有效期秒（v1.1 补——-1 不设置走组件默认）
  * @param clientTokenTimeout  client_credentials 模式 token 有效期秒（-1 走组件默认）
  * @param isNewRefresh        刷新时是否生成新 refresh-token（null 走组件默认）
+ * @param concurrent          同端是否允许并发登录（null 走全局 satoken）；false=互斥
+ * @param share               多人登录是否共用 token（null 走全局）
+ * @param maxLoginCount       同账号最大登录数；-1 不限（null 走全局）
  */
 public record ClientConfig(
         String clientId,
@@ -33,16 +36,31 @@ public record ClientConfig(
         List<String> contractScopes,
         List<String> allowRedirectUris,
         long accessTokenTimeout,
-        /**
-         * refresh-token 有效期秒（18 号 v1.1 补——-1 表示不设置，走组件全局默认）
-         */
         long refreshTokenTimeout,
-        /**
-         * client_credentials 模式 client-token 有效期秒（-1 不设置，走组件默认）
-         */
         long clientTokenTimeout,
-        /**
-         * 每次刷新是否生成新 refresh-token（可空——null 走组件默认）
-         */
-        @Nullable Boolean isNewRefresh) {
+        @Nullable Boolean isNewRefresh,
+        @Nullable Boolean concurrent,
+        @Nullable Boolean share,
+        @Nullable Integer maxLoginCount) {
+
+    /**
+     * 兼容旧 12 参构造（无会话互斥字段——全部 null 走全局）。
+     */
+    public ClientConfig(
+            String clientId,
+            String clientSecret,
+            boolean trusted,
+            @Nullable String subjectId,
+            List<String> allowGrantTypes,
+            @Nullable List<String> allowPlatforms,
+            List<String> contractScopes,
+            List<String> allowRedirectUris,
+            long accessTokenTimeout,
+            long refreshTokenTimeout,
+            long clientTokenTimeout,
+            @Nullable Boolean isNewRefresh) {
+        this(clientId, clientSecret, trusted, subjectId, allowGrantTypes, allowPlatforms,
+                contractScopes, allowRedirectUris, accessTokenTimeout, refreshTokenTimeout,
+                clientTokenTimeout, isNewRefresh, null, null, null);
+    }
 }

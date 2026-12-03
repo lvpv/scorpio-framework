@@ -1,15 +1,19 @@
 package com.lvpb.scorpio.framework.sso.config;
 
+import cn.dev33.satoken.SaManager;
+import cn.dev33.satoken.sso.SaSsoManager;
+import cn.dev33.satoken.sso.config.SaSsoClientConfig;
 import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.facade.AuthFacade;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.sso.core.SsoClientDataBridge;
+import com.lvpb.scorpio.framework.sso.endpoint.SsoClientH5Endpoint;
 import com.lvpb.scorpio.framework.sso.endpoint.SsoProtocolEndpoint;
 import com.lvpb.scorpio.framework.sso.exception.SsoExceptionAdvice;
 import com.lvpb.scorpio.framework.sso.exception.SsoReason;
 import com.lvpb.scorpio.framework.sso.spi.SsoClientProvider;
-import cn.dev33.satoken.sso.SaSsoManager;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.ObjectProvider;
@@ -22,8 +26,6 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
-
-import java.util.Objects;
 
 /**
  * sso 模块自动装配（21 号规格二——四组件分开关装配）
@@ -112,15 +114,33 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
     }
 
     /**
-     * Client Strategy 桥（ticketResultHandle 接管登录——Session 预载）。
+     * Client Strategy 桥（ticketResultHandle 接管登录——Session 预载 + centerToken + 权限）。
      *
+     * @param authProviderProvider   AuthProvider（可空）
+     * @param authPropertiesProvider auth 配置面（可空）
      * @return 配置器
      */
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnProperty(prefix = "scorpio.sso.client", name = "enabled", havingValue = "true")
-    public SaSsoClientStrategyConfigurer saSsoClientStrategyConfigurer() {
-        return new SaSsoClientStrategyConfigurer();
+    public SaSsoClientStrategyConfigurer saSsoClientStrategyConfigurer(
+            @NonNull ObjectProvider<com.lvpb.scorpio.framework.auth.spi.user.AuthProvider> authProviderProvider,
+            @NonNull ObjectProvider<com.lvpb.scorpio.framework.auth.config.ScorpioAuthProperties> authPropertiesProvider) {
+        return new SaSsoClientStrategyConfigurer(authProviderProvider, authPropertiesProvider);
+    }
+
+    /**
+     * 前后端分离 H5 三接口（随 client 开箱；可 {@code scorpio.sso.h5-endpoint-enabled=false} 关闭）。
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnProperty(prefix = "scorpio.sso.client", name = "enabled", havingValue = "true")
+    @ConditionalOnProperty(prefix = "scorpio.sso", name = "h5-endpoint-enabled",
+            havingValue = "true", matchIfMissing = true)
+    public SsoClientH5Endpoint ssoClientH5Endpoint(
+            @NonNull ObjectProvider<com.lvpb.scorpio.framework.auth.spi.user.AuthProvider> authProviderProvider,
+            @NonNull ObjectProvider<com.lvpb.scorpio.framework.auth.config.ScorpioAuthProperties> authPropertiesProvider) {
+        return new SsoClientH5Endpoint(authProviderProvider, authPropertiesProvider);
     }
 
     /**
@@ -139,7 +159,7 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
     }
 
     /**
-     * 启动校验：双路线装载 + 双空红线 + 防循环接入 + 装配日志。
+     * 启动校验：双路线装载 + 双空红线 + 防循环接入 + 客户端三模式契约 + 装配日志。
      */
     @Override
     public void afterSingletonsInstantiated() {
@@ -165,12 +185,50 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
             checkLoopback();
         }
 
-        // ③ 装配自知日志（互斥警示归 oauth 侧单一出口——2026-11-01 边界审查收敛：
+        // ③ 客户端三模式开箱契约（启动期失败，避免运行期「秘钥不可为空」）
+        if (clientOn) {
+            validateClientContract();
+        }
+
+        // ④ 装配自知日志（互斥警示归 oauth 侧单一出口——2026-11-01 边界审查收敛：
         //    拦截实现与 WARN 同模块，避免双头重复日志）
-        log.info("[scorpio] sso {} 已装配（Server {} | Client {} | /sso/* 协议端点）",
+        boolean h5On = clientOn && properties.isH5EndpointEnabled();
+        log.info("[scorpio] sso {} 已装配（Server {} | Client {} | H5 {} | /sso/*）",
                 VersionUtils.resolveRevision(ScorpioSsoAutoConfiguration.class),
                 serverOn ? "ON（认证中心）" : "OFF",
-                clientOn ? "ON（被纳管）" : "OFF");
+                clientOn ? "ON（被纳管）" : "OFF",
+                h5On ? "ON（isLogin/getSsoAuthUrl/doLoginByTicket）" : "OFF");
+    }
+
+    /**
+     * 模式三：is-http=true 须配 secret-key；模式二：同 Redis Dao，禁止纯内存。
+     */
+    private void validateClientContract() {
+        SaSsoClientConfig cfg = SaSsoManager.getClientConfig();
+        if (cfg == null) {
+            throw new IllegalStateException(
+                    "scorpio.sso.client.enabled=true 但 sa-token.sso-client 未注入——"
+                            + "请配置 server-url / client / is-http 等中心参数");
+        }
+        if (StrUtil.isBlank(cfg.getServerUrl())) {
+            throw new IllegalStateException(
+                    "SSO Client 开箱契约：须配置 sa-token.sso-client.server-url（认证中心地址）");
+        }
+        if (Boolean.TRUE.equals(cfg.getIsHttp())) {
+            if (StrUtil.isBlank(cfg.getSecretKey())) {
+                throw new IllegalStateException(
+                        "SSO 模式三（is-http=true）：须配置 sa-token.sso-client.secret-key，"
+                                + "且与认证中心 sa-token.sso-server.secret-key 一致——"
+                                + "否则运行期 checkTicket 会报「秘钥不可为空」");
+            }
+        } else {
+            String dao = SaManager.getSaTokenDao().getClass().getName();
+            if (dao.contains("SaTokenDaoDefault") || dao.contains("Memory")) {
+                throw new IllegalStateException(
+                        "SSO 模式二（is-http=false）：须与认证中心共享 Redis（显式引入 sa-token-redisson），"
+                                + "当前 Dao=" + dao + " 无法跨应用校验 ticket");
+            }
+        }
     }
 
     /**

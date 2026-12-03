@@ -2,10 +2,13 @@ package com.lvpb.scorpio.framework.oauth.endpoint;
 
 import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.oauth2.processor.SaOAuth2ServerProcessor;
+import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.oauth.exception.OAuthReason;
 import org.jspecify.annotations.NonNull;
 import org.springframework.core.env.Environment;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -56,14 +59,34 @@ public class OAuth2ProtocolEndpoint {
      *
      * @return 协议处理器分发结果（视图重定向 / JSON / SaResult）
      */
-    @RequestMapping("/oauth2/*")
+    /**
+     * 仅挂载 Sa-Token 内置协议路径；{@code /oauth2/userinfo} 由
+     * {@link OAuth2UserinfoEndpoint} 单独提供（1.46 无内置，避免被本分发打成 not handle）。
+     */
+    @RequestMapping({
+            "/oauth2/authorize",
+            "/oauth2/token",
+            "/oauth2/refresh",
+            "/oauth2/revoke",
+            "/oauth2/client_token",
+            "/oauth2/doLogin",
+            "/oauth2/doConfirm"
+    })
     public Object dispatch() {
+        String path = SaHolder.getRequest().getRequestPath();
         // 纳管态授权码模式拦截（v2 精确拦截——官方常量匹配：业务覆写 Api.authorize
         // 路径后本判定依然正确——contains 硬编码不可维护）
-        if (ssoManaged && SaHolder.getRequest().getRequestPath()
-                .endsWith(cn.dev33.satoken.oauth2.consts.SaOAuth2Consts.Api.authorize)) {
+        if (ssoManaged && StrUtil.isNotBlank(path)
+                && path.endsWith(cn.dev33.satoken.oauth2.consts.SaOAuth2Consts.Api.authorize)) {
             throw new FrameworkException(OAuthReason.SSO_MANAGED_GRANT_BLOCKED);
         }
-        return SaOAuth2ServerProcessor.instance.dister();
+        Object result = SaOAuth2ServerProcessor.instance.dister();
+        // RestController 默认把 String 当 text/plain；登录/确认页需按 HTML 输出
+        if (result instanceof String html && StrUtil.startWithIgnoreCase(html.trim(), "<!DOCTYPE html")) {
+            return ResponseEntity.ok()
+                    .contentType(MediaType.TEXT_HTML)
+                    .body(html);
+        }
+        return result;
     }
 }

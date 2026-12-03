@@ -21,6 +21,7 @@ import com.lvpb.scorpio.framework.file.store.FileUploadSessionStore;
 import com.lvpb.scorpio.framework.file.store.FileUsageStore;
 import com.lvpb.scorpio.framework.file.store.StorageConfig;
 import com.lvpb.scorpio.framework.file.store.StorageConfigStore;
+import com.lvpb.scorpio.framework.file.store.memory.InMemoryFileLedger;
 import com.lvpb.scorpio.framework.file.constant.FileConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -195,8 +196,20 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
     }
 
     /**
-     * 官方 Mybatis Store 域已整删（B-5-3 削面——m22265 裁决：实现归能力中心
-     * CenterFile*Store 五件，框架只保留窄口 SPI+启动防线 FILE_STORE_REQUIRED）。
+     * 业务未提供五 Store 时的进程内默认。能力中心 JDBC 实现在场则本 Bean 不注册。
+     *
+     * @return 内存台账
+     */
+    @Bean
+    @ConditionalOnMissingBean(StorageConfigStore.class)
+    public InMemoryFileLedger inMemoryFileLedger() {
+        log.warn("[scorpio-file] 未发现业务 StorageConfigStore，使用进程内台账（重启即丢）");
+        return new InMemoryFileLedger();
+    }
+
+    /**
+     * 官方 Mybatis Store 域已整删（B-5-3 削面）。缺省由 {@link InMemoryFileLedger} 兜底，
+     * 五 Store 仍缺任一则启动失败。
      */
 
     /**

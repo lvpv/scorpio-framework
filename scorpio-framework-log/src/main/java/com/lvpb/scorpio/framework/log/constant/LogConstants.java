@@ -32,6 +32,25 @@ public final class LogConstants {
     };
 
     /**
+     * 按字段名部分脱敏（层 1.5——Map 键 / 未标 @LogMask 的同名字段；
+     * 键一律小写比对）。值列为 crypto {@code DesensitizeConstants} 类型码。
+     */
+    public static final String[][] PARTIAL_MASK_FIELDS = {
+            {"mobile", "PHONE"},
+            {"phone", "PHONE"},
+            {"telephone", "PHONE"},
+            {"tel", "PHONE"},
+            {"cellphone", "PHONE"},
+            {"mobilephone", "PHONE"},
+            {"email", "EMAIL"},
+            {"mail", "EMAIL"},
+            {"idcard", "ID_CARD"},
+            {"bankcard", "BANK_CARD"},
+            {"realname", "NAME"},
+            {"fullname", "NAME"}
+    };
+
+    /**
      * 脱敏替换文本（统一定长——不泄漏原值长度）
      */
     public static final String MASK_TEXT = "***";

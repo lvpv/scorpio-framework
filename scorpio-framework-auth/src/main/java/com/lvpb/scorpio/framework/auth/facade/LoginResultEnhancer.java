@@ -1,6 +1,6 @@
 package com.lvpb.scorpio.framework.auth.facade;
 
-import com.lvpb.scorpio.framework.auth.spi.AuthUser;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthUser;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 

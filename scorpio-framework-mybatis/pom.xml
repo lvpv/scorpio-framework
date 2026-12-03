@@ -41,15 +41,18 @@
         <dependency>
             <groupId>com.alibaba</groupId>
             <artifactId>druid-spring-boot-4-starter</artifactId>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-flyway</artifactId>
+            <optional>true</optional>
         </dependency>
-        <!-- Flyway 10+：MySQL 支持拆到独立模块，缺席会报 Unsupported Database -->
+        <!-- Flyway 10+：MySQL 支持拆到独立模块，缺席会报 Unsupported Database。由启动模块显式引入。 -->
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-mysql</artifactId>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>

@@ -1,8 +1,8 @@
 package com.lvpb.scorpio.framework.test.auth;
 
 import com.lvpb.scorpio.framework.auth.strategy.PasswordHasher;
-import com.lvpb.scorpio.framework.auth.spi.AuthProvider;
-import com.lvpb.scorpio.framework.auth.spi.AuthUser;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthUser;
 import java.util.Set;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;

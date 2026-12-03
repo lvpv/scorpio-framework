@@ -7,6 +7,8 @@ import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -19,7 +21,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * sa-token 异常族（NotLoginException/NotPermissionException/NotRoleException）
  * <b>不属于 scorpio BusinessException 体系</b>——GlobalExceptionHandler 无
  * 对应@ExceptionHandler 分支，落 Exception 兜底成 500 INTERNAL（错误归类）。
- * 本 Advice 转译为同值同义的协议级响应：</p>
+ * 本 Advice 转译为同值同义的协议级响应。优先级高于全局 Exception 兜底，
+ * 否则未登录会被先匹配成 500。</p>
  * <table border="1">
  *   <tr><th>sa-token 异常</th><th>HTTP</th><th>body 码</th></tr>
  *   <tr><td>NotLoginException</td><td>401</td><td>UNAUTHORIZED 10000002001</td></tr>
@@ -33,6 +36,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * @author lvpb
  */
 @Slf4j
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice
 public class SaTokenExceptionAdvice {
 

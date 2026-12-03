@@ -2,45 +2,39 @@ package com.lvpb.scorpio.framework.auth.bridge;
 
 import cn.dev33.satoken.listener.SaTokenListener;
 import cn.dev33.satoken.stp.parameter.SaLoginParameter;
-import cn.dev33.satoken.stp.StpUtil;
+import cn.dev33.satoken.stp.parameter.SaLogoutParameter;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
-import com.lvpb.scorpio.framework.auth.spi.AuthProvider;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
-import com.lvpb.scorpio.framework.auth.session.CompositeLoginId;
 import com.lvpb.scorpio.framework.auth.event.AuthLoginSuccessEvent;
 import com.lvpb.scorpio.framework.auth.event.AuthUserKickoutEvent;
 import com.lvpb.scorpio.framework.auth.event.AuthUserLogoutEvent;
+import com.lvpb.scorpio.framework.auth.session.CompositeLoginId;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
- * Sa-Token 全局侦听器→四生命周期事件桥（17 号规格 Q-A03②——六桥之一）
+ * 事件桥（17 号 Q-A03②——六桥之 SaTokenListener）。
  *
- * <p>Sa-Token 的 doLogin/doLogout/doKickout/doLogoutByLoginId 回调
- * → 转发 scorpio 四事件（业务订阅式记录审计日志——与 tenant 事件同模式）。
- * grant 路径经 StpUtil.login 底层触发——本桥零额外代码贯通。</p>
+ * <p>Sa-Token 生命周期回调 → scorpio 领域事件 + AuthProvider 审计钩子。
+ * 注销/踢人/顶人在 {@code doBefore*} 发事件（会话尚未清理，便于审计取上下文）；
+ * {@code doLogout/doKickout/doReplaced} 不再重复发事件。</p>
  *
  * @author lvpb
+ * @since 2026-12-03
  */
 @Slf4j
+@RequiredArgsConstructor
 public class AuthTokenListenerBridge implements SaTokenListener {
 
+    /** 事件发布器 */
     private final ApplicationEventPublisher eventPublisher;
+    /** 用户 SPI（审计回调） */
     private final AuthProvider authProvider;
 
     /**
-     * 构造注入。
-     *
-     * @param eventPublisher 事件发布器
-     * @param authProvider   用户 SPI（审计回调）
-     */
-    public AuthTokenListenerBridge(ApplicationEventPublisher eventPublisher, AuthProvider authProvider) {
-        this.eventPublisher = eventPublisher;
-        this.authProvider = authProvider;
-    }
-
-    /**
-     * 登录成功→LoginSuccessEvent。
+     * 登录成功。
      */
     @Override
     public void doLogin(String loginType, Object loginId, String tokenValue, SaLoginParameter loginModel) {
@@ -54,8 +48,7 @@ public class AuthTokenListenerBridge implements SaTokenListener {
         String ua = String.valueOf(ObjectUtil.defaultIfNull(loginModel.getExtra("userAgent"), ""));
         String grantType = String.valueOf(ObjectUtil.defaultIfNull(loginModel.getExtra("grantType"), ""));
         String username = String.valueOf(ObjectUtil.defaultIfNull(loginModel.getExtra("username"), ""));
-        // 官方 global-listener 3.3 纪律：侦听器异常会中断 Sa-Token 登录流程——
-        // 事件转发与 SPI 审计回调均须吞并异常，防业务订阅者炸登录链路
+        // 官方 global-listener 3.3：侦听器异常会中断登录——必须吞并
         safeFire(() -> eventPublisher.publishEvent(
                 new AuthLoginSuccessEvent(
                         this, userId, tenantId, grantType, ip, ua, tokenValue, StrUtil.emptyToNull(username))));
@@ -63,100 +56,117 @@ public class AuthTokenListenerBridge implements SaTokenListener {
     }
 
     /**
-     * 注销→LogoutEvent。
+     * 注销前（会话数据仍在——审计增强）。
+     */
+    @Override
+    public void doBeforeLogout(String loginType, Object loginId, String tokenValue,
+                               SaLogoutParameter logoutParameter) {
+        publishLogout(loginId, tokenValue);
+    }
+
+    /**
+     * 踢人前。
+     */
+    @Override
+    public void doBeforeKickout(String loginType, Object loginId, String tokenValue,
+                                SaLogoutParameter logoutParameter) {
+        publishKickout(loginId, tokenValue);
+    }
+
+    /**
+     * 顶人前。
+     */
+    @Override
+    public void doBeforeReplaced(String loginType, Object loginId, String tokenValue,
+                                 SaLogoutParameter logoutParameter) {
+        publishKickout(loginId, tokenValue);
+    }
+
+    /**
+     * 注销完成（事件已在 doBeforeLogout 发出）。
      */
     @Override
     public void doLogout(String loginType, Object loginId, String tokenValue) {
-        String compositeId = String.valueOf(loginId);
-        Long userId = CompositeLoginId.parseUserIdSafely(compositeId);
-        if (ObjectUtil.isNotNull(userId)) {
-            safeFire(() -> eventPublisher.publishEvent(
-                    new AuthUserLogoutEvent(
-                            this, userId, parseTenantIdSafe(compositeId), null, null, null, tokenValue)));
-        }
+        // no-op：事件前移至 doBeforeLogout
     }
 
     /**
-     * 踢下线→KickoutEvent。
+     * 踢人完成。
      */
     @Override
     public void doKickout(String loginType, Object loginId, String tokenValue) {
-        String compositeId = String.valueOf(loginId);
-        Long userId = CompositeLoginId.parseUserIdSafely(compositeId);
-        if (ObjectUtil.isNotNull(userId)) {
-            safeFire(() -> eventPublisher.publishEvent(
-                    new AuthUserKickoutEvent(
-                            this, userId, parseTenantIdSafe(compositeId), null, null, null, tokenValue)));
-        }
+        // no-op：事件前移至 doBeforeKickout
     }
 
     /**
-     * 顶人下线（同端互斥挤下线——同 Kickout 语义）。
+     * 顶人完成。
      */
     @Override
     public void doReplaced(String loginType, Object loginId, String tokenValue) {
-        doKickout(loginType, loginId, tokenValue);
+        // no-op：事件前移至 doBeforeReplaced
     }
 
     /**
-     * 按账号注销。
+     * 按账号注销（兼容保留）。
+     *
+     * @param loginType 账号类型
+     * @param loginId   登录 id
+     * @param device    设备
      */
-    // (非 1.46 抽象方法——保留兼容)
     public void doLogoutByLoginId(String loginType, Object loginId, String device) {
-        doLogout(loginType, loginId, null);
+        publishLogout(loginId, null);
     }
 
-    /**
-     * 会话续签（无事件——内部续约）。
-     */
     @Override
     public void doRenewTimeout(String loginType, Object loginId, String tokenValue, long timeout) {
     }
 
     @Override
-    public void doLogoutSession(String loginType) {
+    public void doLogoutSession(String id) {
     }
 
-    /**
-     * 账号封禁。
-     */
     @Override
     public void doDisable(String loginType, Object loginId, String service, int level, long disableTime) {
     }
 
-    /**
-     * 解除封禁。
-     */
     @Override
     public void doUntieDisable(String loginType, Object loginId, String service) {
     }
 
-    /**
-     * 开启二级认证。
-     */
     @Override
-    public void doOpenSafe(String loginType, String service, String tokenValue, long safeTime) {
+    public void doOpenSafe(String loginType, String tokenValue, String service, long safeTime) {
     }
 
-    /**
-     * 关闭二级认证。
-     */
     @Override
-    public void doCloseSafe(String loginType, String service, String tokenValue) {
+    public void doCloseSafe(String loginType, String tokenValue, String service) {
     }
 
-    /**
-     * 创建 Session。
-     */
     @Override
-    public void doCreateSession(String loginType) {
+    public void doCreateSession(String id) {
     }
 
+    private void publishLogout(Object loginId, String tokenValue) {
+        String compositeId = String.valueOf(loginId);
+        Long userId = CompositeLoginId.parseUserIdSafely(compositeId);
+        if (ObjectUtil.isNull(userId)) {
+            return;
+        }
+        safeFire(() -> eventPublisher.publishEvent(
+                new AuthUserLogoutEvent(
+                        this, userId, parseTenantIdSafe(compositeId), null, null, null, tokenValue)));
+    }
 
+    private void publishKickout(Object loginId, String tokenValue) {
+        String compositeId = String.valueOf(loginId);
+        Long userId = CompositeLoginId.parseUserIdSafely(compositeId);
+        if (ObjectUtil.isNull(userId)) {
+            return;
+        }
+        safeFire(() -> eventPublisher.publishEvent(
+                new AuthUserKickoutEvent(
+                        this, userId, parseTenantIdSafe(compositeId), null, null, null, tokenValue)));
+    }
 
-    /**
-     * 安全解析租户段。
-     */
     private Long parseTenantIdSafe(String compositeId) {
         try {
             return CompositeLoginId.parseTenantId(compositeId);
@@ -166,9 +176,6 @@ public class AuthTokenListenerBridge implements SaTokenListener {
     }
 
     /**
-     * 安全事件转发（官方 global-listener 3.3 纪律：侦听器异常会中断 Sa-Token 登录
-     * 流程——发布器/SPI 回调必须包裹 try-catch）。业务订阅者异常只记录不上抛。
-     *
      * @param action 事件转发动作
      */
     private void safeFire(Runnable action) {

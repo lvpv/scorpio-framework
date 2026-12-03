@@ -11,7 +11,7 @@ import com.lvpb.scorpio.framework.auth.enums.ClientType;
 import com.lvpb.scorpio.framework.auth.facade.AuthFacade;
 import com.lvpb.scorpio.framework.auth.facade.LoginCommand;
 import com.lvpb.scorpio.framework.auth.session.CompositeLoginId;
-import com.lvpb.scorpio.framework.auth.spi.AuthUser;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthUser;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.oauth.exception.OAuthReason;

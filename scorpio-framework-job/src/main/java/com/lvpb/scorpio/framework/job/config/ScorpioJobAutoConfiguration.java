@@ -16,6 +16,8 @@ import com.lvpb.scorpio.framework.job.schedule.SchedulerManager;
 import com.lvpb.scorpio.framework.job.spi.JobHandler;
 import com.lvpb.scorpio.framework.job.store.JobConfigStore;
 import com.lvpb.scorpio.framework.job.store.JobLogStore;
+import com.lvpb.scorpio.framework.job.store.memory.InMemoryJobConfigStore;
+import com.lvpb.scorpio.framework.job.store.memory.InMemoryJobLogStore;
 import com.lvpb.scorpio.framework.protection.lock.LockManager;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -161,12 +163,38 @@ public class ScorpioJobAutoConfiguration implements SmartInitializingSingleton {
     }
 
     /**
-     * 启动收口：数据源防线（Q4）→ Store 防线（B-5-2）→ 对账自愈（P1-1）→ 悬挂恢复（Q8）→ 清理内置任务挂 Quartz → 自知。
+     * 业务未提供 Store 时的进程内默认。RAM 调度不要求数据源。
+     *
+     * @return 内存台账
+     */
+    @Bean
+    @ConditionalOnMissingBean(JobConfigStore.class)
+    public InMemoryJobConfigStore inMemoryJobConfigStore() {
+        log.warn("[scorpio-job] 未发现业务 JobConfigStore，使用进程内配置台账（重启即丢）");
+        return new InMemoryJobConfigStore();
+    }
+
+    /**
+     * 业务未提供执行日志 Store 时的进程内默认。
+     *
+     * @return 内存日志
+     */
+    @Bean
+    @ConditionalOnMissingBean(JobLogStore.class)
+    public InMemoryJobLogStore inMemoryJobLogStore() {
+        log.warn("[scorpio-job] 未发现业务 JobLogStore，使用进程内日志台账（重启即丢）");
+        return new InMemoryJobLogStore();
+    }
+
+    /**
+     * 启动收口：JDBC JobStore 才要求数据源 → Store 防线 → 对账自愈 → 悬挂恢复 → 清理任务 → 自知。
      */
     @Override
     public void afterSingletonsInstantiated() {
-        // Q4 防线：Quartz JDBC JobStore 需数据源（缺席=无 DB 部署——指引关闭）
-        if (ObjectUtil.isNull(applicationContext.getBeanProvider(javax.sql.DataSource.class).getIfAvailable())) {
+        String storeType = applicationContext.getEnvironment()
+                .getProperty("spring.quartz.job-store-type", "memory");
+        if ("jdbc".equalsIgnoreCase(storeType)
+                && ObjectUtil.isNull(applicationContext.getBeanProvider(javax.sql.DataSource.class).getIfAvailable())) {
             throw new FrameworkException(JobReason.JOB_DATASOURCE_REQUIRED);
         }
         // B-5-2 防线：Store SPI 缺席（store.mybatis 已整删——实现归能力中心/业务）

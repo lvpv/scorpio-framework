@@ -11,6 +11,7 @@ import com.lvpb.scorpio.framework.log.delivery.LogDeliveryRouter;
 import com.lvpb.scorpio.framework.log.delivery.ReliableDelivery;
 import com.lvpb.scorpio.framework.log.delivery.SyncDelivery;
 import com.lvpb.scorpio.framework.log.listener.AuthEventListener;
+import com.lvpb.scorpio.framework.log.mask.LogMasker;
 import com.lvpb.scorpio.framework.log.service.LogService;
 import com.lvpb.scorpio.framework.log.spi.LogStore;
 import lombok.extern.slf4j.Slf4j;
@@ -19,7 +20,6 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
@@ -53,7 +53,10 @@ import java.util.List;
  * @author lvpb
  */
 @Slf4j
-@AutoConfiguration
+@AutoConfiguration(afterName = {
+        "com.lvpb.scorpio.framework.mq.config.ScorpioMqAutoConfiguration",
+        "com.lvpb.scorpio.framework.crypto.config.ScorpioCryptoAutoConfiguration"
+})
 @Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = "scorpio.log", name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioLogProperties.class)
@@ -199,27 +202,51 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
      */
     @Override
     public void afterSingletonsInstantiated() {
+        bindCryptoDesensitize();
         LogStore store = applicationContext.getBeanProvider(LogStore.class).getIfAvailable();
         if (ObjectUtil.isNull(store)) {
             log.warn("[scorpio][log] LogStore SPI 缺席——日志核心件未装配（@OperationLog 注解/登录监听/"
                     + "recordSecurity 均静默跳过）；请实现 LogStore SPI 或引入 system 层官方实现");
             return;
         }
-        boolean reliablePresent = ObjectUtil.isNotNull(
-                applicationContext.getBeanProvider(EventBus.class).getIfAvailable());
+        EventBus eventBus = applicationContext.getBeanProvider(EventBus.class).getIfAvailable();
+        LogDeliveryRouter router = applicationContext.getBeanProvider(LogDeliveryRouter.class).getIfAvailable();
+        boolean reliableBean = ObjectUtil.isNotNull(
+                applicationContext.getBeanProvider(ReliableDelivery.class).getIfAvailable());
+        // 组件扫描会早于 mq 自动配置解析本类，@ConditionalOnBean(EventBus) 当时为假。
+        // 单例已全部创建后再补挂，登录/安全日志才能走 Outbox。
+        if (!reliableBean && ObjectUtil.isNotNull(eventBus) && ObjectUtil.isNotNull(router)) {
+            router.register(new ReliableDelivery(eventBus));
+            reliableBean = true;
+        }
         boolean operationEnabled = properties.getOperation().isEnabled();
         boolean loginEnabled = properties.getLogin().isEnabled();
         boolean securityEnabled = properties.getSecurity().isEnabled();
         log.info("[scorpio][log] {} 装配完成——Store: {} | 三段开关: operation={} login={} security={} | "
                         + "投递形态: SYNC+ASYNC 恒在, RELIABLE {}（缺席时 RELIABLE 路由降级 ASYNC） | "
-                        + "队列: 容量 {} 批量 {} 间隔 {}ms | 脱敏: {}（字段名黑名单红线恒生效不可关）",
+                        + "队列: 容量 {} 批量 {} 间隔 {}ms | 脱敏: {} | crypto DesensitizeService: {}",
                 VersionUtils.resolveRevision(ScorpioLogAutoConfiguration.class),
                 store.getClass().getSimpleName(),
                 operationEnabled, loginEnabled, securityEnabled,
-                reliablePresent ? "在场（Outbox 可靠）" : "缺席（mq 未引入）",
+                reliableBean ? "在场（Outbox 可靠）" : "缺席（mq 未引入）",
                 properties.getAsync().getQueueCapacity(),
                 properties.getAsync().getBatchSize(),
                 properties.getAsync().getFlushInterval().toMillis(),
-                properties.getMask().isEnabled() ? "开（@LogMask 注解层生效）" : "关（仅黑名单单层）");
+                properties.getMask().isEnabled() ? "开（@LogMask + 字段名约定）" : "关（仅黑名单单层）",
+                LogMasker.isDesensitizeBound() ? "已绑定" : "缺席（部分脱敏降级 ***）");
+    }
+
+    /**
+     * 绑定 crypto 脱敏门面（反射取 Bean——crypto optional，缺席不炸）。
+     */
+    private void bindCryptoDesensitize() {
+        try {
+            Class<?> type = Class.forName(
+                    "com.lvpb.scorpio.framework.crypto.desensitize.DesensitizeService");
+            Object service = applicationContext.getBeanProvider(type).getIfAvailable();
+            LogMasker.bindDesensitize(service);
+        } catch (ClassNotFoundException ex) {
+            LogMasker.bindDesensitize(null);
+        }
     }
 }

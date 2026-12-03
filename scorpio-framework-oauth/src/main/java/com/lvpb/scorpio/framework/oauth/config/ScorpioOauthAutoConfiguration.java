@@ -1,11 +1,12 @@
 package com.lvpb.scorpio.framework.oauth.config;
 
 import com.lvpb.scorpio.framework.auth.facade.AuthFacade;
-import com.lvpb.scorpio.framework.auth.spi.AuthProvider;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.oauth.core.ClientDataLoaderBridge;
 import com.lvpb.scorpio.framework.oauth.endpoint.OAuth2ProtocolEndpoint;
+import com.lvpb.scorpio.framework.oauth.endpoint.OAuth2UserinfoEndpoint;
 import com.lvpb.scorpio.framework.oauth.exception.OAuthReason;
 import com.lvpb.scorpio.framework.oauth.grant.ScorpioPasswordGrantHandler;
 import com.lvpb.scorpio.framework.oauth.grant.SmsCodeGrantHandler;
@@ -81,6 +82,21 @@ public class ScorpioOauthAutoConfiguration implements SmartInitializingSingleton
     }
 
     /**
+     * userinfo 资源端点（Sa-Token 1.46 无内置；H5/OIDC 默认 {@code /oauth2/userinfo}）。
+     *
+     * @param authProviderProvider 用户 SPI
+     * @return 端点
+     */
+    @Bean
+    @ConditionalOnProperty(prefix = "scorpio.oauth", name = "protocol-endpoint-enabled",
+            havingValue = "true", matchIfMissing = true)
+    @ConditionalOnMissingBean
+    public OAuth2UserinfoEndpoint oAuth2UserinfoEndpoint(
+            @NonNull ObjectProvider<AuthProvider> authProviderProvider) {
+        return new OAuth2UserinfoEndpoint(authProviderProvider.getIfAvailable());
+    }
+
+    /**
      * Strategy 三回调桥（P0 修复注册——授权码模式可运行前提：
      * doLoginHandle/notLoginView/confirmView，业务可 @ConditionalOnMissingBean 定制）。
      *
@@ -90,8 +106,20 @@ public class ScorpioOauthAutoConfiguration implements SmartInitializingSingleton
     @Bean
     @ConditionalOnMissingBean
     public SaOAuth2StrategyConfigurer saOAuth2StrategyConfigurer(
-            @NonNull ObjectProvider<AuthFacade> authFacadeProvider) {
-        return new SaOAuth2StrategyConfigurer(authFacadeProvider);
+            @NonNull ObjectProvider<AuthFacade> authFacadeProvider,
+            @NonNull ObjectProvider<AuthClientProvider> clientProviderProvider) {
+        return new SaOAuth2StrategyConfigurer(authFacadeProvider, clientProviderProvider);
+    }
+
+    /**
+     * 授权码浏览器流：Cookie → Bearer Header。
+     *
+     * @return 过滤器
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public OauthBrowserTokenFilter oauthBrowserTokenFilter() {
+        return new OauthBrowserTokenFilter();
     }
 
     /**

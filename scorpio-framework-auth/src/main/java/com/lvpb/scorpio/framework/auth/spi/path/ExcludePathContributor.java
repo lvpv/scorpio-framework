@@ -1,4 +1,4 @@
-package com.lvpb.scorpio.framework.auth.spi;
+package com.lvpb.scorpio.framework.auth.spi.path;
 
 import java.util.List;
 

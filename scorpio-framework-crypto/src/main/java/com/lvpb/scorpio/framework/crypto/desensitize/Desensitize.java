@@ -26,7 +26,7 @@ import java.lang.annotation.Target;
  * @author lvpb
  */
 @Documented
-@Target(ElementType.FIELD)
+@Target({ElementType.FIELD, ElementType.METHOD, ElementType.RECORD_COMPONENT})
 @Retention(RetentionPolicy.RUNTIME)
 @JacksonAnnotationsInside
 @JsonSerialize(using = DesensitizeSerializer.class)

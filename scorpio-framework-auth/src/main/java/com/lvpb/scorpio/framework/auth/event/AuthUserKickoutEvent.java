@@ -1,12 +1,15 @@
 package com.lvpb.scorpio.framework.auth.event;
 
+import lombok.Getter;
 import org.springframework.context.ApplicationEvent;
 
 /**
  * 用户被踢下线（userId/tenantId/device——互斥挤下线/管理员踢人）。
  *
  * @author lvpb
+ * @since 2026-12-03
  */
+@Getter
 public class AuthUserKickoutEvent extends ApplicationEvent {
 
     /** 用户 ID */
@@ -32,22 +35,24 @@ public class AuthUserKickoutEvent extends ApplicationEvent {
      * @param ip        来源 IP
      * @param userAgent 请求 UA
      */
-    public AuthUserKickoutEvent(Object source, Long userId, Long tenantId, String grantType, String ip, String userAgent) {
-        super(source);
-        this.userId = userId;
-        this.tenantId = tenantId;
-        this.grantType = grantType;
-        this.ip = ip;
-        this.userAgent = userAgent;
-        this.tokenValue = null;
+    public AuthUserKickoutEvent(Object source, Long userId, Long tenantId, String grantType, String ip,
+                                String userAgent) {
+        this(source, userId, tenantId, grantType, ip, userAgent, null);
     }
 
     /**
      * 构造（七参——带会话令牌：订阅方落在线会话表用）。
      *
+     * @param source     事件源
+     * @param userId     用户 ID
+     * @param tenantId   租户 ID
+     * @param grantType  登录方式
+     * @param ip         来源 IP
+     * @param userAgent  请求 UA
      * @param tokenValue 会话令牌（可空）
      */
-    public AuthUserKickoutEvent(Object source, Long userId, Long tenantId, String grantType, String ip, String userAgent, String tokenValue) {
+    public AuthUserKickoutEvent(Object source, Long userId, Long tenantId, String grantType, String ip,
+                                String userAgent, String tokenValue) {
         super(source);
         this.userId = userId;
         this.tenantId = tenantId;
@@ -56,11 +61,4 @@ public class AuthUserKickoutEvent extends ApplicationEvent {
         this.userAgent = userAgent;
         this.tokenValue = tokenValue;
     }
-
-    public Long getUserId() { return userId; }
-    public Long getTenantId() { return tenantId; }
-    public String getGrantType() { return grantType; }
-    public String getIp() { return ip; }
-    public String getUserAgent() { return userAgent; }
-    public String getTokenValue() { return tokenValue; }
 }

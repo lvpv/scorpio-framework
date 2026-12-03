@@ -1,55 +1,46 @@
 package com.lvpb.scorpio.framework.auth.bridge;
 
-import cn.hutool.core.util.ObjectUtil;
+import cn.dev33.satoken.model.wrapperInfo.SaDisableWrapperInfo;
 import cn.dev33.satoken.session.SaSession;
 import cn.dev33.satoken.stp.StpInterface;
 import cn.dev33.satoken.stp.StpUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.auth.config.ScorpioAuthProperties;
-import com.lvpb.scorpio.framework.auth.spi.AuthProvider;
-import org.jspecify.annotations.Nullable;
-
+import com.lvpb.scorpio.framework.auth.session.CompositeLoginId;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import com.lvpb.scorpio.framework.auth.session.CompositeLoginId;
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 
 /**
- * 权限桥（17 号规格 Q-A03②——六桥之一）
+ * 权限桥（17 号 Q-A03②——六桥之 StpInterface）。
  *
- * <p>StpInterface 是 Sa-Token 注解鉴权的数据源接口——本桥把 Sa-Token 的
- * 复合 loginId parse 后调 AuthProvider。业务零 Sa-Token 感知。</p>
+ * <p>{@link StpInterface} → {@link AuthProvider}：注解鉴权数据源；业务零 Sa-Token 感知。</p>
  *
- * <p>权限双档（Q-A04②）：session 档（默认）登录时预载 SaSession
- * ——桥直读 Session 零查库；provider 档每次查 AuthProvider。</p>
+ * <p>权限双档（Q-A04②）：session 档读登录预载的 SaSession；provider 档每次查 SPI。
+ * 封禁联动：{@link #isDisabled} 经 SPI {@code findDisableRemainSeconds} 持久化兜底。</p>
  *
  * @author lvpb
+ * @since 2026-12-03
  */
-public class ScorpioStpInterface implements StpInterface {
+@RequiredArgsConstructor
+public class PermissionBridge implements StpInterface {
 
-    /**
-     * SaSession 权限聚合键（登录门面写入——账号级共享）
-     */
+    /** SaSession 权限聚合键（登录门面写入——账号级共享） */
     public static final String SESSION_PERMISSION_KEY = "scorpio:permissions";
+
+    /** SaSession 角色聚合键 */
     public static final String SESSION_ROLE_KEY = "scorpio:roles";
 
+    /** 业务 SPI */
     private final AuthProvider authProvider;
+    /** 模块配置面 */
     private final ScorpioAuthProperties properties;
 
     /**
-     * 构造注入。
-     *
-     * @param authProvider 业务 SPI
-     * @param properties   模块配置面
-     */
-    public ScorpioStpInterface(AuthProvider authProvider, ScorpioAuthProperties properties) {
-        this.authProvider = authProvider;
-        this.properties = properties;
-    }
-
-    /**
-     * 权限码查询（@SaCheckPermission 数据源）。
-     *
-     * @param loginId  复合 loginId
+     * @param loginId   复合 loginId
      * @param loginType 账号类型
      * @return 权限码集合
      */
@@ -67,9 +58,7 @@ public class ScorpioStpInterface implements StpInterface {
     }
 
     /**
-     * 角色码查询（@SaCheckRole 数据源）。
-     *
-     * @param loginId  复合 loginId
+     * @param loginId   复合 loginId
      * @param loginType 账号类型
      * @return 角色码集合
      */
@@ -87,11 +76,31 @@ public class ScorpioStpInterface implements StpInterface {
     }
 
     /**
-     * 从 SaSession 读预载权限（session 档模式——登录门面写入）。
+     * 账号封禁持久化兜底（官方 StpInterface.isDisabled——缓存丢失时查库）。
      *
+     * @param loginId   复合 loginId
+     * @param service   业务标识
+     * @param loginType 账号类型
+     * @return 封禁包装
+     */
+    @Override
+    public SaDisableWrapperInfo isDisabled(Object loginId, String service, String loginType) {
+        Long userId = CompositeLoginId.parseUserIdSafely(String.valueOf(loginId));
+        if (ObjectUtil.isNull(userId)) {
+            return SaDisableWrapperInfo.createNotDisabled();
+        }
+        Long remainSeconds = authProvider.findDisableRemainSeconds(userId, service);
+        if (ObjectUtil.isNull(remainSeconds)) {
+            return SaDisableWrapperInfo.createNotDisabled();
+        }
+        // level 最小 1；剩余秒 -1=永久
+        return SaDisableWrapperInfo.createDisabled(remainSeconds, 1);
+    }
+
+    /**
      * @param loginId 复合 loginId
      * @param key     Session 键
-     * @return 权限集；null 表示走 provider 查询
+     * @return 权限集；null 表示走 provider
      */
     @SuppressWarnings("unchecked")
     @Nullable

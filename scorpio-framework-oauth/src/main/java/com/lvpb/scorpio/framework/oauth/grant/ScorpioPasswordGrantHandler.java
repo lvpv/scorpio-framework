@@ -6,31 +6,29 @@ import com.lvpb.scorpio.framework.auth.constant.AuthConstants;
 import com.lvpb.scorpio.framework.auth.enums.ClientType;
 import com.lvpb.scorpio.framework.auth.facade.AuthFacade;
 import com.lvpb.scorpio.framework.auth.facade.LoginCommand;
-import com.lvpb.scorpio.framework.auth.session.CompositeLoginId;
-import com.lvpb.scorpio.framework.auth.spi.AuthUser;
-import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.oauth.exception.OAuthReason;
 import com.lvpb.scorpio.framework.oauth.spi.AuthClientProvider;
 import com.lvpb.scorpio.framework.oauth.spi.ClientConfig;
+import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.context.model.SaRequest;
 import cn.dev33.satoken.oauth2.data.model.AccessTokenModel;
+import cn.dev33.satoken.oauth2.exception.SaOAuth2Exception;
 import cn.dev33.satoken.oauth2.granttype.handler.PasswordGrantTypeHandler;
 import cn.dev33.satoken.oauth2.granttype.handler.model.PasswordAuthResult;
+import cn.dev33.satoken.stp.StpUtil;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 密码 Grant 处理器（18 号规格 Q-O06——重写官方默认）
  *
- * <p><b>统一校验收敛</b>（2026-11-01 用户裁决：密码/验证码/扫码/社交在普通认证
- * 与 oauth 认证<b>同一套逻辑</b>）：登录校验经 {@link AuthFacade#authenticateOnly}
- * ——与 NATIVE 登录同一策略注册表（业务密码策略：散列校验 + 封禁 + 同码值
- * LOGIN_FAILED/LOGIN_LOCKED）+ 统一审计钩子；grant 语义为"凭据换 token 非会话登录"，
- * 故不走 login()（避免错误建立会话）——复合 id 构造与超时矩阵不在 grant 侧发生
- * （协议 token 体系 AccessTokenModel 独立于会话体系）。</p>
+ * <p><b>统一校验 + 会话互通</b>：password grant 经 {@link AuthFacade#login} 建会话
+ * （与 NATIVE 同一策略/审计/互斥），再由 {@code SaOAuth2Strategy.createAccessToken}
+ * 返回同一枚会话令牌（官方「OAuth2 与登录会话数据互通」）。</p>
  *
  * <p><b>trusted 护栏</b>（17 号 Q-A12）：password grant 仅限可信第一方 client——
  * 非 trusted 恒拒（CLIENT_NOT_TRUSTED）；yml 路线（SPI 缺失）无 trusted 表达面，
@@ -51,7 +49,7 @@ public class ScorpioPasswordGrantHandler extends PasswordGrantTypeHandler {
     /**
      * 构造注入。
      *
-     * @param authFacade     登录门面（统一校验通道 authenticateOnly——与 NATIVE 同引擎）
+     * @param authFacade     登录门面（password grant 建会话——与 NATIVE 同引擎）
      * @param clientProvider 客户端 SPI（可空——yml 路线时 password grant fail-closed）
      */
     public ScorpioPasswordGrantHandler(AuthFacade authFacade,
@@ -69,6 +67,11 @@ public class ScorpioPasswordGrantHandler extends PasswordGrantTypeHandler {
      * scorpio 自有语义（官方 SaClientModel 无对应字段）——AuthClientProvider 未实现
      * （纯 yml 路线）时无法声明 trusted，password grant 恒拒（高危授权 fail-closed，
      * 需要 password grant 必须走 SPI 路线）。</p>
+     *
+     * @param req      请求
+     * @param clientId 客户端标识
+     * @param scopes   授权范围
+     * @return AccessToken
      */
     @Override
     public AccessTokenModel getAccessToken(@NonNull SaRequest req, @NonNull String clientId,
@@ -84,17 +87,62 @@ public class ScorpioPasswordGrantHandler extends PasswordGrantTypeHandler {
         return super.getAccessToken(req, clientId, scopes);
     }
 
+    /**
+     * 账号密码 → 建会话（官方 password 默认走 doLoginHandle；此处收敛到 AuthFacade，
+     * 并带上客户端同端互斥 / access 超时）。后续 generateAccessToken 经
+     * createAccessToken 互通策略取同一枚会话令牌。
+     *
+     * @param username 用户名
+     * @param password 密码
+     * @return 含 loginId 的认证结果
+     */
     @Override
     public PasswordAuthResult loginByUsernamePassword(@NonNull String username, @NonNull String password) {
-        // 统一校验通道（2026-11-01 收敛）：与 NATIVE 登录同一策略（BCrypt+封禁+同码值）+ 审计钩子；
-        // 审计载荷无 Web 上下文时降级 null（SaContextUtils 容错——单测/内联调用场景）
         String ip = SaContextUtils.safeIp();
         String userAgent = SaContextUtils.safeHeader("User-Agent");
-        AuthUser user = authFacade.authenticateOnly(new LoginCommand(
+        ClientConfig client = findClient(safeClientId());
+        authFacade.login(new LoginCommand(
                 AuthConstants.GRANT_TYPE_PASSWORD, username, password, null, null, null, null,
-                null, ClientType.ADMIN_WEB, ip, userAgent));
-        // 复合 loginId（租户段取 TenantContext——与 AuthFacade.login 同语义链）
-        String compositeId = CompositeLoginId.build(TenantContext.getTenantId(), user.userId());
-        return new PasswordAuthResult(compositeId);
+                null, ClientType.ADMIN_WEB, ip, userAgent, null,
+                Optional.ofNullable(client).map(ClientConfig::concurrent).orElse(null),
+                Optional.ofNullable(client).map(ClientConfig::share).orElse(null),
+                Optional.ofNullable(client).map(ClientConfig::maxLoginCount).orElse(null)));
+        Optional.ofNullable(client)
+                .map(ClientConfig::accessTokenTimeout)
+                .filter(timeout -> timeout > 0)
+                .ifPresent(StpUtil::renewTimeout);
+        Object loginId = StpUtil.getLoginIdDefaultNull();
+        if (ObjectUtil.isNull(loginId)) {
+            throw new SaOAuth2Exception("登录失败");
+        }
+        return new PasswordAuthResult(loginId);
+    }
+
+    /**
+     * 按 clientId 查客户端（SPI / clientId 缺席时返回空）。
+     *
+     * @param clientId 客户端标识
+     * @return 配置或 null
+     */
+    @Nullable
+    private ClientConfig findClient(@Nullable String clientId) {
+        if (ObjectUtil.isNull(clientProvider) || StrUtil.isBlank(clientId)) {
+            return null;
+        }
+        return clientProvider.findByClientId(clientId);
+    }
+
+    /**
+     * 从当前请求安全读取 client_id。
+     *
+     * @return client_id 或 null
+     */
+    @Nullable
+    private static String safeClientId() {
+        try {
+            return SaHolder.getRequest().getParam("client_id");
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
 }

@@ -15,21 +15,19 @@ import com.lvpb.scorpio.framework.log.config.ScorpioLogProperties;
 import com.lvpb.scorpio.framework.log.delivery.LogDeliveryRouter;
 import com.lvpb.scorpio.framework.log.model.LoginLogEntry;
 import com.lvpb.scorpio.framework.log.model.LoginType;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 /**
  * 登录日志事件监听器（39 号 Q5——auth 四事件，不绑 SaTokenListener 决策⑤兑现）。
  *
- * <p><b>在场装配</b>：auth optional 在场才注册（@ConditionalOnClass——
- * 装配层）；<b>异常语义</b>：监听方法 catch-all 吞异常记 ERROR——
- * 登录/登出主流程不可被日志失败炸（S-Degrade 家族：审计是增强非必需）。</p>
- *
- * <p><b>字段缺口登记</b>（Q5）：auth 四事件不携带 username 与
- * failureCode/failureReason——username 尽力取 UserContext（成功态有值），
- * 失败两字段恒 null 待 auth 事件演进（Replaced/Locked/Unlocked 同批缺口）。</p>
+ * <p>事件载荷缺 IP/UA 时回填当前 {@link HttpServletRequest}（登录入口漏传时的兜底）。</p>
  *
  * @author lvpb
  */
@@ -58,7 +56,7 @@ public class AuthEventListener {
     @org.springframework.context.event.EventListener
     public void onLoginSuccess(AuthLoginSuccessEvent event) {
         record(event.getUserId(), event.getTenantId(), event.getIp(), event.getUserAgent(), LoginType.LOGIN, true,
-                event.getUsername());
+                event.getUsername(), null, null);
     }
 
     /**
@@ -69,7 +67,8 @@ public class AuthEventListener {
     @org.springframework.context.event.EventListener
     public void onLoginFailure(AuthLoginFailureEvent event) {
         record(event.getUserId(), event.getTenantId(), event.getIp(), event.getUserAgent(),
-                LoginType.LOGIN_FAILED, false);
+                LoginType.LOGIN_FAILED, false, event.getUsername(), event.getFailureCode(),
+                event.getFailureReason());
     }
 
     /**
@@ -79,7 +78,8 @@ public class AuthEventListener {
      */
     @org.springframework.context.event.EventListener
     public void onLogout(AuthUserLogoutEvent event) {
-        record(event.getUserId(), event.getTenantId(), event.getIp(), event.getUserAgent(), LoginType.LOGOUT, true);
+        record(event.getUserId(), event.getTenantId(), event.getIp(), event.getUserAgent(), LoginType.LOGOUT, true,
+                null, null, null);
     }
 
     /**
@@ -89,21 +89,33 @@ public class AuthEventListener {
      */
     @org.springframework.context.event.EventListener
     public void onKickout(AuthUserKickoutEvent event) {
-        record(event.getUserId(), event.getTenantId(), event.getIp(), event.getUserAgent(), LoginType.KICKOUT, true);
+        record(event.getUserId(), event.getTenantId(), event.getIp(), event.getUserAgent(), LoginType.KICKOUT, true,
+                null, null, null);
     }
 
     /**
-     * 统一落日志（开关检查+16 字段构造+按 login.delivery 投递；吞异常不炸 auth）。
+     * 统一落日志。
      */
     private void record(@Nullable Long userId, @Nullable Long tenantId,
                         @Nullable String ip, @Nullable String userAgent,
-                        LoginType loginType, boolean success, @Nullable String eventUsername) {
+                        LoginType loginType, boolean success,
+                        @Nullable String eventUsername,
+                        @Nullable String failureCode,
+                        @Nullable String failureReason) {
         if (!properties.getLogin().isEnabled()) {
             return;
         }
         try {
+            HttpServletRequest request = currentRequest();
+            String resolvedIp = firstNonBlank(ip,
+                    Optional.ofNullable(request).map(AuthEventListener::clientIp).orElse(null));
+            String resolvedUa = firstNonBlank(userAgent,
+                    Optional.ofNullable(request).map(r -> r.getHeader("User-Agent")).orElse(null));
+            String clientCode = Optional.ofNullable(request)
+                    .map(r -> StrUtil.emptyToNull(r.getHeader("X-Client-Code")))
+                    .orElse(null);
+            String ua = StrUtil.nullToEmpty(resolvedUa);
             UserInfo user = UserContext.getUser();
-            String ua = StrUtil.nullToEmpty(userAgent);
             LoginLogEntry entry = new LoginLogEntry(
                     null,
                     tenantId,
@@ -112,14 +124,14 @@ public class AuthEventListener {
                             : (ObjectUtil.isNotNull(user) ? user.getUsername() : null),
                     loginType.name(),
                     success,
-                    null,
-                    null,
-                    ip,
-                    LogRequestCollector.locate(ip),
+                    failureCode,
+                    failureReason,
+                    StrUtil.emptyToNull(resolvedIp),
+                    StrUtil.emptyToNull(LogRequestCollector.locate(resolvedIp)),
                     parseBrowser(ua),
                     parseOs(ua),
                     StrUtil.emptyToNull(ua),
-                    null,
+                    clientCode,
                     StrUtil.nullToEmpty(TraceContext.getTraceId()).isEmpty() ? null : TraceContext.getTraceId(),
                     LocalDateTime.now());
             router.route(LogDeliveryMode.valueOf(properties.getLogin().getDelivery()))
@@ -129,18 +141,42 @@ public class AuthEventListener {
         }
     }
 
-    /**
-     * 兼容重载（无事件 username 场景——登出/被踢尽力取 UserContext）。
-     */
-    private void record(@Nullable Long userId, @Nullable Long tenantId,
-                        @Nullable String ip, @Nullable String userAgent,
-                        LoginType loginType, boolean success) {
-        record(userId, tenantId, ip, userAgent, loginType, success, null);
+    private static @Nullable HttpServletRequest currentRequest() {
+        try {
+            var attrs = RequestContextHolder.getRequestAttributes();
+            if (attrs instanceof ServletRequestAttributes servletAttrs) {
+                return servletAttrs.getRequest();
+            }
+        } catch (IllegalStateException ignored) {
+            // 非请求线程
+        }
+        return null;
+    }
+
+    private static String clientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (StrUtil.isNotBlank(forwarded)) {
+            return forwarded.split(",")[0].trim();
+        }
+        String realIp = request.getHeader("X-Real-IP");
+        if (StrUtil.isNotBlank(realIp)) {
+            return realIp.trim();
+        }
+        return StrUtil.nullToEmpty(request.getRemoteAddr());
+    }
+
+    private static @Nullable String firstNonBlank(@Nullable String primary, @Nullable String fallback) {
+        if (StrUtil.isNotBlank(primary)) {
+            return primary.trim();
+        }
+        if (StrUtil.isNotBlank(fallback)) {
+            return fallback.trim();
+        }
+        return null;
     }
 
     /**
-     * 轻量浏览器判定（展示字段非审计事实——hutool-core 无 UserAgentUtil，
-     * 不引 hutool-http 超依赖纪律；主流五家 contains 判定够用）。
+     * 轻量浏览器判定。
      */
     private String parseBrowser(String ua) {
         if (StrUtil.isBlank(ua)) {
@@ -166,7 +202,7 @@ public class AuthEventListener {
     }
 
     /**
-     * 轻量操作系统判定（同上）。
+     * 轻量操作系统判定。
      */
     private String parseOs(String ua) {
         if (StrUtil.isBlank(ua)) {

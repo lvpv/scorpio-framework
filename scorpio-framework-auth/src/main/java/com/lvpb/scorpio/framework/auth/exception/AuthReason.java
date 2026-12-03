@@ -17,7 +17,10 @@ public enum AuthReason implements FrameworkReason {
     CLIENT_PROVIDER_REQUIRED("AuthClientProvider 未注册——OAuth2 Server 需要 client 数据 SPI"),
 
     /** scorpio.oauth.enabled=true 需要 scorpio-framework-oauth 模块 */
-    LOGIN_MODE_OAUTH_REQUIRED("scorpio.oauth.enabled=true 需要 scorpio-framework-oauth 模块");
+    LOGIN_MODE_OAUTH_REQUIRED("scorpio.oauth.enabled=true 需要 scorpio-framework-oauth 模块"),
+
+    /** 同一 grantType 注册了多个 LoginStrategy */
+    DUPLICATE_GRANT_TYPE("同一 grantType 注册了多个 LoginStrategy，启动失败");
 
     /** 可读说明 */
     private final String message;

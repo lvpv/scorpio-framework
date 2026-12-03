@@ -1,15 +1,18 @@
 package com.lvpb.scorpio.framework.auth.facade;
 
+import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.stp.parameter.SaLoginParameter;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.config.ScorpioAuthProperties;
-import com.lvpb.scorpio.framework.auth.spi.AuthProvider;
-import com.lvpb.scorpio.framework.auth.spi.AuthUser;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthUser;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
+import com.lvpb.scorpio.framework.auth.exception.AuthReason;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -19,7 +22,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.lvpb.scorpio.framework.auth.strategy.LoginStrategy;
 import com.lvpb.scorpio.framework.auth.session.CompositeLoginId;
 import com.lvpb.scorpio.framework.auth.enums.ClientType;
-import com.lvpb.scorpio.framework.auth.bridge.ScorpioStpInterface;
+import com.lvpb.scorpio.framework.auth.bridge.PermissionBridge;
+import com.lvpb.scorpio.framework.auth.event.AuthLoginFailureEvent;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * 登录门面（17 号规格 Q-A04③——AuthFacade：业务调用入口）
@@ -48,28 +53,38 @@ public class AuthFacade {
      * 仅返回层面不含租户语义（2026-11-01 用户裁决：非租户应用返回纯净信息）
      */
     private final boolean tenantSemanticEnabled;
+    /** 失败审计事件发布（登录日志订阅） */
+    private final ApplicationEventPublisher eventPublisher;
     private final Map<String, LoginStrategy> strategyCache = new ConcurrentHashMap<>();
 
     /**
      * 构造注入（v1.2：增 enhancers——登录扩展载荷通道）。
      *
-     * @param strategies       登录策略列表（Spring 容器收集）
-     * @param authProvider    用户 SPI
-     * @param properties      配置面
-     * @param resultEnhancers 登录结果增强器（可空——Spring 空收集注入空列表）
+     * @param strategies            登录策略列表（Spring 容器收集）
+     * @param authProvider          用户 SPI
+     * @param properties            配置面
+     * @param resultEnhancers       登录结果增强器（可空——Spring 空收集注入空列表）
      * @param tenantSemanticEnabled 租户语义开关（scorpio.tenant.multi-tenant——
-     *                               装配层 Environment 读，auth 对 tenant 模块零类依赖）
+     *                              装配层 Environment 读，auth 对 tenant 模块零类依赖）
+     * @param eventPublisher        事件发布器（登录失败 → AuthLoginFailureEvent）
      */
     public AuthFacade(List<LoginStrategy> strategies, AuthProvider authProvider,
                       ScorpioAuthProperties properties,
                       java.util.@Nullable List<LoginResultEnhancer> resultEnhancers,
-                      boolean tenantSemanticEnabled) {
+                      boolean tenantSemanticEnabled,
+                      ApplicationEventPublisher eventPublisher) {
         this.strategies = strategies;
         this.authProvider = authProvider;
         this.properties = properties;
         this.resultEnhancers = ObjectUtil.defaultIfNull(resultEnhancers, java.util.List.of());
         this.tenantSemanticEnabled = tenantSemanticEnabled;
-        strategies.forEach(s -> strategyCache.put(s.getGrantType(), s));
+        this.eventPublisher = eventPublisher;
+        strategies.forEach(s -> {
+            LoginStrategy previous = strategyCache.putIfAbsent(s.getGrantType(), s);
+            if (ObjectUtil.isNotNull(previous)) {
+                throw new FrameworkException(AuthReason.DUPLICATE_GRANT_TYPE);
+            }
+        });
     }
 
     /**
@@ -125,9 +140,7 @@ public class AuthFacade {
         } catch (Exception ex) {
             // 失败审计钩子（2026-11-01 真实项目标准补齐：防爆破计数/失败日志
             // 经 SPI onLoginFailure——此前仅成功钩，失败无消费点导致锁定链断裂）
-            authProvider.onLoginFailure(StrUtil.emptyToNull(command.username()),
-                    command.grantType(), StrUtil.emptyIfNull(command.ip()),
-                    StrUtil.emptyIfNull(command.userAgent()));
+            publishLoginFailure(command, ex);
             throw ex;
         }
         // grant 成功审计（手动触发——非会话链无官方 listener）
@@ -177,10 +190,8 @@ public class AuthFacade {
         try {
             user = strategy.authenticate(command);
         } catch (Exception ex) {
-            // 失败审计钩子（2026-11-01 补齐——同 authenticateOnly：计数/日志经 SPI）
-            authProvider.onLoginFailure(StrUtil.emptyToNull(command.username()),
-                    command.grantType(), StrUtil.emptyIfNull(command.ip()),
-                    StrUtil.emptyIfNull(command.userAgent()));
+            // 失败审计：SPI 钩子 + AuthLoginFailureEvent（登录日志订阅）
+            publishLoginFailure(command, ex);
             throw ex;
         }
         Long userId = user.userId();
@@ -198,20 +209,38 @@ public class AuthFacade {
                 .setExtra("userAgent", StrUtil.emptyIfNull(command.userAgent()))
                 .setExtra("grantType", command.grantType())
                 .setExtra("username", StrUtil.emptyIfNull(command.username()));
-        // 超时矩阵消费链（v1.3 P0 修复——2026-10-31 example-auth 实测确认缺失：
-        // 配置面 timeout Map 此前无任何消费点，登录走全局默认）：
-        // 按设备档从配置读 DeviceTimeout，正值覆盖单次会话（官方规范——token-timeout
-        // 精读确认：timeout/active-timeout 经 SaLoginParameter 单次覆盖 + autoRenew
-        // 默认 true 自动续签；-1 = 跟随全局默认不覆盖——非"永不过期"，永不过期走全局配置）
+        // 超时：设备档 scorpio.auth.timeout.* 正值优先；否则取 SaStrategy 下发的
+        // SaTokenConfig（SPI 可运营覆盖）经 SaLoginParameter 打进本会话。
         ScorpioAuthProperties.DeviceTimeout deviceTimeout =
                 properties.getTimeout().get(device);
+        boolean sessionPinned = false;
+        boolean activePinned = false;
         if (ObjectUtil.isNotNull(deviceTimeout)) {
             if (deviceTimeout.getSession() > 0) {
                 param.setTimeout(deviceTimeout.getSession());
+                sessionPinned = true;
             }
             if (deviceTimeout.getActive() > 0) {
                 param.setActiveTimeout(deviceTimeout.getActive());
+                activePinned = true;
             }
+        }
+        var satoken = SaManager.getConfig();
+        if (!sessionPinned) {
+            param.setTimeout(satoken.getTimeout());
+        }
+        if (!activePinned) {
+            param.setActiveTimeout(satoken.getActiveTimeout());
+        }
+        // 客户端级同端互斥（OAuth ClientConfig 覆盖全局 satoken.*）
+        if (ObjectUtil.isNotNull(command.concurrent())) {
+            param.setIsConcurrent(command.concurrent());
+        }
+        if (ObjectUtil.isNotNull(command.share())) {
+            param.setIsShare(command.share());
+        }
+        if (ObjectUtil.isNotNull(command.maxLoginCount())) {
+            param.setMaxLoginCount(command.maxLoginCount());
         }
         StpUtil.login(compositeId, param);
         // ④ Session 预载（TokenSession 身份 + SaSession 权限聚合）
@@ -308,10 +337,41 @@ public class AuthFacade {
         // SaSession 写权限聚合（session 档——鉴权零查库）
         if (properties.getPermissionSource() == ScorpioAuthProperties.PermissionSource.session) {
             var saSession = StpUtil.getSessionByLoginId(compositeId);
-            saSession.set(ScorpioStpInterface.SESSION_PERMISSION_KEY,
+            saSession.set(PermissionBridge.SESSION_PERMISSION_KEY,
                     new java.util.HashSet<>(authProvider.findPermissions(userId)));
-            saSession.set(ScorpioStpInterface.SESSION_ROLE_KEY,
+            saSession.set(PermissionBridge.SESSION_ROLE_KEY,
                     new java.util.HashSet<>(authProvider.findRoles(userId)));
         }
+    }
+
+    /**
+     * 登录失败审计（SPI 钩子 + 领域事件；失败明细供登录日志落库）。
+     */
+    private void publishLoginFailure(LoginCommand command, Exception ex) {
+        String ip = StrUtil.emptyIfNull(command.ip());
+        String ua = StrUtil.emptyIfNull(command.userAgent());
+        String username = StrUtil.emptyToNull(command.username());
+        authProvider.onLoginFailure(username, command.grantType(), ip, ua);
+        String code = null;
+        String reason = StrUtil.emptyToNull(ex.getMessage());
+        if (ex instanceof BusinessException business) {
+            code = String.valueOf(business.getCode());
+            if (StrUtil.isBlank(reason)) {
+                reason = business.getMessage();
+            }
+        } else if (ex instanceof FrameworkException framework
+                && ObjectUtil.isNotNull(framework.getReason())) {
+            code = framework.getReason().reason();
+        }
+        eventPublisher.publishEvent(new AuthLoginFailureEvent(
+                this,
+                null,
+                ObjectUtil.defaultIfNull(command.tenantId(), TenantContext.getTenantId()),
+                command.grantType(),
+                ip,
+                ua,
+                username,
+                code,
+                reason));
     }
 }

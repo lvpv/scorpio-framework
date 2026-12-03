@@ -1,5 +1,6 @@
 package com.lvpb.scorpio.framework.tenant.event;
 
+import lombok.Getter;
 import org.springframework.context.ApplicationEvent;
 
 /**
@@ -10,12 +11,12 @@ import org.springframework.context.ApplicationEvent;
  * 自行在订阅者里转发 core EventBus（两事件体系分工声明）。</p>
  *
  * @author lvpb
+ * @since 2026-12-03
  */
+@Getter
 public abstract class TenantLifecycleEvent extends ApplicationEvent {
 
-    /**
-     * 租户 ID
-     */
+    /** 租户 ID */
     private final Long tenantId;
 
     /**
@@ -27,14 +28,5 @@ public abstract class TenantLifecycleEvent extends ApplicationEvent {
     protected TenantLifecycleEvent(Object source, Long tenantId) {
         super(source);
         this.tenantId = tenantId;
-    }
-
-    /**
-     * 租户 ID。
-     *
-     * @return 租户 ID
-     */
-    public Long getTenantId() {
-        return tenantId;
     }
 }

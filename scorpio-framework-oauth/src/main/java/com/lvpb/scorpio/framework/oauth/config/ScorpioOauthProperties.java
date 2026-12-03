@@ -4,13 +4,10 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * oauth 模块配置面（18 号规格 Q-O07——2026-11-01 纯化）
+ * oauth 模块配置面——<b>仅模块开箱开关</b>，禁止镜像 Sa-Token 协议字段。
  *
- * <p><b>纯化</b>（06 号裁决 3）：SSO Server/Client 配置面已迁
- * scorpio-framework-sso（scorpio.sso.* 两层开关）——oauth 纯化为
- * 用户委托授权协议门，仅保留 OAuth2-Server 总开关。</p>
- *
- * <p>sa-token 原生前缀零透传：sa-token.oauth2-server.* 直配。</p>
+ * <p>{@code scorpio.oauth.enabled} / {@code protocol-endpoint-enabled} 控制装配；
+ * 客户端注册、grant、超时等一律 {@code sa-token.oauth2-server.*}（零透传）。</p>
  *
  * @author lvpb
  */

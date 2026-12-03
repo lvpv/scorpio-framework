@@ -46,4 +46,14 @@ public final class AuthConstants {
      */
     public static final String GRANT_TYPE_CLIENT_CREDENTIALS = "client_credentials";
 
+    /**
+     * 短信验证码缓存 key 前缀（业务发码与 LoginStrategy 共用：{@code sms:{phone}}）
+     */
+    public static final String SMS_CODE_CACHE_PREFIX = "sms:";
+
+    /**
+     * 扫码票据缓存 key 前缀（业务票据与 LoginStrategy 共用：{@code qr:{qrCodeId}}）
+     */
+    public static final String QR_CODE_CACHE_PREFIX = "qr:";
+
 }

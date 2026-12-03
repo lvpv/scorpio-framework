@@ -84,6 +84,15 @@ public class LogDeliveryRouter {
     }
 
     /**
+     * 补挂投递器。日志配置若早于 mq 完成条件判断，RELIABLE 不会进构造期路由表。
+     *
+     * @param delivery 投递器
+     */
+    public void register(LogDelivery delivery) {
+        deliveries.put(delivery.mode(), delivery);
+    }
+
+    /**
      * 降级次数（自知面——装配层自知日志读取）。
      *
      * @return 目标模式缺席累计降级次数

@@ -1,5 +1,6 @@
-package com.lvpb.scorpio.framework.auth.spi;
+package com.lvpb.scorpio.framework.auth.spi.user;
 
+import cn.hutool.core.util.ObjectUtil;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
@@ -97,5 +98,23 @@ public interface AuthProvider {
      * @param userAgent 请求 UA
      */
     default void onLoginFailure(String username, String grantType, String ip, String userAgent) {
+    }
+
+    /**
+     * 账号封禁剩余秒（权限桥 {@code StpInterface#isDisabled} 持久化兜底）。
+     *
+     * <p>默认：{@link #findByUserId} + {@link AuthUser#isDisabled()}——整账号禁用视为永久封禁
+     * （返回 -1）；未禁用或查不到返回 null。分类/阶梯封禁由业务覆写本方法。</p>
+     *
+     * @param userId  用户 ID
+     * @param service 业务标识（官方 service；整账号场景可忽略）
+     * @return null=未封禁；-1=永久；&gt;0=剩余秒
+     */
+    default @Nullable Long findDisableRemainSeconds(Long userId, @Nullable String service) {
+        AuthUser user = findByUserId(userId);
+        if (ObjectUtil.isNull(user)) {
+            return null;
+        }
+        return user.isDisabled() ? -1L : null;
     }
 }

@@ -7,19 +7,24 @@ import com.lvpb.scorpio.framework.auth.facade.AuthFacade;
 import com.lvpb.scorpio.framework.auth.bridge.AuthTokenListenerBridge;
 import com.lvpb.scorpio.framework.auth.strategy.LoginStrategy;
 import com.lvpb.scorpio.framework.auth.resolver.NativeTokenResolver;
-import com.lvpb.scorpio.framework.auth.bridge.ScorpioStpInterface;
+import com.lvpb.scorpio.framework.auth.bridge.PermissionBridge;
 import com.lvpb.scorpio.framework.auth.resolver.UnifiedTokenResolver;
 import com.lvpb.scorpio.framework.auth.exception.AuthReason;
 import com.lvpb.scorpio.framework.auth.filter.ExecuteIdentityFilter;
 import com.lvpb.scorpio.framework.auth.filter.IpAccessFilter;
-import com.lvpb.scorpio.framework.auth.spi.AuthProvider;
-import com.lvpb.scorpio.framework.auth.spi.IpAccessRuleSource;
-import com.lvpb.scorpio.framework.auth.spi.PolicyAuthDecider;
+import cn.dev33.satoken.config.SaTokenConfig;
+import com.lvpb.scorpio.framework.auth.satoken.SaTokenSettingsManager;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
+import com.lvpb.scorpio.framework.auth.spi.ip.IpAccessRuleSource;
+import com.lvpb.scorpio.framework.auth.spi.policy.PolicyAuthDecider;
+import com.lvpb.scorpio.framework.auth.spi.satoken.SaTokenSettingsProvider;
+import org.springframework.context.annotation.Primary;
 import cn.dev33.satoken.dao.SaTokenDao;
 import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.core.util.VersionUtils;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -39,8 +44,8 @@ import com.lvpb.scorpio.framework.auth.bridge.ApiKeyDataLoaderBridge;
 import com.lvpb.scorpio.framework.auth.exception.SaTokenExceptionAdvice;
 import com.lvpb.scorpio.framework.auth.facade.LoginResultEnhancer;
 import com.lvpb.scorpio.framework.auth.resolver.ApiKeyResolver;
-import com.lvpb.scorpio.framework.auth.spi.ApiKeyProvider;
-import com.lvpb.scorpio.framework.auth.spi.ExcludePathContributor;
+import com.lvpb.scorpio.framework.auth.spi.apikey.ApiKeyProvider;
+import com.lvpb.scorpio.framework.auth.spi.path.ExcludePathContributor;
 import com.lvpb.scorpio.framework.core.contract.PasswordEncoder;
 import com.lvpb.scorpio.framework.crypto.password.BcryptPasswordEncoder;
 
@@ -55,26 +60,17 @@ import com.lvpb.scorpio.framework.crypto.password.BcryptPasswordEncoder;
  * @author lvpb
  */
 @Slf4j
+@RequiredArgsConstructor
 @AutoConfiguration
 @Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = "scorpio.auth", name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioAuthProperties.class)
 public class ScorpioAuthAutoConfiguration implements SmartInitializingSingleton {
 
-    private final ApplicationContext applicationContext;
-    private final ScorpioAuthProperties properties;
-
-    /**
-     * 构造注入。
-     *
-     * @param applicationContext 应用上下文
-     * @param properties          配置面
-     */
-    public ScorpioAuthAutoConfiguration(@NonNull ApplicationContext applicationContext,
-                                        @NonNull ScorpioAuthProperties properties) {
-        this.applicationContext = applicationContext;
-        this.properties = properties;
-    }
+    /** 应用上下文 */
+    private final @NonNull ApplicationContext applicationContext;
+    /** 配置面 */
+    private final @NonNull ScorpioAuthProperties properties;
 
     /**
      * 必需 SPI 校验 + 密码散列 holder 注入 + 启动自知日志。
@@ -89,16 +85,47 @@ public class ScorpioAuthAutoConfiguration implements SmartInitializingSingleton 
                 applicationContext.getBeanProvider(
                         com.lvpb.scorpio.framework.core.contract.PasswordEncoder.class)
                         .getIfAvailable(BcryptPasswordEncoder::instance));
+        // 官方：@Primary SaTokenConfig 基线 + SaStrategy.getSaTokenConfig（SPI 可运营覆盖）
+        applicationContext.getBeanProvider(SaTokenSettingsManager.class)
+                .ifAvailable(SaTokenSettingsManager::install);
         log.info("[scorpio] auth {} 已装配（Sa-Token 薄壳 | 复合 loginId | 策略注册表[SPI 全归业务] | "
-                        + "权限双档 {} | global-check {} | IP 管控 {} | ApiKey 机器身份 {} | policy 接线 {}）",
+                        + "权限双档 {} | global-check {} | IP 管控 {} | ApiKey 机器身份 {} | policy 接线 {} | "
+                        + "Sa-Token 设置 SPI {}）",
                 VersionUtils.resolveRevision(ScorpioAuthAutoConfiguration.class),
                 properties.getPermissionSource(),
                 properties.isGlobalCheck(),
                 applicationContext.getBeanNamesForType(IpAccessRuleSource.class).length > 0 ? "ON" : "OFF",
-                applicationContext.getBeanNamesForType(
-                        com.lvpb.scorpio.framework.auth.spi.ApiKeyProvider.class).length > 0 ? "ON" : "OFF",
+                applicationContext.getBeanNamesForType(ApiKeyProvider.class).length > 0 ? "ON" : "OFF",
                 applicationContext.getBeanNamesForType(PolicyAuthDecider.class).length > 0
-                        ? "策略鉴权判读" : "缺席（原鉴权语义）");
+                        ? "策略鉴权判读" : "缺席（原鉴权语义）",
+                applicationContext.getBeanNamesForType(SaTokenSettingsProvider.class).length > 0
+                        ? "ON" : "OFF");
+    }
+
+    /**
+     * Sa-Token 静态配置（官方方式 2：{@code @Bean @Primary}，压过 starter 默认 Bean）。
+     *
+     * @return 框架基线配置
+     */
+    @Bean
+    @Primary
+    public SaTokenConfig scorpioSaTokenConfig() {
+        return SaTokenSettingsManager.createBaselineConfig();
+    }
+
+    /**
+     * Sa-Token 可运营设置管理器（SPI → 改 active 配置 + SaStrategy）。
+     *
+     * @param provider SPI
+     * @param config   @Primary 基线 Bean
+     * @return 管理器
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public SaTokenSettingsManager saTokenSettingsManager(
+            ObjectProvider<SaTokenSettingsProvider> provider,
+            SaTokenConfig config) {
+        return new SaTokenSettingsManager(provider, config);
     }
 
     /**
@@ -109,28 +136,12 @@ public class ScorpioAuthAutoConfiguration implements SmartInitializingSingleton 
      */
     @Bean
     @ConditionalOnMissingBean(cn.dev33.satoken.stp.StpInterface.class)
-    public ScorpioStpInterface scorpioStpInterface(AuthProvider authProvider) {
-        return new ScorpioStpInterface(authProvider, properties);
+    public PermissionBridge permissionBridge(AuthProvider authProvider) {
+        return new PermissionBridge(authProvider, properties);
     }
 
-    /*
-     * sa-token 全局配置（2026-10-31 实测缺陷回填）：token 请求头名对齐
-     * scorpio-token（12 号命名基线）——sa-token 默认读 "satoken" 头，
-     * 未配置时 StpUtil.isLogin() 恒 false（ExecuteIdentityFilter 不写身份、
-     * 注解校验 NotLoginException 500）。sa-token starter 收集本 Bean 覆盖默认。
-     *
-     * @return SaTokenConfig（token-name=scorpio-token）
-     */
-    // 2026-10-31 二次修正：SaTokenConfig Bean 方案废弃——与 starter 的
-    // SaBeanRegister.getSaTokenConfig 无条件 Bean 双定义冲突；改由
-    // SaTokenEnvironmentPostProcessor 注入 sa-token.token-name 默认值
-    //（业务 yml 可覆盖——治理不越权）。
-
     /**
-     * sa-token 异常转译 Advice（NotLogin→401 / NotPermission、NotRole→403）——
-     * sa-token 异常族非 BusinessException 体系，GlobalExceptionHandler 无分支
-     * 落 500（2026-10-31 example-auth 实测回填）。@ConditionalOnClass 探测
-     * spring-web（非 web 项目跳转）。
+     * sa-token 异常转译 Advice（NotLogin→401 / NotPermission、NotRole→403）。
      *
      * @return 转译 Advice
      */
@@ -240,7 +251,7 @@ public class ScorpioAuthAutoConfiguration implements SmartInitializingSingleton 
      */
     @Bean
     @org.springframework.boot.autoconfigure.condition.ConditionalOnBean(
-            com.lvpb.scorpio.framework.auth.spi.ApiKeyProvider.class)
+            com.lvpb.scorpio.framework.auth.spi.apikey.ApiKeyProvider.class)
     @ConditionalOnMissingBean
     public ApiKeyDataLoaderBridge scorpioApiKeyDataLoaderBridge(
             ApiKeyProvider apiKeyProvider) {
@@ -401,12 +412,14 @@ public class ScorpioAuthAutoConfiguration implements SmartInitializingSingleton 
     @ConditionalOnMissingBean
     public AuthFacade authFacade(java.util.List<LoginStrategy> strategies, AuthProvider authProvider,
             java.util.List<LoginResultEnhancer> resultEnhancers,
-            org.springframework.core.env.Environment environment) {
+            org.springframework.core.env.Environment environment,
+            org.springframework.context.ApplicationEventPublisher eventPublisher) {
         // 租户语义开关经属性读（auth 对 tenant 模块零类依赖）：
         // scorpio.tenant.multi-tenant=true 即租户协议语义开；缺省（无 tenant 模块）false
         boolean tenantSemantic = Boolean.parseBoolean(
                 environment.getProperty("scorpio.tenant.multi-tenant", "false"));
-        return new AuthFacade(strategies, authProvider, properties, resultEnhancers, tenantSemantic);
+        return new AuthFacade(strategies, authProvider, properties, resultEnhancers, tenantSemantic,
+                eventPublisher);
     }
 
     /**
