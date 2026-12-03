@@ -5,9 +5,7 @@ import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor;
 import com.lvpb.scorpio.framework.core.contract.TextEncryptor;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.mybatis.exception.MybatisReason;
 import com.lvpb.scorpio.framework.mybatis.handler.AuditMetaObjectHandler;
 import com.lvpb.scorpio.framework.mybatis.interceptor.CountOnePaginationInnerInterceptor;
@@ -24,7 +22,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 
 /**
  * mybatis 模块自动装配（14 号规格，能力模块标准形态）
@@ -52,7 +49,6 @@ import org.springframework.context.annotation.Import;
  */
 @Slf4j
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = "scorpio.mybatis", name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioMybatisProperties.class)
 public class ScorpioMybatisAutoConfiguration implements SmartInitializingSingleton {
@@ -146,8 +142,7 @@ public class ScorpioMybatisAutoConfiguration implements SmartInitializingSinglet
             throw new FrameworkException(MybatisReason.DATASOURCE_MISSING);
         }
         String cryptoSummary = seedAndAssertFieldCrypto();
-        log.info("[scorpio] mybatis {} 已装配（实体基类三层 | 审计填充 | 墓碑 delFlag+补写 | 分页桥接 | 拦截器编排 | 字段加密 {}）",
-                VersionUtils.resolveRevision(ScorpioMybatisAutoConfiguration.class),
+        log.info("[scorpio] mybatis 已装配（实体基类三层 | 审计填充 | 墓碑 delFlag+补写 | 分页桥接 | 拦截器编排 | 字段加密 {}）",
                 cryptoSummary);
     }
 

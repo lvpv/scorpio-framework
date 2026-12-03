@@ -13,9 +13,7 @@ import com.lvpb.scorpio.framework.cache.identity.CacheIdentityProvider;
 import com.lvpb.scorpio.framework.cache.identity.DefaultCacheIdentityProvider;
 import com.lvpb.scorpio.framework.cache.key.CacheKeyResolver;
 import com.lvpb.scorpio.framework.cache.lock.SingleFlight;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -30,7 +28,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -53,7 +50,6 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Slf4j
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = CacheConstants.CONFIG_PREFIX, name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioCacheProperties.class)
 public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton {
@@ -215,8 +211,7 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
         RedissonClient redisson = applicationContext.getBeanProvider(RedissonClient.class).getIfAvailable();
         CacheRegistry registry = applicationContext.getBean(CacheRegistry.class);
         int preRegistered = preRegisterDefinitions();
-        log.info("[scorpio] cache {} 已装配（Redis 底座: {} | 应用编码: {} | 启动预注册缓存定义: {} 个）",
-                VersionUtils.resolveRevision(ScorpioCacheAutoConfiguration.class),
+        log.info("[scorpio] cache 已装配（Redis 底座: {} | 应用编码: {} | 启动预注册缓存定义: {} 个）",
                 describeTopology(redisson),
                 applicationContext.getBean("scorpioCacheApplicationCode", String.class),
                 preRegistered);

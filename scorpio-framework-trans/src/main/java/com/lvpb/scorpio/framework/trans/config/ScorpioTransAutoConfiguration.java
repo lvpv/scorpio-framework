@@ -2,9 +2,7 @@ package com.lvpb.scorpio.framework.trans.config;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.cache.client.CacheClient;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.crypto.desensitize.DesensitizeService;
 import com.lvpb.scorpio.framework.trans.annotation.TranslateResult;
 import com.lvpb.scorpio.framework.trans.aop.TranslateResultAspect;
@@ -33,7 +31,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -58,7 +55,6 @@ import java.util.List;
  */
 @Slf4j
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = TransConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioTransProperties.class)
 public class ScorpioTransAutoConfiguration implements SmartInitializingSingleton {
@@ -260,9 +256,8 @@ public class ScorpioTransAutoConfiguration implements SmartInitializingSingleton
         Object adapter = excelBridgePresent
                 ? applicationContext.getBeanProvider(TransDictProviderAdapter.class).getIfAvailable()
                 : null;
-        log.info("[scorpio] trans {} 已装配（缓存: {} | 字典: {} | Dict Provider: {} | DisplayName: {} 个 | "
+        log.info("[scorpio] trans 已装配（缓存: {} | 字典: {} | Dict Provider: {} | DisplayName: {} 个 | "
                         + "excel 桥: {} | 策略: {}·{} | 治理: {}{}）",
-                VersionUtils.resolveRevision(ScorpioTransAutoConfiguration.class),
                 ObjectUtil.isNull(cacheImpl) ? "关闭"
                         : cacheImpl instanceof CacheClientTransCache ? "CacheClient 受管通道" : "进程内简版",
                 ObjectUtil.isNotNull(dictStore) ? "Store 在位" : "未供表（业务自定义 Provider 或无字典）",

@@ -6,7 +6,6 @@ import cn.dev33.satoken.sso.config.SaSsoClientConfig;
 import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.facade.AuthFacade;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.sso.core.SsoClientDataBridge;
 import com.lvpb.scorpio.framework.sso.endpoint.SsoClientH5Endpoint;
 import com.lvpb.scorpio.framework.sso.endpoint.SsoProtocolEndpoint;
@@ -24,7 +23,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 /**
@@ -49,7 +47,6 @@ import org.springframework.core.env.Environment;
  */
 @Slf4j
 @AutoConfiguration
-@Import(com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = "scorpio.sso", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ScorpioSsoProperties.class)
 public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
@@ -193,8 +190,7 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
         // ④ 装配自知日志（互斥警示归 oauth 侧单一出口——2026-11-01 边界审查收敛：
         //    拦截实现与 WARN 同模块，避免双头重复日志）
         boolean h5On = clientOn && properties.isH5EndpointEnabled();
-        log.info("[scorpio] sso {} 已装配（Server {} | Client {} | H5 {} | /sso/*）",
-                VersionUtils.resolveRevision(ScorpioSsoAutoConfiguration.class),
+        log.info("[scorpio] sso 已装配（Server {} | Client {} | H5 {} | /sso/*）",
                 serverOn ? "ON（认证中心）" : "OFF",
                 clientOn ? "ON（被纳管）" : "OFF",
                 h5On ? "ON（isLogin/getSsoAuthUrl/doLoginByTicket）" : "OFF");

@@ -3,7 +3,6 @@ package com.lvpb.scorpio.framework.oauth.config;
 import com.lvpb.scorpio.framework.auth.facade.AuthFacade;
 import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.oauth.core.ClientDataLoaderBridge;
 import com.lvpb.scorpio.framework.oauth.endpoint.OAuth2ProtocolEndpoint;
 import com.lvpb.scorpio.framework.oauth.endpoint.OAuth2UserinfoEndpoint;
@@ -22,7 +21,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 /**
@@ -46,7 +44,6 @@ import org.springframework.core.env.Environment;
  */
 @Slf4j
 @AutoConfiguration
-@Import(com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = "scorpio.oauth", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ScorpioOauthProperties.class)
 public class ScorpioOauthAutoConfiguration implements SmartInitializingSingleton {
@@ -246,7 +243,6 @@ public class ScorpioOauthAutoConfiguration implements SmartInitializingSingleton
                     + "password/sms_code/client_credentials 仍可用；"
                     + "如需授权码模式请从 client 的 allowGrantTypes 排除或关闭本应用 sso-client");
         }
-        log.info("[scorpio] oauth {} 已装配（OAuth2-Server | /oauth2/* 协议端点 + Strategy 三回调）",
-                VersionUtils.resolveRevision(ScorpioOauthAutoConfiguration.class));
+        log.info("[scorpio] oauth 已装配（OAuth2-Server | /oauth2/* 协议端点 + Strategy 三回调）");
     }
 }

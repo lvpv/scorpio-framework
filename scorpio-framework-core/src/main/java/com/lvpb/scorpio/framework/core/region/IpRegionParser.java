@@ -4,6 +4,8 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.core.exception.CoreReason;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import lombok.AccessLevel;
 import lombok.Getter;
 import org.jspecify.annotations.NonNull;
@@ -80,6 +82,7 @@ public class IpRegionParser {
         CLASSPATH
     }
 
+    /** 约定探测模式全局单例（init / getInstance 共用） */
     private static volatile IpRegionParser INSTANCE;
 
     /**
@@ -154,8 +157,7 @@ public class IpRegionParser {
     /**
      * 代码显式初始化（最高优先级）：后续能力模块（如 log）把配置接到自身属性时调用。
      *
-     * <p>单例缓存：重复调用以首次生效者为准（与 UserContext.Writer 同款唯一性纪律，
-     * 重复初始化抛错）。</p>
+     * <p>单例缓存：重复调用以首次生效者为准（重复初始化抛错）。</p>
      *
      * @param dbPath 文件路径或 classpath 资源路径
      * @return 约定模式解析器（探测时命中本设置）
@@ -213,7 +215,8 @@ public class IpRegionParser {
      *
      * @param ip IP 地址
      * @return 归属地信息
-     * @throws BusinessException 库文件缺失（含放置指引）或查询失败
+     * @throws FrameworkException 库文件缺失或查询失败
+     * @throws BusinessException  IP 为空
      */
     public IpRegionInfo parse(@NonNull String ip) {
         return IpRegionInfo.fromRaw(searchRaw(ip));
@@ -253,7 +256,7 @@ public class IpRegionParser {
                 return Optional.ofNullable(region).orElse("0|0|0|0|0");
             }
         } catch (Exception ex) {
-            throw new BusinessException(CoreExceptionCode.INTERNAL_ERROR,
+            throw new FrameworkException(CoreReason.IP_REGION_QUERY_FAILED,
                     "IP 归属地查询失败: ip=" + ip + ", 原因: " + ex.getMessage(), ex);
         }
     }
@@ -295,9 +298,9 @@ public class IpRegionParser {
             dbPathResolved = dbPath;
             return searcher;
         }
-        throw new BusinessException(CoreExceptionCode.INTERNAL_ERROR,
+        throw new FrameworkException(CoreReason.IP_REGION_LIBRARY_MISSING,
                 "未找到 ip2region 库文件: " + dbPath
-                        + "（文件路径或 classpath 资源路径均未命中）", null);
+                        + "（文件路径或 classpath 资源路径均未命中）");
     }
 
     /**
@@ -315,23 +318,23 @@ public class IpRegionParser {
                 }
             }
         } catch (IOException ex) {
-            throw new BusinessException(CoreExceptionCode.INTERNAL_ERROR,
+            throw new FrameworkException(CoreReason.IP_REGION_LOAD_FAILED,
                     "ip2region 库加载失败: " + path + ", 原因: " + ex.getMessage(), ex);
         }
         return null;
     }
 
     /**
-     * 约定位置全部未命中的清晰指引异常（延续 ScorpioSpiMissing 可读指引风格）。
+     * 约定位置全部未命中的清晰指引异常（文案含放置路径，便于排障）。
      */
-    private BusinessException missingLibraryException() {
-        return new BusinessException(CoreExceptionCode.INTERNAL_ERROR,
+    private FrameworkException missingLibraryException() {
+        return new FrameworkException(CoreReason.IP_REGION_LIBRARY_MISSING,
                 "IP 归属地库未找到——请按约定放置 xdb 文件（三选一）：\n"
                         + "  1.（推荐）classpath: " + CLASSPATH_LOCATION
                         + "（即 src/main/resources/ip2region/ip2region.xdb）\n"
                         + "  2. 工作目录: " + WORKDIR_LOCATION + "\n"
                         + "  3. 代码显式初始化: IpRegionParser.init(path)\n"
-                        + "不使用 IP 归属地解析的项目无需任何配置。", null);
+                        + "不使用 IP 归属地解析的项目无需任何配置。");
     }
 
     private boolean isFile(String path) {

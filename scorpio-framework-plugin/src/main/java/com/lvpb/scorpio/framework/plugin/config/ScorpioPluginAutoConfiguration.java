@@ -1,8 +1,6 @@
 package com.lvpb.scorpio.framework.plugin.config;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.plugin.constant.PluginConstants;
 import com.lvpb.scorpio.framework.plugin.descriptor.PluginDescriptor;
 import com.lvpb.scorpio.framework.plugin.descriptor.PluginDescriptorReader;
@@ -26,7 +24,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Condition;
 import org.springframework.context.annotation.ConditionContext;
 import org.springframework.context.annotation.Conditional;
-import org.springframework.context.annotation.Import;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -62,7 +59,6 @@ import java.util.stream.Stream;
  */
 @Slf4j
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = PluginConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ScorpioPluginProperties.class)
 public class ScorpioPluginAutoConfiguration implements SmartInitializingSingleton {
@@ -233,9 +229,8 @@ public class ScorpioPluginAutoConfiguration implements SmartInitializingSingleto
         FeatureGate gate = applicationContext.getBean(FeatureGate.class);
         PluginRequestRouter router = applicationContext.getBeanProvider(PluginRequestRouter.class).getIfAvailable();
         PluginRuntimeManager manager = applicationContext.getBeanProvider(PluginRuntimeManager.class).getIfAvailable();
-        log.info("[scorpio] plugin {} 已装配（门禁: {}·{} | 许可: {} | 宿主: {} | "
+        log.info("[scorpio] plugin 已装配（门禁: {}·{} | 许可: {} | 宿主: {} | "
                         + "插件目录: {} | ZIP 限额: {}/{} MiB | 运行时异常: fail-open）",
-                VersionUtils.resolveRevision(ScorpioPluginAutoConfiguration.class),
                 properties.getFeatureGate().getCheckMode(), gate.edition(),
                 gate instanceof CommunityFeatureGate ? "社区缺省" : "业务 Gate（SPI 接管）",
                 ObjectUtil.isNotNull(manager) ? "运行中（" + manager.size() + " 插件）" : "未装配",

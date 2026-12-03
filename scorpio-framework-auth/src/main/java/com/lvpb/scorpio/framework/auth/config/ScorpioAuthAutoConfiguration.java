@@ -20,10 +20,8 @@ import com.lvpb.scorpio.framework.auth.spi.policy.PolicyAuthDecider;
 import com.lvpb.scorpio.framework.auth.spi.satoken.SaTokenSettingsProvider;
 import org.springframework.context.annotation.Primary;
 import cn.dev33.satoken.dao.SaTokenDao;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -37,7 +35,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 
 import java.util.List;
 import com.lvpb.scorpio.framework.auth.bridge.ApiKeyDataLoaderBridge;
@@ -62,7 +59,6 @@ import com.lvpb.scorpio.framework.crypto.password.BcryptPasswordEncoder;
 @Slf4j
 @RequiredArgsConstructor
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = "scorpio.auth", name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioAuthProperties.class)
 public class ScorpioAuthAutoConfiguration implements SmartInitializingSingleton {
@@ -88,10 +84,9 @@ public class ScorpioAuthAutoConfiguration implements SmartInitializingSingleton 
         // 官方：@Primary SaTokenConfig 基线 + SaStrategy.getSaTokenConfig（SPI 可运营覆盖）
         applicationContext.getBeanProvider(SaTokenSettingsManager.class)
                 .ifAvailable(SaTokenSettingsManager::install);
-        log.info("[scorpio] auth {} 已装配（Sa-Token 薄壳 | 复合 loginId | 策略注册表[SPI 全归业务] | "
+        log.info("[scorpio] auth 已装配（Sa-Token 薄壳 | 复合 loginId | 策略注册表[SPI 全归业务] | "
                         + "权限双档 {} | global-check {} | IP 管控 {} | ApiKey 机器身份 {} | policy 接线 {} | "
                         + "Sa-Token 设置 SPI {}）",
-                VersionUtils.resolveRevision(ScorpioAuthAutoConfiguration.class),
                 properties.getPermissionSource(),
                 properties.isGlobalCheck(),
                 applicationContext.getBeanNamesForType(IpAccessRuleSource.class).length > 0 ? "ON" : "OFF",

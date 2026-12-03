@@ -1,8 +1,6 @@
 package com.lvpb.scorpio.framework.policy.config;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.policy.web.PolicyFilter;
 import com.lvpb.scorpio.framework.policy.snapshot.PolicyRefreshBroadcaster;
 import com.lvpb.scorpio.framework.policy.resolve.PolicyResolver;
@@ -22,7 +20,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 
 /**
  * policy 模块自动装配（26 号规格——批 4 装配收口）
@@ -55,7 +52,6 @@ import org.springframework.context.annotation.Import;
  */
 @Slf4j
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = PolicyConstants.CONFIG_PREFIX, name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioPolicyProperties.class)
 public class ScorpioPolicyAutoConfiguration implements SmartInitializingSingleton {
@@ -136,9 +132,8 @@ public class ScorpioPolicyAutoConfiguration implements SmartInitializingSingleto
         PolicyRefreshBroadcaster broadcaster =
                 applicationContext.getBeanProvider(PolicyRefreshBroadcaster.class).getIfAvailable();
         boolean broadcastOn = ObjectUtil.isNotNull(broadcaster) && broadcaster != PolicyRefreshBroadcaster.NO_OP;
-        log.info("[scorpio] policy {} 已装配（Store: {} | 广播: {} | 覆盖行: {} 条 | 定时校准: {} | "
+        log.info("[scorpio] policy 已装配（Store: {} | 广播: {} | 覆盖行: {} 条 | 定时校准: {} | "
                         + "默认五维: auth={} tenant={} rateLimit={} encrypt={} log={}）",
-                VersionUtils.resolveRevision(ScorpioPolicyAutoConfiguration.class),
                 ObjectUtil.isNotNull(store)
                         ? "在场（SPI: " + store.getClass().getSimpleName() + "）"
                         : "缺席（零覆盖行——全接口走默认策略）",

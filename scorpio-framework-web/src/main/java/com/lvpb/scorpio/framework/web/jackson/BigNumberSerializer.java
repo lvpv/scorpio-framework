@@ -1,4 +1,4 @@
-package com.lvpb.scorpio.framework.core.util;
+package com.lvpb.scorpio.framework.web.jackson;
 
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -8,7 +8,9 @@ import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.ValueSerializer;
 
 /**
- * Long/BigInteger 阈值序列化：JS 安全域内出数字，超界出字符串。
+ * HTTP 出参 Long/BigInteger 阈值序列化：JS 安全域内出数字，超界出字符串（防雪花 ID 精度丢失）。
+ *
+ * <p>仅挂在 web Jackson；core {@code JsonUtils} 不做此转换。</p>
  *
  * @author lvpb
  * @since 2026-11-27
@@ -19,6 +21,7 @@ public class BigNumberSerializer extends ValueSerializer<Number> {
     private static final long MAX_SAFE_INTEGER = 9007199254740991L;
     private static final long MIN_SAFE_INTEGER = -9007199254740991L;
 
+    /** 无状态单例，供 HTTP JsonMapper 模块注册 */
     public static final BigNumberSerializer INSTANCE = new BigNumberSerializer();
 
     @Override

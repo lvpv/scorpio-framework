@@ -1,9 +1,7 @@
 package com.lvpb.scorpio.framework.expression.config;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.expression.compile.CompileCache;
 import com.lvpb.scorpio.framework.expression.compile.ExpressionValidator;
 import com.lvpb.scorpio.framework.expression.constant.ExpressionConstants;
@@ -22,7 +20,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 
 import java.util.HashSet;
 import java.util.List;
@@ -46,7 +43,6 @@ import java.util.Set;
  */
 @Slf4j
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = ExpressionConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioExpressionProperties.class)
 public class ScorpioExpressionAutoConfiguration implements SmartInitializingSingleton {
@@ -265,9 +261,8 @@ public class ScorpioExpressionAutoConfiguration implements SmartInitializingSing
      * 自知（启动日志——沙箱形态/函数三层计数/LRU 容量）。
      */
     private void logSelfAwareness(List<FormulaFunctionProvider> providers, Set<String> registered) {
-        log.info("[scorpio] expression {} 已装配（沙箱: 五层[空类白名单+六 Feature+真超时双道+循环上限+未知变量显式错] | "
+        log.info("[scorpio] expression 已装配（沙箱: 五层[空类白名单+六 Feature+真超时双道+循环上限+未知变量显式错] | "
                         + "内置函数: {} | SPI 函数: {} 个 Provider 共 {} | 编译缓存: LRU {} | 超时: {} | trace: {}）",
-                VersionUtils.resolveRevision(ScorpioExpressionAutoConfiguration.class),
                 builtinFunctionCodes().size(), providers.size(),
                 registered.size() - builtinFunctionCodes().size(),
                 properties.getCacheMaxSize(), properties.getTimeout(),

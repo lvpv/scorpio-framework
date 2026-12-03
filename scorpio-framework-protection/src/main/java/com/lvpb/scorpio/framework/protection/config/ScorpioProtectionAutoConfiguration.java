@@ -2,8 +2,6 @@ package com.lvpb.scorpio.framework.protection.config;
 
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.protection.constant.ProtectionConstants;
 import com.lvpb.scorpio.framework.protection.idempotent.IdempotentAspect;
 import com.lvpb.scorpio.framework.protection.idempotent.IdempotentStrategyHandlerFactory;
@@ -20,7 +18,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 
 /**
  * protection 模块自动装配（25 号规格——批 1 骨架形态）
@@ -43,7 +40,6 @@ import org.springframework.context.annotation.Import;
  */
 @Slf4j
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = ProtectionConstants.CONFIG_PREFIX, name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioProtectionProperties.class)
 public class ScorpioProtectionAutoConfiguration implements SmartInitializingSingleton {
@@ -294,9 +290,8 @@ public class ScorpioProtectionAutoConfiguration implements SmartInitializingSing
         boolean policyWired = ObjectUtil.isNotNull(
                 applicationContext.getBeanProvider(
                         com.lvpb.scorpio.framework.protection.ratelimit.PolicyRateLimitSource.class).getIfAvailable());
-        log.info("[scorpio] protection {} 已装配（Redis 底座: {} | 签名域路径: {} 条{} | "
+        log.info("[scorpio] protection 已装配（Redis 底座: {} | 签名域路径: {} 条{} | "
                         + "幂等锁等待: {} | 预注册防护方法: {} 个 | policy 接线: {}）",
-                VersionUtils.resolveRevision(ScorpioProtectionAutoConfiguration.class),
                 ObjectUtil.isNotNull(redisson)
                         ? "在场（经 cache）" : "缺席（锁降级本地，签名/限流 fail-closed 拒绝）",
                 properties.getSign().getPaths().size(),

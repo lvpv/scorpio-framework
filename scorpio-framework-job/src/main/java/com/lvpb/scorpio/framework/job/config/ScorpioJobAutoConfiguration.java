@@ -1,8 +1,6 @@
 package com.lvpb.scorpio.framework.job.config;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.job.alarm.JobAlarmChannel;
 import com.lvpb.scorpio.framework.job.alarm.JobAlarmDispatcher;
 import com.lvpb.scorpio.framework.job.constant.JobConstants;
@@ -31,7 +29,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 
 import java.util.List;
 
@@ -56,7 +53,6 @@ import java.util.List;
  */
 @Slf4j
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = JobConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioJobProperties.class)
 public class ScorpioJobAutoConfiguration implements SmartInitializingSingleton {
@@ -227,9 +223,8 @@ public class ScorpioJobAutoConfiguration implements SmartInitializingSingleton {
         } catch (ClassNotFoundException ex) {
             // outbound 模块缺席——WEBHOOK 告警降级日志（S-Degrade 语义不变）
         }
-        log.info("[scorpio] job {} 已装配（处理器: {} 个 | 悬挂恢复: {} 条 | 留存: 任务级>动态全局>文件缺省 {} 天 | "
+        log.info("[scorpio] job 已装配（处理器: {} 个 | 悬挂恢复: {} 条 | 留存: 任务级>动态全局>文件缺省 {} 天 | "
                         + "退避: {} 档 | WEBHOOK 告警: {}）",
-                VersionUtils.resolveRevision(ScorpioJobAutoConfiguration.class),
                 registry.size(), recovered, properties.getLogRetentionDays(),
                 properties.getRetryBackoff().size(),
                 outboundPresent ? "可用（outbound JOB_WEBHOOK）" : "缺席（降级日志）");

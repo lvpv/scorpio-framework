@@ -1,9 +1,7 @@
 package com.lvpb.scorpio.framework.crypto.config;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
 import com.lvpb.scorpio.framework.core.contract.TextEncryptor;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.crypto.asym.RsaEncryptor;
 import com.lvpb.scorpio.framework.crypto.asym.Sm2Encryptor;
 import com.lvpb.scorpio.framework.crypto.constant.CryptoConstants;
@@ -47,7 +45,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 
 import java.util.stream.Collectors;
 
@@ -74,7 +71,6 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = CryptoConstants.CONFIG_PREFIX, name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioCryptoProperties.class)
 public class ScorpioCryptoAutoConfiguration implements SmartInitializingSingleton {
@@ -429,10 +425,9 @@ public class ScorpioCryptoAutoConfiguration implements SmartInitializingSingleto
         int registered = factory.registeredSymmetric().size()
                 + factory.registeredAsymmetric().size()
                 + factory.registeredHash().size();
-        log.info("[scorpio] crypto {} 已装配（对称 {} | 非对称 {} | 散列 {} | 实现注册 {} 件 | "
+        log.info("[scorpio] crypto 已装配（对称 {} | 非对称 {} | 散列 {} | 实现注册 {} 件 | "
                         + "信封主密钥: {} | 密钥解析链: {} | 租户密钥 SPI: {} | FPC1 双读: legacy-透传 {} | "
                         + "脱敏策略 {} 类）",
-                VersionUtils.resolveRevision(ScorpioCryptoAutoConfiguration.class),
                 factory.defaultSymmetricAlgorithm(),
                 factory.defaultAsymmetricAlgorithm(),
                 factory.defaultHashAlgorithm(),

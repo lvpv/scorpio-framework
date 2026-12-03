@@ -24,7 +24,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * JSON 单点工具（Jackson 3）。失败抛 {@link ServerException}，不进业务码通道。
+ * JSON 单点工具（Jackson 3）。中性序列化，<b>不做</b> JS 安全 Long 改写
+ * （大数策略仅 HTTP 通道，见 web {@code BigNumberSerializer}）。
+ * 失败抛 {@link ServerException}，不进业务码通道。
  *
  * @author lvpb
  * @since 2026-11-27
@@ -32,15 +34,13 @@ import java.util.Map;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class JsonUtils {
 
+    /** 中性 ObjectMapper 单例（统一时间格式；无 JS 安全 Long 改写） */
     private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder()
             .addModule(buildCoreModule())
             .build();
 
     private static SimpleModule buildCoreModule() {
         SimpleModule module = new SimpleModule("scorpio-core-json");
-        module.addSerializer(Long.class, BigNumberSerializer.INSTANCE);
-        module.addSerializer(Long.TYPE, BigNumberSerializer.INSTANCE);
-        module.addSerializer(java.math.BigInteger.class, BigNumberSerializer.INSTANCE);
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern(CommonConstants.DATE_TIME_PATTERN);
         module.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer(formatter));
         module.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(formatter));

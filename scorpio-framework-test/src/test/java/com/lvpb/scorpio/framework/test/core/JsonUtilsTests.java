@@ -9,23 +9,19 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * JsonUtils：安全域数字、超界字符串、失败走 ServerException。
+ * JsonUtils：中性数字序列化（不做 JS 安全改写）；失败走 ServerException。
  *
  * @author lvpb
  * @since 2026-11-27
  */
 class JsonUtilsTests {
 
-    /** 安全域内 Long 序列化为数字 */
+    /** Long 一律序列化为 JSON 数字（含雪花量级） */
     @Test
-    void safeLongSerializesAsNumber() {
+    void longAlwaysSerializesAsNumber() {
         assertThat(JsonUtils.toJson(Map.of("n", 42L))).contains("\"n\":42");
-    }
-
-    /** 雪花量级 Long 序列化为字符串 */
-    @Test
-    void snowflakeLongSerializesAsString() {
-        assertThat(JsonUtils.toJson(Map.of("id", 1234567890123456789L))).contains("\"id\":\"1234567890123456789\"");
+        assertThat(JsonUtils.toJson(Map.of("id", 1234567890123456789L)))
+                .contains("\"id\":1234567890123456789");
     }
 
     /** 非法 JSON 抛 ServerException 而非 BusinessException */

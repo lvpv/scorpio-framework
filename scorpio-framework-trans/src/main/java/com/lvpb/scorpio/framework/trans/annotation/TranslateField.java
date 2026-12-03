@@ -71,7 +71,7 @@ public @interface TranslateField {
 
     /**
      * 字段权限码（Q6 治理位——permission-enabled 开启生效；
-     * UserContext.hasPermission 判据，无权不翻译 target 置 null+info 日志）。
+     * 依据 UserContext 权限/角色快照判据，无权不翻译 target 置 null+info 日志）。
      *
      * @return 权限码（空=不校验）
      */

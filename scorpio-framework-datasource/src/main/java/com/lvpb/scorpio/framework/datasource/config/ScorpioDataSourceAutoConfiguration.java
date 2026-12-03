@@ -1,8 +1,6 @@
 package com.lvpb.scorpio.framework.datasource.config;
 
 import com.baomidou.dynamic.datasource.DynamicRoutingDataSource;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.datasource.manager.DruidDataSourceCreator;
 import com.lvpb.scorpio.framework.datasource.database.DatabaseRegistry;
 import com.lvpb.scorpio.framework.datasource.database.AbstractDatabase;
@@ -27,7 +25,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import javax.sql.DataSource;
@@ -42,17 +39,13 @@ import lombok.extern.slf4j.Slf4j;
  * <p>条件加载规则：scorpio.datasource.enabled=true（默认开启）时加载。
  *
  * <p>仅注册纯数据源管理能力（创建器/驱动加载器/生命周期管理器），
- * 租户路由相关逻辑在 framework-tenant 模块。
- *
- * <p>P1-12 修复：补 @Import(ScorpioCoreConfiguration) 与自知日志+版本自报
- * （全项目 23/24 模块齐备，唯本模块三缺）。</p>
+ * 租户路由相关逻辑在 framework-tenant 模块。</p>
  *
  * @author lvpb
  * @date 2026-09-08
  */
 @Slf4j
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @AutoConfigureAfter(name = "com.baomidou.dynamic.datasource.spring.boot.autoconfigure.DynamicDataSourceAutoConfiguration")
 @EnableConfigurationProperties({ScorpioDataSourceProperties.class})
 @ConditionalOnProperty(prefix = "scorpio.datasource", name = "enabled", havingValue = "true", matchIfMissing = true)
@@ -105,8 +98,7 @@ public class ScorpioDataSourceAutoConfiguration implements InitializingBean {
         for (AbstractDatabase db : customDatabases) {
             DatabaseRegistry.registerCustom(db);
         }
-        log.info("[scorpio] datasource {} 已装配（内置数据库适配器: {} | 自定义适配器: {} | 驱动白名单种子: {} 项）",
-                VersionUtils.resolveRevision(ScorpioDataSourceAutoConfiguration.class),
+        log.info("[scorpio] datasource 已装配（内置数据库适配器: {} | 自定义适配器: {} | 驱动白名单种子: {} 项）",
                 BUILTIN_DATABASES.length,
                 Objects.isNull(customDatabases) ? 0 : customDatabases.size(),
                 Objects.isNull(properties.getDriverWhitelist()) ? 0 : properties.getDriverWhitelist().size());

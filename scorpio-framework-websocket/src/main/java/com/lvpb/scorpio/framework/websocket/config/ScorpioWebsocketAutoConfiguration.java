@@ -2,9 +2,7 @@ package com.lvpb.scorpio.framework.websocket.config;
 
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.IdUtil;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.websocket.auth.RealtimeAuthenticator;
 import com.lvpb.scorpio.framework.websocket.channel.ChannelAuthorizer;
 import com.lvpb.scorpio.framework.websocket.constant.WebsocketConstants;
@@ -26,7 +24,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 
 import java.util.List;
 import java.util.Set;
@@ -47,7 +44,6 @@ import java.util.stream.Stream;
  */
 @Slf4j
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = WebsocketConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ScorpioWebsocketProperties.class)
 public class ScorpioWebsocketAutoConfiguration implements SmartInitializingSingleton {
@@ -180,17 +176,15 @@ public class ScorpioWebsocketAutoConfiguration implements SmartInitializingSingl
         List<RealtimeMessageType> typeSpi = applicationContext.getBeanProvider(
                 RealtimeMessageType.class).orderedStream().toList();
         if (ObjectUtil.isNull(authenticator)) {
-            log.warn("[scorpio] websocket {} 已装配但服务器未启动（RealtimeAuthenticator 缺席——请引入"
+            log.warn("[scorpio] websocket 已装配但服务器未启动（RealtimeAuthenticator 缺席——请引入"
                             + " scorpio-framework-auth 或自行注册认证器 Bean | 路由: {} | 消息类型: 内置3+SPI {}）",
-                    VersionUtils.resolveRevision(ScorpioWebsocketAutoConfiguration.class),
                     "redis".equals(router.mode()) ? "Redis 跨实例" : "本地单实例",
                     typeSpi.stream().mapToInt(t -> t.types().size()).sum());
             return;
         }
-        log.info("[scorpio] websocket {} 已装配（端口: {} 路径: {} | 路由: {} | 认证器: {} | "
+        log.info("[scorpio] websocket 已装配（端口: {} 路径: {} | 路由: {} | 认证器: {} | "
                         + "四限: 心跳{} 空闲{} 用户连接{} 帧{}KB 速率{}条/s 水位{}/{} | "
                         + "消息类型: 内置3+SPI {} | {}）",
-                VersionUtils.resolveRevision(ScorpioWebsocketAutoConfiguration.class),
                 properties.getPort(), properties.getPath(),
                 "redis".equals(router.mode()) ? "Redis 跨实例" : "本地单实例（S-Degrade）",
                 authenticator.getClass().getSimpleName(),

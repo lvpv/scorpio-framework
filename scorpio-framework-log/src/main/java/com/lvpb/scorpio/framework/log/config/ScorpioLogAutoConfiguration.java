@@ -1,9 +1,7 @@
 package com.lvpb.scorpio.framework.log.config;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
 import com.lvpb.scorpio.framework.core.event.EventBus;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.log.aspect.OperationLogAspect;
 import com.lvpb.scorpio.framework.log.delivery.AsyncBatchDelivery;
 import com.lvpb.scorpio.framework.log.delivery.LogDelivery;
@@ -24,7 +22,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 
 import java.util.List;
 
@@ -57,7 +54,6 @@ import java.util.List;
         "com.lvpb.scorpio.framework.mq.config.ScorpioMqAutoConfiguration",
         "com.lvpb.scorpio.framework.crypto.config.ScorpioCryptoAutoConfiguration"
 })
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = "scorpio.log", name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioLogProperties.class)
 public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
@@ -222,10 +218,9 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
         boolean operationEnabled = properties.getOperation().isEnabled();
         boolean loginEnabled = properties.getLogin().isEnabled();
         boolean securityEnabled = properties.getSecurity().isEnabled();
-        log.info("[scorpio][log] {} 装配完成——Store: {} | 三段开关: operation={} login={} security={} | "
+        log.info("[scorpio][log] 装配完成——Store: {} | 三段开关: operation={} login={} security={} | "
                         + "投递形态: SYNC+ASYNC 恒在, RELIABLE {}（缺席时 RELIABLE 路由降级 ASYNC） | "
                         + "队列: 容量 {} 批量 {} 间隔 {}ms | 脱敏: {} | crypto DesensitizeService: {}",
-                VersionUtils.resolveRevision(ScorpioLogAutoConfiguration.class),
                 store.getClass().getSimpleName(),
                 operationEnabled, loginEnabled, securityEnabled,
                 reliableBean ? "在场（Outbox 可靠）" : "缺席（mq 未引入）",

@@ -2,39 +2,29 @@ package com.lvpb.scorpio.framework.core.context;
 
 import com.lvpb.scorpio.framework.core.annotation.FrameworkInternal;
 import com.lvpb.scorpio.framework.core.constant.CommonConstants;
-import com.lvpb.scorpio.framework.core.exception.BusinessException;
-import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 租户上下文（tenantId + ignore 双 ThreadLocal，失败关闭）
+ * 租户上下文（ThreadLocal 薄槽：tenantId + ignore 标记的 get/set/clear）。
  *
- * <p>{@link #requireTenantId()} 语义为失败关闭：租户缺失即抛
- * {@link CoreExceptionCode#TENANT_REQUIRED}，禁止以平台租户兜底。</p>
- *
- * <p>租户忽略（越租户查询）必须走 {@link TenantIgnoreScope}（try-with-resources），
- * 作用域结束自动恢复原值——<b>本类不提供任何公开的 setIgnore</b>。</p>
+ * <p>{@code requireTenantId} / 忽略作用域见 tenant 模块
+ * {@code TenantContexts} / {@code TenantIgnoreScope}。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class TenantContext {
 
-    /**
-     * 平台租户 ID（单租户部署恒为 1）
-     */
+    /** 平台租户 ID（单租户部署恒为 1） */
     public static final Long PLATFORM_TENANT_ID = CommonConstants.PLATFORM_TENANT_ID;
 
-    /**
-     * 租户 ID 持有器
-     */
+    /** 当前线程租户 ID */
     private static final ThreadLocal<Long> TENANT_ID_HOLDER = new ThreadLocal<>();
 
-    /**
-     * 租户忽略标记持有器
-     */
+    /** 当前线程租户忽略标记 */
     private static final ThreadLocal<Boolean> IGNORE_HOLDER = new ThreadLocal<>();
 
     /**
@@ -47,21 +37,7 @@ public final class TenantContext {
     }
 
     /**
-     * 当前租户 ID，缺失即抛 TENANT_REQUIRED（失败关闭，不兜底）。
-     * <p>热路径：租户隔离下每业务调用高频执行，保留原始判空避免包装调用开销。</p>
-     *
-     * @return 租户 ID
-     */
-    public static Long requireTenantId() {
-        Long tenantId = TENANT_ID_HOLDER.get();
-        if (tenantId == null) {
-            throw new BusinessException(CoreExceptionCode.TENANT_REQUIRED);
-        }
-        return tenantId;
-    }
-
-    /**
-     * 是否处于租户忽略态（跨租户查询放行）。
+     * 是否处于租户忽略态。
      *
      * @return 忽略态返回 true
      */
@@ -70,41 +46,38 @@ public final class TenantContext {
     }
 
     /**
-     * 写入租户 ID（框架内部：auth LoginInterceptor 还原会话 / job / mq 恢复）。
+     * 写入租户 ID。
      *
      * @param tenantId 租户 ID；null 等同清除
      */
-    @FrameworkInternal("仅 auth/job/mq 等框架模块调用，业务代码禁止写入")
+    @FrameworkInternal("仅 auth/job/mq/tenant 等框架模块调用，业务代码禁止写入")
     public static void setTenantId(@Nullable Long tenantId) {
         doWrite(tenantId);
     }
 
     /**
-     * 清除租户上下文（tenantId + ignore 一起清，框架内部：请求出口/任务收尾）。
+     * 写入忽略标记（供 tenant 作用域与 ContextSnapshot 使用）。
+     *
+     * @param ignore 是否忽略租户行过滤
      */
-    @FrameworkInternal("仅 auth/job/mq 等框架模块调用，业务代码禁止清除")
+    @FrameworkInternal("仅 tenant 忽略作用域与 ContextSnapshot 调用")
+    public static void setIgnore(boolean ignore) {
+        doSetIgnore(ignore);
+    }
+
+    /**
+     * 清除租户上下文（tenantId + ignore）。
+     */
+    @FrameworkInternal("仅 auth/job/mq/tenant 等框架模块调用，业务代码禁止清除")
     public static void clear() {
         TENANT_ID_HOLDER.remove();
         IGNORE_HOLDER.remove();
     }
 
     /**
-     * 开启租户忽略作用域（try-with-resources；close 自动恢复原值，嵌套安全）。
+     * 写入租户 ID（包私有，供 ContextScope 恢复）。
      *
-     * <pre>{@code
-     * try (TenantIgnoreScope scope = TenantContext.ignore()) {
-     *     // 跨租户查询
-     * }
-     * }</pre>
-     *
-     * @return 忽略作用域
-     */
-    public static TenantIgnoreScope ignore() {
-        return new TenantIgnoreScope();
-    }
-
-    /**
-     * 写入租户 ID（包私有原子操作，供 ContextScope 恢复用）。
+     * @param tenantId 租户 ID
      */
     static void doWrite(Long tenantId) {
         if (tenantId == null) {
@@ -115,40 +88,15 @@ public final class TenantContext {
     }
 
     /**
-     * 写入忽略标记（包私有，仅供本包 TenantIgnoreScope / ContextScope 使用）。
+     * 写入忽略标记（包私有）。
+     *
+     * @param ignore 是否忽略
      */
     static void doSetIgnore(boolean ignore) {
         if (ignore) {
             IGNORE_HOLDER.set(Boolean.TRUE);
         } else {
             IGNORE_HOLDER.remove();
-        }
-    }
-
-    /**
-     * 租户忽略作用域：构造时记录原值并开启忽略，close 恢复原值。
-     *
-     * <p>实现说明：任务书原文"构造 setIgnore(true)，close 恢复原值"——
-     * 本实现构造时<b>先记录原值再置 true</b>，close 恢复记录值而非强制 false，
-     * 保证嵌套作用域逐层还原。</p>
-     *
-     * @author lvpb
-     */
-    public static final class TenantIgnoreScope implements AutoCloseable {
-
-        /**
-         * open 前的忽略态原值
-         */
-        private final boolean originalIgnore;
-
-        private TenantIgnoreScope() {
-            this.originalIgnore = isIgnore();
-            doSetIgnore(true);
-        }
-
-        @Override
-        public void close() {
-            doSetIgnore(originalIgnore);
         }
     }
 }

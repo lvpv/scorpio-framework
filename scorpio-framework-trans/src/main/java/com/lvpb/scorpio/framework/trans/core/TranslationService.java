@@ -2,6 +2,7 @@ package com.lvpb.scorpio.framework.trans.core;
 
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.core.constant.CommonConstants;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.context.UserContext;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
@@ -508,11 +509,19 @@ public class TranslationService {
 
     /**
      * Q6 权限判定（permission-enabled 开+码非空+无权 → false）。
+     * 依据 UserInfo 权限/角色快照做软门控（非 Sa-Token 注解通道）。
      */
     private boolean hasFieldPermission(TransFieldMeta meta) {
         if (!properties.isPermissionEnabled() || meta.permissionCode().isEmpty()) {
             return true;
         }
-        return UserContext.hasPermission(meta.permissionCode());
+        var permissions = UserContext.getPermissions();
+        if (permissions != null
+                && (permissions.contains(CommonConstants.PERMISSION_ALL)
+                || permissions.contains(meta.permissionCode()))) {
+            return true;
+        }
+        var roleKeys = UserContext.getRoleKeys();
+        return roleKeys != null && roleKeys.contains(CommonConstants.ROLE_SUPER_ADMIN);
     }
 }

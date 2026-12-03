@@ -1,8 +1,6 @@
 package com.lvpb.scorpio.framework.id.config;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.id.constant.IdConstants;
 import com.lvpb.scorpio.framework.id.mybatis.ScorpioIdentifierGenerator;
 import com.lvpb.scorpio.framework.id.segment.DynamicSegmentRegistry;
@@ -21,7 +19,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 
 /**
  * id 模块自动装配（37 号修订版——适配与治理层收口）。
@@ -42,7 +39,6 @@ import org.springframework.context.annotation.Import;
 @Slf4j
 @AutoConfiguration
 @AutoConfigureAfter(name = "me.ahoo.cosid.spring.autoconfigure.CosIdAutoConfiguration")
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = IdConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioIdProperties.class)
 public class ScorpioIdAutoConfiguration implements SmartInitializingSingleton {
@@ -123,9 +119,8 @@ public class ScorpioIdAutoConfiguration implements SmartInitializingSingleton {
         Object runtime = applicationContext.getBeanProvider(CosIdRuntime.class).getIfAvailable();
         Object registry = applicationContext.getBeanProvider(DynamicSegmentRegistry.class).getIfAvailable();
         boolean bridgePresent = isMybatisBridgePresent();
-        log.info("[scorpio] id {} 已装配（引擎: {} | 动态号段: {} | MP 桥: {} | "
+        log.info("[scorpio] id 已装配（引擎: {} | 动态号段: {} | MP 桥: {} | "
                         + "注册表容量上限: {} | 单号缺省位数: {}）",
-                VersionUtils.resolveRevision(ScorpioIdAutoConfiguration.class),
                 ObjectUtil.isNotNull(runtime) ? "CosId 5.0" : "缺席（nextId 进程内兜底——单实例安全）",
                 ObjectUtil.isNotNull(registry) ? "就绪（RangeStore JDBC）" : "未装配（nextFormatted 不可用）",
                 bridgePresent ? "ASSIGN_ID 已接管" : "未接管（无 mybatis 或未启用桥）",

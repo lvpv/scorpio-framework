@@ -16,7 +16,10 @@ public abstract class BaseException extends RuntimeException implements Serializ
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** 异常码（11 位协议码） */
     private final ExceptionCode exceptionCode;
+
+    /** 对外/日志可读消息 */
     private final String message;
 
     protected BaseException(ExceptionCode exceptionCode) {

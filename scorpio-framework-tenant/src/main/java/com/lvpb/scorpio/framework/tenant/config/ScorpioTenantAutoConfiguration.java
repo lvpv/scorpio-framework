@@ -2,9 +2,7 @@ package com.lvpb.scorpio.framework.tenant.config;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.tenant.enums.TenantIsolationMode;
 import com.lvpb.scorpio.framework.tenant.exception.TenantReason;
 import com.lvpb.scorpio.framework.tenant.handler.ScorpioTenantLineHandler;
@@ -32,7 +30,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 
 /**
  * tenant 模块自动装配（16 号规格）
@@ -50,7 +47,6 @@ import org.springframework.context.annotation.Import;
  */
 @Slf4j
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = "scorpio.tenant", name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioTenantProperties.class)
 public class ScorpioTenantAutoConfiguration implements SmartInitializingSingleton {
@@ -344,8 +340,7 @@ public class ScorpioTenantAutoConfiguration implements SmartInitializingSingleto
                 throw new FrameworkException(TenantReason.TENANT_PROVIDER_REQUIRED);
             }
         }
-        log.info("[scorpio] tenant {} 已装配（隔离模式 {} | multi-tenant {} | 实体四层 | 继承判定 | 双严格度 | Provision 门面 | policy 接线 {}）",
-                VersionUtils.resolveRevision(ScorpioTenantAutoConfiguration.class),
+        log.info("[scorpio] tenant 已装配（隔离模式 {} | multi-tenant {} | 实体四层 | 继承判定 | 双严格度 | Provision 门面 | policy 接线 {}）",
                 properties.getIsolationMode(), properties.isMultiTenant(),
                 ObjectUtil.isNotNull(applicationContext.getBeanProvider(PolicyTenantDecider.class).getIfAvailable()));
     }

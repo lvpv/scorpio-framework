@@ -6,9 +6,7 @@ import com.lvpb.scorpio.framework.excel.spi.ExcelDataSource;
 import com.lvpb.scorpio.framework.excel.engine.ExcelCellFormatter;
 import com.lvpb.scorpio.framework.excel.spi.ExcelImportHandler;
 import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.crypto.desensitize.DesensitizeService;
 import com.lvpb.scorpio.framework.excel.constant.ExcelConstants;
 import com.lvpb.scorpio.framework.excel.exception.ExcelReason;
@@ -30,7 +28,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.context.SmartLifecycle;
 
 import java.util.List;
@@ -59,7 +56,6 @@ import java.util.concurrent.Executors;
  */
 @Slf4j
 @AutoConfiguration(afterName = "com.lvpb.scorpio.framework.file.config.ScorpioFileAutoConfiguration")
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = ExcelConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioExcelProperties.class)
 public class ScorpioExcelAutoConfiguration implements SmartInitializingSingleton, SmartLifecycle {
@@ -288,9 +284,8 @@ public class ScorpioExcelAutoConfiguration implements SmartInitializingSingleton
         List<ExcelImportHandler> handlers =
                 applicationContext.getBeanProvider(ExcelImportHandler.class)
                         .orderedStream().toList();
-        log.info("[scorpio] excel {} 已装配（档位: {}{}{} | 配置 Store: {} | 任务: {} | "
+        log.info("[scorpio] excel 已装配（档位: {}{}{} | 配置 Store: {} | 任务: {} | "
                         + "数据源: {} 个 | 处理器: {} 个 | 字典: {} | 分批导入: {}）",
-                VersionUtils.resolveRevision(ScorpioExcelAutoConfiguration.class),
                 properties.isMaskEnabled() ? "脱敏" : "",
                 properties.isPermissionEnabled() ? "+字段权限" : "",
                 properties.isTaskEnabled() ? "+异步任务" : "（纯同步 A 场景）",

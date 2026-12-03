@@ -1,10 +1,8 @@
 package com.lvpb.scorpio.framework.outbound.config;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
 import com.lvpb.scorpio.framework.core.event.DomainEventRegistry;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.outbound.exception.OutboundReason;
 import com.lvpb.scorpio.framework.outbound.audit.OutboundAuditEvent;
 import com.lvpb.scorpio.framework.outbound.audit.OutboundAuditPublisher;
@@ -34,7 +32,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 
 import java.util.HashSet;
 import java.util.List;
@@ -54,7 +51,6 @@ import java.util.List;
  */
 @Slf4j
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = OutboundConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ScorpioOutboundProperties.class)
 public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingleton {
@@ -233,9 +229,8 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
         }
         Object mqPresent = applicationContext.getBeanProvider(
                 com.lvpb.scorpio.framework.core.event.EventBus.class).getIfAvailable();
-        log.info("[scorpio] outbound {} 已装配（白名单控制缺省档: {} | Store: {} | 熔断: {} | "
+        log.info("[scorpio] outbound 已装配（白名单控制缺省档: {} | Store: {} | 熔断: {} | "
                         + "签名场景: {} 个 | 审计: {}（自报注册 {} 条） | bulkhead: {} | 超时: {}/{}/{}/{}）",
-                VersionUtils.resolveRevision(ScorpioOutboundAutoConfiguration.class),
                 properties.getSceneDefaultPolicyMode(),
                 ObjectUtil.isNull(applicationContext.getBeanProvider(
                         OutboundWhitelistStore.class).getIfAvailable())

@@ -1,9 +1,7 @@
 package com.lvpb.scorpio.framework.file.config;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.crypto.persistence.VersionedPersistentCryptoService;
 import com.lvpb.scorpio.framework.file.exception.FileReason;
 import com.lvpb.scorpio.framework.file.security.FileValidator;
@@ -34,7 +32,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.context.SmartLifecycle;
 
 import java.util.List;
@@ -54,7 +51,6 @@ import java.util.List;
  */
 @Slf4j
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = FileConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioFileProperties.class)
 public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton, SmartLifecycle {
@@ -240,9 +236,8 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
         // 自知
         Object s3Sdk = applicationContext.getBeanProvider(
                 com.lvpb.scorpio.framework.file.storage.S3ObjectStorage.class).getIfAvailable();
-        log.info("[scorpio] file {} 已装配（档位: {} | 端点: {} | Store: SPI 五件齐备 | S3 SDK: {} | "
+        log.info("[scorpio] file 已装配（档位: {} | 端点: {} | Store: SPI 五件齐备 | S3 SDK: {} | "
                         + "审计: 类型双列[免名单优先]·preview {} | 秒传: {} | 清理: 宽限{}/分片{}/日志{}）",
-                VersionUtils.resolveRevision(ScorpioFileAutoConfiguration.class),
                 properties.isSimpleMode() ? "极简[PRIVATE 缺省·跳 ACL·跳配额]" : "平台[四态+ACL+配额]",
                 properties.isEndpointEnabled() ? "启用 /file/**" : "关闭（业务调 FileService）",
                 ObjectUtil.isNotNull(s3Sdk) ? "在场" : "缺席（local-only）",

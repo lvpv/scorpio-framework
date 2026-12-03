@@ -15,6 +15,7 @@ public class BusinessException extends BaseException {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** 可选附加数据（如校验字段错误列表）；无则 null */
     private final Object data;
 
     public BusinessException(ExceptionCode code) {

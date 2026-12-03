@@ -28,14 +28,25 @@
 
 能力模块**禁止**再建对外 `XxxExceptionCode` 码表。协议级共用码只在 `CoreExceptionCode`。
 
+### 3.1 SPI 缺席（约定大于配置）
+
+**不**使用 core 级 `@RequireSpi` / 统一扫描器（已移除）。各能力模块自行：
+
+1. `*AutoConfiguration` 实现 `SmartInitializingSingleton`
+2. 在 `afterSingletonsInstantiated`（或等价装配点）按本模块条件检查必需 Bean / 依赖
+3. 缺席时抛 `FrameworkException(本模块 Reason.*_REQUIRED)`，文案写清「实现并注册 / 或关闭 enabled」
+4. 可选依赖：日志 warn + 降级（S-Degrade）或提供默认实现（S-Default）；条件性 S-Fail（如仅 RELIABLE / DATABASE）写在配置类分支里
+
+策略语义仍对齐闸门 A R4；**表达方式**以各模块约定实现为准，不强制注解声明。
+
 ## 4. 零表（R5）
 
 生产 jar 零 `@TableName`、零 Mapper、零自动建表。DDL 脚本可由使用方执行。
 
 ## 5. 装配
 
-- core：普通 `@Configuration`，无 Boot 自动装配
-- 能力模块：`@AutoConfiguration` + imports；`@Import(ScorpioCoreConfiguration.class)`
+- core：**无** Boot 自动装配、**无**统一 `*Configuration` 入口（依赖传递引入即可）
+- 能力模块：`@AutoConfiguration` + 本模块 imports；不强制 `@Import` core
 - 防线类（oauth/sso/datapermission/open）缺省关
 
 ## 6. 代码风格

@@ -3,11 +3,9 @@ package com.lvpb.scorpio.framework.mq.config;
 import cn.hutool.core.lang.ClassScanner;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
 import com.lvpb.scorpio.framework.core.event.DomainEvent;
 import com.lvpb.scorpio.framework.core.event.DomainEventType;
 import com.lvpb.scorpio.framework.core.event.EventBus;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.mq.broadcast.EventBroadcaster;
 import com.lvpb.scorpio.framework.mq.constant.MqConstants;
 import com.lvpb.scorpio.framework.mq.exception.MqReason;
@@ -32,7 +30,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import java.lang.reflect.Modifier;
@@ -74,7 +71,6 @@ import java.util.Set;
  */
 @Slf4j
 @AutoConfiguration(afterName = "org.redisson.spring.starter.RedissonAutoConfigurationV4")
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = MqConstants.CONFIG_PREFIX, name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioMqProperties.class)
 public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
@@ -188,9 +184,8 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
         Object transport = applicationContext.getBeanProvider(EventTransport.class).getIfAvailable();
         Object store = applicationContext.getBeanProvider(OutboxStore.class).getIfAvailable();
         Object broadcaster = applicationContext.getBeanProvider(EventBroadcaster.class).getIfAvailable();
-        log.info("[scorpio] mq {} 已装配（Transport: {} | Store: {} | 广播: {} | 注册事件: {} 个 | "
+        log.info("[scorpio] mq 已装配（Transport: {} | Store: {} | 广播: {} | 注册事件: {} 个 | "
                         + "Outbox: {} | 调度: {}s×{} 批 / 租约 {}s / 重试 {} 次 / 保留 {}）",
-                VersionUtils.resolveRevision(ScorpioMqAutoConfiguration.class),
                 ObjectUtil.isNull(transport) ? "不可用" : transport.getClass().getSimpleName(),
                 ObjectUtil.isNull(store) ? "缺席（RELIABLE 拒绝）" : "在场（" + store.getClass().getSimpleName() + "）",
                 ObjectUtil.isNull(broadcaster) ? "降级本地一发" : "RTopic 模式订阅",
@@ -208,10 +203,8 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
     /**
      * 事件类型三态扫描。
      *
-     * <p>实现期修正记录：不复用 core {@code DomainEventRegistry.scan}（其 validate
-     * 对无注解事件类直接抛异常，与 Q7"无注解=合法跳过（仅 LOCAL）"裁决冲突）。
-     * event-packages 未配置=注册表空（全 classpath 扫描代价不可控——发布期注册
-     * 校验保证漏配在发布点暴露而非投递期）。</p>
+     * <p>mq 自扫：无 {@code @DomainEventType} 合法跳过（仅 LOCAL）；core 已去掉 scan。
+     * event-packages 未配置=注册表空。</p>
      *
      * @param packages 扫描包列表
      * @return 类型码 → 事件类

@@ -114,7 +114,7 @@ public class ScorpioTenantLineHandler implements TenantLineHandler {
      */
     @Override
     public boolean ignoreTable(String tableName) {
-        // 越租户豁免（@IgnoreTenant/TenantContext.ignore() 的唯一行级消费点——Q-T04③）
+        // 越租户豁免（@IgnoreTenant / TenantIgnoreScope 的唯一行级消费点）
         if (TenantContext.isIgnore()) {
             return true;
         }

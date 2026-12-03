@@ -1,8 +1,6 @@
 package com.lvpb.scorpio.framework.web.config;
 
 import cn.hutool.core.collection.CollUtil;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.web.exception.GlobalExceptionHandler;
 import com.lvpb.scorpio.framework.web.filter.ExceptionTranslationFilter;
 import com.lvpb.scorpio.framework.web.filter.TraceContextFilter;
@@ -30,7 +28,7 @@ import org.springframework.web.filter.CorsFilter;
  */
 @Slf4j
 @AutoConfiguration
-@Import({ScorpioCoreConfiguration.class, ScorpioWebJacksonConfiguration.class})
+@Import(ScorpioWebJacksonConfiguration.class)
 @ConditionalOnProperty(prefix = "scorpio.web", name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(ScorpioWebProperties.class)
 public class ScorpioWebAutoConfiguration implements SmartInitializingSingleton {
@@ -92,8 +90,7 @@ public class ScorpioWebAutoConfiguration implements SmartInitializingSingleton {
 
     @Override
     public void afterSingletonsInstantiated() {
-        log.info("[scorpio] web {} 已装配（Trace → 安全头 → 请求体上限 {} | 异常处理器 | Jackson）",
-                VersionUtils.resolveRevision(ScorpioWebAutoConfiguration.class),
+        log.info("[scorpio] web 已装配（Trace → 安全头 → 请求体上限 {} | 异常处理器 | Jackson）",
                 properties.getMaxBodySize());
     }
 }

@@ -2,7 +2,6 @@ package com.lvpb.scorpio.framework.datapermission.config;
 
 import com.baomidou.mybatisplus.extension.plugins.inner.DataPermissionInterceptor;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.datapermission.core.DataScopeHandler;
 import com.lvpb.scorpio.framework.datapermission.exception.DatapermissionReason;
 import com.lvpb.scorpio.framework.datapermission.spi.DataScopeConfigProvider;
@@ -23,7 +22,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 
 import java.util.List;
 
@@ -46,7 +44,6 @@ import java.util.List;
  */
 @Slf4j
 @AutoConfiguration
-@Import(com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = "scorpio.datapermission", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ScorpioDatapermissionProperties.class)
 public class ScorpioDatapermissionAutoConfiguration implements SmartInitializingSingleton {
@@ -143,9 +140,8 @@ public class ScorpioDatapermissionAutoConfiguration implements SmartInitializing
         checkSpi(OrgClosureProvider.class, "OrgClosureProvider（部门子树谓词）");
         checkSpi(RegionProvider.class, "RegionProvider（区划子树编码）");
         long customs = applicationContext.getBeanNamesForType(DataScopePredicateProvider.class).length;
-        log.info("[scorpio] datapermission {} 已装配（范围并集 | 7 内置值 + {} 自定义码 | "
+        log.info("[scorpio] datapermission 已装配（范围并集 | 7 内置值 + {} 自定义码 | "
                         + "缺列降级 SELF | 未配置表策略: {} | SELECT/UPDATE/DELETE 三路改写）",
-                VersionUtils.resolveRevision(ScorpioDatapermissionAutoConfiguration.class),
                 customs, applicationContext.getBean(ScorpioDatapermissionProperties.class)
                         .getUnconfiguredTablePolicy());
     }

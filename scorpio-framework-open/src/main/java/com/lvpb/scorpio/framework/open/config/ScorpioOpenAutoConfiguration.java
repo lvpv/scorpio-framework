@@ -1,10 +1,8 @@
 package com.lvpb.scorpio.framework.open.config;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.config.ScorpioCoreConfiguration;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
-import com.lvpb.scorpio.framework.core.util.VersionUtils;
 import com.lvpb.scorpio.framework.open.audit.OpenApiAuditEvent;
 import com.lvpb.scorpio.framework.open.audit.OpenAuditPublisher;
 import com.lvpb.scorpio.framework.open.constant.OpenConstants;
@@ -27,7 +25,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.core.annotation.Order;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -47,7 +44,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 @Slf4j
 @AutoConfiguration
-@Import(ScorpioCoreConfiguration.class)
 @ConditionalOnProperty(prefix = OpenConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ScorpioOpenProperties.class)
 public class ScorpioOpenAutoConfiguration implements SmartInitializingSingleton {
@@ -212,9 +208,8 @@ public class ScorpioOpenAutoConfiguration implements SmartInitializingSingleton 
         // @OpenApi 收集在 Registry 自身 afterSingletons 已做——白名单贡献由 auth 装配收集
         Object mqPresent = applicationContext.getBeanProvider(
                 com.lvpb.scorpio.framework.core.event.EventBus.class).getIfAvailable();
-        log.info("[scorpio] open {} 已装配（防线: 验签+防重放+配额+身份租户 | 幂等: 锁+快照 TTL {} | "
+        log.info("[scorpio] open 已装配（防线: 验签+防重放+配额+身份租户 | 幂等: 锁+快照 TTL {} | "
                         + "审计: {}（自报注册 {} 条） | 动态策略: {} | @OpenApi 模式: {}）",
-                VersionUtils.resolveRevision(ScorpioOpenAutoConfiguration.class),
                 properties.getIdempotency().getSnapshotTtl(),
                 ObjectUtil.isNotNull(mqPresent) ? "mq 事件+日志双轨" : "纯日志降级（mq 缺席 WARN）",
                 registered,
