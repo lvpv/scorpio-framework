@@ -13,34 +13,21 @@
 
     <artifactId>scorpio-framework-oauth</artifactId>
     <name>Scorpio Framework OAuth</name>
-    <description>OAuth2-Server 最小接入：官方协议端点 + H5 getRedirectUri + 会话互通。依赖 auth + sa-token-oauth2。</description>
+    <description>OAuth2-Server 从零最小接入：协议分发 + H5 getRedirectUri + 会话互通。</description>
 
     <dependencies>
-        <!-- auth（17 号边界裁定：协议门建立在登录引擎上，单向永不反向） -->
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-auth</artifactId>
         </dependency>
-
-        <!-- Sa-Token OAuth2 协议（18 号 Q-O01 查证：传递 core+jwt(OIDC)+sign——全家族内部） -->
         <dependency>
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-oauth2</artifactId>
         </dependency>
-
-        <!-- sa-token-sso 已迁 scorpio-framework-sso（06 号裁决 3：SSO 分家——会话传播门独立模块）；
-             sa-token-apikey 已迁 scorpio-framework-auth（机器身份归身份引擎——迁移漏删清理） -->
-
-        <!-- Spring Boot 基础（auto-configure 注解体系） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
-
-        <!-- servlet API（Filter 编译面——provided） -->
-        <!-- spring-webmvc（/oauth2/* 协议端点编译面——RFC 端点例外落地，18 号 v1.1；
-             provided：模块不强依赖 web 容器形态，运行期由业务 starter-web 提供
-             （同 auth 模块 SaInterceptor 挂载的 provided 模式） -->
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-webmvc</artifactId>
@@ -51,14 +38,11 @@
             <artifactId>jakarta.servlet-api</artifactId>
             <scope>provided</scope>
         </dependency>
-
-        <!-- Lombok -->
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
         </dependency>
-        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>

@@ -20,7 +20,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 前后端分离授权（官方 https://sa-token.com/oauth2/oauth2-h5.html）。
+ * 前后端分离授权（官方
+ * <a href="https://sa-token.com/oauth2/oauth2-h5.html">oauth2-h5</a>）。
  *
  * <ul>
  *   <li>401 — need login</li>
