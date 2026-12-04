@@ -3,8 +3,8 @@ package com.lvpb.scorpio.framework.auth.spi.satoken;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Sa-Token 可运营设置快照（由 SPI 从 DB 加载后写入 {@code SaManager.getConfig()}，
- * <b>不</b>改 Spring Environment / yml）。
+ * Sa-Token 可运营设置快照（由 SPI 从 DB 加载，经 {@code SaStrategy.setGetSaTokenConfig}
+ * 生效；<b>不</b>改 Spring Environment / yml）。
  *
  * <h3>生效分级</h3>
  * <ul>
@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  * @author lvpb
  * @since 2026-12-03
  */
-public record SaTokenSettings(
+public record AuthConfig(
         @Nullable String tokenName,
         @Nullable String tokenPrefix,
         @Nullable Long timeoutSeconds,
@@ -38,7 +38,7 @@ public record SaTokenSettings(
     /**
      * @return 全 null（不覆盖）
      */
-    public static SaTokenSettings empty() {
-        return new SaTokenSettings(null, null, null, null, null, null, null);
+    public static AuthConfig empty() {
+        return new AuthConfig(null, null, null, null, null, null, null);
     }
 }

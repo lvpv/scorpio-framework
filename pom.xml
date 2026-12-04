@@ -33,8 +33,9 @@
         <module>scorpio-framework-excel</module>
         <module>scorpio-framework-job</module>
         <module>scorpio-framework-trans</module>
-        <module>scorpio-framework-oauth</module>
-        <module>scorpio-framework-sso</module>
+        <!-- auth 重建期暂挂：随 auth 能力回填再启 -->
+        <!-- <module>scorpio-framework-oauth</module> -->
+        <!-- <module>scorpio-framework-sso</module> -->
         <module>scorpio-framework-open</module>
         <module>scorpio-framework-outbound</module>
         <module>scorpio-framework-websocket</module>
@@ -47,7 +48,7 @@
         <module>examples/generic-id</module>
         <module>examples/generic-tenant</module>
         <module>examples/generic-crypto</module>
-        <module>examples/generic-auth</module>
+        <!-- <module>examples/generic-auth</module> -->
         <module>examples/generic-cache</module>
         <module>examples/generic-protection</module>
         <module>examples/generic-expression</module>
@@ -59,13 +60,13 @@
         <module>examples/generic-excel</module>
         <module>examples/generic-job</module>
         <module>examples/generic-trans</module>
-        <module>examples/generic-oauth</module>
-        <module>examples/generic-sso</module>
-        <module>examples/generic-open</module>
+        <!-- <module>examples/generic-oauth</module> -->
+        <!-- <module>examples/generic-sso</module> -->
+        <!-- <module>examples/generic-open</module> -->
         <module>examples/generic-outbound</module>
         <module>examples/generic-websocket</module>
         <module>examples/generic-plugin</module>
-        <module>examples/lowcode-slice</module>
+        <!-- <module>examples/lowcode-slice</module> -->
     </modules>
 
     <properties>

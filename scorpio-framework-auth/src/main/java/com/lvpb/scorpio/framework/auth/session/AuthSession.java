@@ -1,0 +1,370 @@
+package com.lvpb.scorpio.framework.auth.session;
+
+import cn.dev33.satoken.SaManager;
+import cn.dev33.satoken.stp.SaTokenInfo;
+import cn.dev33.satoken.stp.StpUtil;
+import cn.dev33.satoken.stp.parameter.SaLoginParameter;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.auth.config.ScorpioAuthProperties;
+import com.lvpb.scorpio.framework.auth.enums.ClientType;
+import com.lvpb.scorpio.framework.auth.event.AuthLoginFailureEvent;
+import com.lvpb.scorpio.framework.auth.satoken.StpInterfaceImpl;
+import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
+import com.lvpb.scorpio.framework.core.context.RequestContext;
+import com.lvpb.scorpio.framework.core.context.TenantContext;
+import com.lvpb.scorpio.framework.core.event.EventBus;
+import java.util.HashSet;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.ObjectProvider;
+
+/**
+ * 会话能力（非登录编排门面）：login/logout、踢人/顶人/切租户/封禁/在线查询/二级认证。
+ *
+ * <p>{@code loginId = userId}；当前租户写在 TokenSession（对齐 forge / 钉钉工作台切租户不换 token）。
+ * 业务验密后再调 {@link #login}；禁止直接 {@code StpUtil.login}，以免跳过 Session 预载。</p>
+ *
+ * @author lvpb
+ * @since 2026-12-04
+ */
+@RequiredArgsConstructor
+public class AuthSession {
+
+    private final @NonNull AuthProvider authProvider;
+    private final @NonNull ScorpioAuthProperties properties;
+    /** {@code scorpio.tenant.multi-tenant=true} 时 SessionToken 才带 tenantId */
+    private final boolean tenantSemanticEnabled;
+    private final @NonNull ObjectProvider<EventBus> eventBusProvider;
+
+    /**
+     * 登录建会话（便捷：仅 userId；ip/UA 取 {@link RequestContext}）。
+     */
+    public SessionToken login(@NonNull Long userId) {
+        return login(SessionLoginRequest.of(userId));
+    }
+
+    /**
+     * 登录建会话（便捷：userId + 租户 + 登录名；ip/UA 取 {@link RequestContext}）。
+     */
+    public SessionToken login(@NonNull Long userId, @Nullable Long tenantId, @Nullable String username) {
+        return login(SessionLoginRequest.of(userId, tenantId, username));
+    }
+
+    /**
+     * 登录建会话（完整参数；ip/UA 空则回落 {@link RequestContext}）。
+     */
+    public SessionToken login(@NonNull SessionLoginRequest request) {
+        Long preTenantId = ObjectUtil.defaultIfNull(
+                request.tenantId(),
+                ObjectUtil.defaultIfNull(TenantContext.getTenantId(), TenantContext.PLATFORM_TENANT_ID));
+        Long originTenantId = TenantContext.getTenantId();
+        TenantContext.setTenantId(preTenantId);
+        try {
+            return doLogin(request, preTenantId);
+        } finally {
+            TenantContext.setTenantId(originTenantId);
+        }
+    }
+
+    private SessionToken doLogin(@NonNull SessionLoginRequest request, Long sessionTenantId) {
+        Long userId = request.userId();
+
+        String device = ObjectUtil.isNotNull(request.device())
+                ? request.device().name()
+                : ClientType.ADMIN_WEB.name();
+
+        String ip = firstNonBlank(request.ip(), RequestContext.getClientIp());
+        String userAgent = firstNonBlank(request.userAgent(), RequestContext.getUserAgent());
+
+        SaLoginParameter param = new SaLoginParameter()
+                .setDeviceType(device)
+                .setExtra(LoginExtraKeys.IP, StrUtil.emptyIfNull(ip))
+                .setExtra(LoginExtraKeys.USER_AGENT, StrUtil.emptyIfNull(userAgent))
+                .setExtra(LoginExtraKeys.GRANT_TYPE, StrUtil.emptyIfNull(request.grantType()))
+                .setExtra(LoginExtraKeys.USERNAME, StrUtil.emptyIfNull(request.username()))
+                .setExtra(LoginExtraKeys.TENANT_ID, sessionTenantId);
+
+        ScorpioAuthProperties.DeviceTimeout deviceTimeout = properties.getTimeout().get(device);
+        boolean sessionPinned = false;
+        boolean activePinned = false;
+        if (ObjectUtil.isNotNull(deviceTimeout)) {
+            if (deviceTimeout.getSession() > 0) {
+                param.setTimeout(deviceTimeout.getSession());
+                sessionPinned = true;
+            }
+            if (deviceTimeout.getActive() > 0) {
+                param.setActiveTimeout(deviceTimeout.getActive());
+                activePinned = true;
+            }
+        }
+        var satoken = SaManager.getConfig();
+        if (!sessionPinned) {
+            param.setTimeout(satoken.getTimeout());
+        }
+        if (!activePinned) {
+            param.setActiveTimeout(satoken.getActiveTimeout());
+        }
+        if (ObjectUtil.isNotNull(request.concurrent())) {
+            param.setIsConcurrent(request.concurrent());
+        }
+        if (ObjectUtil.isNotNull(request.share())) {
+            param.setIsShare(request.share());
+        }
+        if (ObjectUtil.isNotNull(request.maxLoginCount())) {
+            param.setMaxLoginCount(request.maxLoginCount());
+        }
+
+        StpUtil.checkDisable(userId);
+        StpUtil.login(userId, param);
+        preloadSession(userId, sessionTenantId, request.username());
+
+        Long protocolTenantId = tenantSemanticEnabled
+                ? ObjectUtil.defaultIfNull(request.tenantId(), TenantContext.getTenantId())
+                : null;
+        return new SessionToken(StpUtil.getTokenValue(), userId, protocolTenantId, request.payload());
+    }
+
+    /** 注销当前会话。 */
+    public void logout() {
+        StpUtil.logout();
+    }
+
+    /**
+     * 业务验密失败时发布登录失败事件（无 EventBus 则跳过）。
+     */
+    public void publishLoginFailure(
+            @Nullable Long userId,
+            @Nullable Long tenantId,
+            @Nullable String username,
+            @Nullable String grantType,
+            @Nullable String failureCode,
+            @Nullable String failureReason) {
+        EventBus bus = eventBusProvider.getIfAvailable();
+        if (ObjectUtil.isNull(bus)) {
+            return;
+        }
+        String ip = firstNonBlank(null, RequestContext.getClientIp());
+        String ua = firstNonBlank(null, RequestContext.getUserAgent());
+        bus.publish(new AuthLoginFailureEvent(
+                userId, tenantId, grantType, ip, ua, username, failureCode, failureReason));
+    }
+
+    /**
+     * 按最新 {@link AuthProvider} 重载并写入 Account-Session 权限/角色缓存。
+     */
+    public void refreshPermissions(@NonNull Long userId) {
+        reloadPermissions(userId);
+    }
+
+    /**
+     * 清掉 Session 内权限/角色缓存（下次鉴权回源 AuthProvider）。
+     */
+    public void invalidatePermissionCache(@NonNull Long userId) {
+        var saSession = StpUtil.getSessionByLoginId(userId, false);
+        if (ObjectUtil.isNull(saSession)) {
+            return;
+        }
+        saSession.delete(StpInterfaceImpl.SESSION_PERMISSION_KEY);
+        saSession.delete(StpInterfaceImpl.SESSION_ROLE_KEY);
+    }
+
+    /** 踢下线（按 userId）。 */
+    public void kickout(Long userId, @Nullable ClientType device) {
+        if (ObjectUtil.isNull(device)) {
+            StpUtil.kickout(userId);
+        } else {
+            StpUtil.kickout(userId, device.name());
+        }
+    }
+
+    /** 顶人下线（按 userId）。 */
+    public void replaced(Long userId, @Nullable ClientType device) {
+        if (ObjectUtil.isNull(device)) {
+            StpUtil.replaced(userId);
+        } else {
+            StpUtil.replaced(userId, device.name());
+        }
+    }
+
+    /**
+     * 切换租户：不换 token / 不重新 login；改写 TokenSession 并按新租户重载权限（对齐 forge）。
+     */
+    public SessionToken switchTenant(@NonNull Long newTenantId) {
+        StpUtil.checkLogin();
+        Long userId = StpUtil.getLoginIdAsLong();
+        var tokenSession = StpUtil.getTokenSession();
+        String username = readSessionString(SessionKeys.USERNAME);
+
+        tokenSession.set(SessionKeys.TENANT_ID, newTenantId);
+        tokenSession.set(SessionKeys.USER_ID, userId);
+
+        Long originTenantId = TenantContext.getTenantId();
+        TenantContext.setTenantId(newTenantId);
+        try {
+            reloadPermissions(userId);
+        } finally {
+            TenantContext.setTenantId(originTenantId);
+        }
+
+        if (ObjectUtil.isNotNull(username)) {
+            tokenSession.set(SessionKeys.USERNAME, username);
+        }
+
+        Long protocolTenantId = tenantSemanticEnabled ? newTenantId : null;
+        return new SessionToken(StpUtil.getTokenValue(), userId, protocolTenantId, null);
+    }
+
+    /** 续签当前 token。 */
+    public void renew() {
+        if (StpUtil.isLogin()) {
+            StpUtil.renewTimeout(StpUtil.getTokenTimeout());
+        }
+    }
+
+    // ---------- 在线 / 会话查询（官方 StpUtil 薄封装）----------
+
+    /** 当前请求是否已登录。 */
+    public boolean isLogin() {
+        return StpUtil.isLogin();
+    }
+
+    /** 指定用户是否仍有有效会话。 */
+    public boolean isLogin(@NonNull Long userId) {
+        return StpUtil.isLogin(userId);
+    }
+
+    /** 当前 token 详情（未登录可能抛异常，调用方先 {@link #isLogin()}）。 */
+    public SaTokenInfo currentTokenInfo() {
+        return StpUtil.getTokenInfo();
+    }
+
+    /** 用户全部 token 值（在线会话列表）。 */
+    public List<String> listTokenValues(@NonNull Long userId) {
+        return StpUtil.getTokenValueListByLoginId(userId);
+    }
+
+    /** 用户指定设备类型的 token 列表。 */
+    public List<String> listTokenValues(@NonNull Long userId, @Nullable ClientType device) {
+        if (ObjectUtil.isNull(device)) {
+            return listTokenValues(userId);
+        }
+        return StpUtil.getTokenValueListByLoginId(userId, device.name());
+    }
+
+    /**
+     * 按关键字分页检索 token（官方 {@code searchTokenValue}）。
+     *
+     * @param keyword 关键字，空串=全部前缀
+     * @param start   起始下标
+     * @param size    条数
+     * @param sort    是否排序
+     */
+    public List<String> searchTokenValues(
+            @Nullable String keyword, int start, int size, boolean sort) {
+        return StpUtil.searchTokenValue(StrUtil.nullToEmpty(keyword), start, size, sort);
+    }
+
+    // ---------- 封禁（官方 disable / untieDisable）----------
+
+    /**
+     * 封禁账号（秒；-1=永久）。
+     */
+    public void disable(@NonNull Long userId, long disableSeconds) {
+        StpUtil.disable(userId, disableSeconds);
+    }
+
+    /**
+     * 封禁账号某服务维度。
+     */
+    public void disable(@NonNull Long userId, @NonNull String service, long disableSeconds) {
+        StpUtil.disable(userId, service, disableSeconds);
+    }
+
+    public void untieDisable(@NonNull Long userId) {
+        StpUtil.untieDisable(userId);
+    }
+
+    public void untieDisable(@NonNull Long userId, @NonNull String... services) {
+        StpUtil.untieDisable(userId, services);
+    }
+
+    public boolean isDisable(@NonNull Long userId) {
+        return StpUtil.isDisable(userId);
+    }
+
+    /** 剩余封禁秒；-2=未封禁；-1=永久。 */
+    public long getDisableTime(@NonNull Long userId) {
+        return StpUtil.getDisableTime(userId);
+    }
+
+    public void openSafe(long safeTimeSeconds) {
+        StpUtil.openSafe(safeTimeSeconds);
+    }
+
+    public void openSafe(@NonNull String service, long safeTimeSeconds) {
+        StpUtil.openSafe(service, safeTimeSeconds);
+    }
+
+    public void checkSafe() {
+        StpUtil.checkSafe();
+    }
+
+    public void checkSafe(@NonNull String service) {
+        StpUtil.checkSafe(service);
+    }
+
+    public boolean isSafe() {
+        return StpUtil.isSafe();
+    }
+
+    public void closeSafe() {
+        StpUtil.closeSafe();
+    }
+
+    public void closeSafe(@NonNull String service) {
+        StpUtil.closeSafe(service);
+    }
+
+    private void preloadSession(Long userId, Long tenantId, @Nullable String username) {
+        var tokenSession = StpUtil.getTokenSession();
+        tokenSession.set(SessionKeys.USER_ID, userId);
+        tokenSession.set(SessionKeys.TENANT_ID, tenantId);
+        if (ObjectUtil.isNotNull(username)) {
+            tokenSession.set(SessionKeys.USERNAME, username);
+        }
+        reloadPermissions(userId);
+    }
+
+    private void reloadPermissions(Long userId) {
+        if (properties.getPermissionSource() != ScorpioAuthProperties.PermissionSource.session) {
+            return;
+        }
+        var saSession = StpUtil.getSessionByLoginId(userId);
+        saSession.set(StpInterfaceImpl.SESSION_PERMISSION_KEY,
+                new HashSet<>(authProvider.findPermissions(userId)));
+        saSession.set(StpInterfaceImpl.SESSION_ROLE_KEY,
+                new HashSet<>(authProvider.findRoles(userId)));
+    }
+
+    @Nullable
+    private static String readSessionString(String key) {
+        try {
+            Object value = StpUtil.getTokenSession().get(key);
+            return ObjectUtil.isNull(value) ? null : String.valueOf(value);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 显式值优先，否则回落（都空则 null）。 */
+    @Nullable
+    private static String firstNonBlank(@Nullable String explicit, @Nullable String fallback) {
+        if (StrUtil.isNotBlank(explicit)) {
+            return explicit;
+        }
+        return StrUtil.isNotBlank(fallback) ? fallback : null;
+    }
+}

@@ -13,11 +13,11 @@ import org.jspecify.annotations.Nullable;
  * @since 2026-12-03
  */
 @FunctionalInterface
-public interface SaTokenSettingsProvider {
+public interface AuthConfigProvider {
 
     /**
      * @return 设置；null 表示本次不覆盖
      */
     @Nullable
-    SaTokenSettings load();
+    AuthConfig load();
 }

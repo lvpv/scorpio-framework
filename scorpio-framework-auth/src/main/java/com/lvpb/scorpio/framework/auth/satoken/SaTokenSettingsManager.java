@@ -4,8 +4,8 @@ import cn.dev33.satoken.config.SaTokenConfig;
 import cn.dev33.satoken.strategy.SaStrategy;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
-import com.lvpb.scorpio.framework.auth.spi.satoken.SaTokenSettings;
-import com.lvpb.scorpio.framework.auth.spi.satoken.SaTokenSettingsProvider;
+import com.lvpb.scorpio.framework.auth.spi.satoken.AuthConfig;
+import com.lvpb.scorpio.framework.auth.spi.satoken.AuthConfigProvider;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -44,7 +44,7 @@ public class SaTokenSettingsManager {
     public static final String BASELINE_TOKEN_PREFIX = "Bearer";
 
     /** SPI（可空） */
-    private final ObjectProvider<SaTokenSettingsProvider> provider;
+    private final ObjectProvider<AuthConfigProvider> provider;
 
     /** 当前生效配置（与 @Primary Bean 同一实例；SaStrategy 始终返回它） */
     private final SaTokenConfig active;
@@ -71,12 +71,17 @@ public class SaTokenSettingsManager {
         SaTokenConfig config = new SaTokenConfig();
         config.setTokenName(BASELINE_TOKEN_NAME);
         config.setTokenPrefix(BASELINE_TOKEN_PREFIX);
-        config.setIsConcurrent(false);
-        config.setIsShare(true);
-        config.setDynamicActiveTimeout(true);
         config.setIsReadHeader(true);
         config.setIsReadCookie(false);
         config.setIsReadBody(false);
+        config.setTimeout(30 * 24 * 60 * 60L);
+        config.setActiveTimeout(-1);
+        config.setDynamicActiveTimeout(true);
+        config.setAutoRenew(true);
+        config.setIsConcurrent(false);
+        config.setIsShare(true);
+        config.setTokenStyle("uuid");
+        config.setIsLog(false);
         return config;
     }
 
@@ -97,7 +102,7 @@ public class SaTokenSettingsManager {
      * @return 结果
      */
     public SaTokenSettingsApplyResult refresh() {
-        SaTokenSettings loaded = loadOrNull();
+        AuthConfig loaded = loadOrNull();
         applyDynamic(loaded);
         List<String> pending = pendingRestartFields(loaded);
         log.info("[scorpio][auth] Sa-Token 设置已热刷新（仅动态项） restartRequired={}",
@@ -111,7 +116,7 @@ public class SaTokenSettingsManager {
      * @param desired 已落库期望
      * @return 结果
      */
-    public SaTokenSettingsApplyResult applyDynamicAndReport(@Nullable SaTokenSettings desired) {
+    public SaTokenSettingsApplyResult applyDynamicAndReport(@Nullable AuthConfig desired) {
         applyDynamic(desired);
         List<String> pending = pendingRestartFields(desired);
         return new SaTokenSettingsApplyResult(current(), !pending.isEmpty(), pending);
@@ -121,7 +126,7 @@ public class SaTokenSettingsManager {
      * @return 当前状态（不改内存）
      */
     public SaTokenSettingsApplyResult status() {
-        SaTokenSettings loaded = loadOrNull();
+        AuthConfig loaded = loadOrNull();
         List<String> pending = pendingRestartFields(loaded);
         return new SaTokenSettingsApplyResult(current(), !pending.isEmpty(), pending);
     }
@@ -129,7 +134,7 @@ public class SaTokenSettingsManager {
     /**
      * @param settings 快照
      */
-    public void applyBootstrap(@Nullable SaTokenSettings settings) {
+    public void applyBootstrap(@Nullable AuthConfig settings) {
         if (ObjectUtil.isNull(settings)) {
             logApplied("baseline-only");
             return;
@@ -142,7 +147,7 @@ public class SaTokenSettingsManager {
     /**
      * @param settings 快照
      */
-    public void applyDynamic(@Nullable SaTokenSettings settings) {
+    public void applyDynamic(@Nullable AuthConfig settings) {
         if (ObjectUtil.isNull(settings)) {
             return;
         }
@@ -153,8 +158,8 @@ public class SaTokenSettingsManager {
     /**
      * @return 当前生效快照
      */
-    public SaTokenSettings current() {
-        return new SaTokenSettings(
+    public AuthConfig current() {
+        return new AuthConfig(
                 active.getTokenName(),
                 StrUtil.nullToEmpty(active.getTokenPrefix()),
                 active.getTimeout(),
@@ -164,15 +169,15 @@ public class SaTokenSettingsManager {
                 active.getMaxLoginCount());
     }
 
-    private @Nullable SaTokenSettings loadOrNull() {
-        SaTokenSettingsProvider spi = provider.getIfAvailable();
+    private @Nullable AuthConfig loadOrNull() {
+        AuthConfigProvider spi = provider.getIfAvailable();
         if (ObjectUtil.isNull(spi)) {
             return null;
         }
         return spi.load();
     }
 
-    private static void applyRestartFields(SaTokenConfig config, SaTokenSettings settings) {
+    private static void applyRestartFields(SaTokenConfig config, AuthConfig settings) {
         if (StrUtil.isNotBlank(settings.tokenName())) {
             config.setTokenName(settings.tokenName().trim());
         }
@@ -181,7 +186,7 @@ public class SaTokenSettingsManager {
         }
     }
 
-    private static void applyDynamicFields(SaTokenConfig config, SaTokenSettings settings) {
+    private static void applyDynamicFields(SaTokenConfig config, AuthConfig settings) {
         if (ObjectUtil.isNotNull(settings.timeoutSeconds())) {
             config.setTimeout(settings.timeoutSeconds());
         }
@@ -199,12 +204,12 @@ public class SaTokenSettingsManager {
         }
     }
 
-    private List<String> pendingRestartFields(@Nullable SaTokenSettings desired) {
+    private List<String> pendingRestartFields(@Nullable AuthConfig desired) {
         List<String> pending = new ArrayList<>(2);
         if (ObjectUtil.isNull(desired)) {
             return pending;
         }
-        SaTokenSettings live = current();
+        AuthConfig live = current();
         if (StrUtil.isNotBlank(desired.tokenName())
                 && !Objects.equals(trimToNull(desired.tokenName()), trimToNull(live.tokenName()))) {
             pending.add(FIELD_TOKEN_NAME);

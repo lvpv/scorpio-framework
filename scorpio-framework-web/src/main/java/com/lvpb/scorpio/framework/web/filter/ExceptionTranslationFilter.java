@@ -5,7 +5,9 @@ import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.core.exception.ExceptionCode;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
+import com.lvpb.scorpio.framework.core.exception.NotLoginTypeCodes;
 import com.lvpb.scorpio.framework.core.exception.ServerException;
 import com.lvpb.scorpio.framework.web.exception.WebExceptionRendering;
 import jakarta.servlet.FilterChain;
@@ -15,6 +17,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.springframework.core.annotation.Order;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -105,16 +108,24 @@ public class ExceptionTranslationFilter extends OncePerRequestFilter {
                 root = root.getCause();
             }
             String rootName = root.getClass().getName();
-            if (NOT_LOGIN_EXCEPTION.equals(rootName) || DISABLE_EXCEPTION.equals(rootName)
-                    || NOT_PERMISSION_EXCEPTION.equals(rootName) || NOT_ROLE_EXCEPTION.equals(rootName)) {
-                // sa-token 拦截异常家族语义化（web 零依赖 sa-token——按类名判定）
-                boolean unauthorized = NOT_LOGIN_EXCEPTION.equals(rootName) || DISABLE_EXCEPTION.equals(rootName);
+            if (NOT_LOGIN_EXCEPTION.equals(rootName)) {
+                String scene = readNotLoginType(root);
+                ExceptionCode code = NotLoginTypeCodes.codeOf(scene);
+                log.warn("[scorpio] Filter 层未登录: scene={}, message={}", scene, root.getMessage());
+                writeActionResult(response, HttpServletResponse.SC_UNAUTHORIZED,
+                        ActionResult.error(code.code(), NotLoginTypeCodes.messageOf(scene)));
+                return;
+            }
+            if (DISABLE_EXCEPTION.equals(rootName)
+                    || NOT_PERMISSION_EXCEPTION.equals(rootName)
+                    || NOT_ROLE_EXCEPTION.equals(rootName)) {
+                boolean unauthorized = DISABLE_EXCEPTION.equals(rootName);
                 log.warn("[scorpio] Filter 层拦截异常: type={}, message={}", rootName, root.getMessage());
                 writeActionResult(response,
                         unauthorized ? HttpServletResponse.SC_UNAUTHORIZED : HttpServletResponse.SC_FORBIDDEN,
                         ActionResult.error(unauthorized
-                                ? com.lvpb.scorpio.framework.core.exception.CoreExceptionCode.UNAUTHORIZED
-                                : com.lvpb.scorpio.framework.core.exception.CoreExceptionCode.FORBIDDEN));
+                                ? CoreExceptionCode.UNAUTHORIZED
+                                : CoreExceptionCode.FORBIDDEN));
                 return;
             }
             log.error("[scorpio] Filter 层未捕获异常（响应已脱敏）", ex);
@@ -124,6 +135,19 @@ public class ExceptionTranslationFilter extends OncePerRequestFilter {
             log.error("[scorpio] Filter 层未捕获异常（响应已脱敏）", ex);
             writeActionResult(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
                     ActionResult.error(com.lvpb.scorpio.framework.core.exception.CoreExceptionCode.INTERNAL_ERROR));
+        }
+    }
+
+    /**
+     * 反射读 {@code NotLoginException#getType()}（web 不依赖 sa-token 类）。
+     */
+    @Nullable
+    private static String readNotLoginType(Throwable notLogin) {
+        try {
+            Object type = notLogin.getClass().getMethod("getType").invoke(notLogin);
+            return ObjectUtil.isNull(type) ? null : String.valueOf(type);
+        } catch (ReflectiveOperationException ex) {
+            return null;
         }
     }
 

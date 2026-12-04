@@ -45,14 +45,7 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- auth optional（39 号 Q5——登录日志监听 auth 四事件
-             [LoginSuccess/LoginFailure/UserLogout/UserKickout]；
-             在场监听缺席不装——批 4 集成期补批 0 漏列） -->
-        <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
-            <artifactId>scorpio-framework-auth</artifactId>
-            <optional>true</optional>
-        </dependency>
+        <!-- auth：重建期暂撤 AuthEventListener；事件回填后再 optional 依赖 -->
 
         <!-- 事务同步 / REQUIRES_NEW 独立投递（切面无事务现场兜底） -->
         <dependency>

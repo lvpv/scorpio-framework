@@ -1,64 +1,59 @@
 package com.lvpb.scorpio.framework.auth.event;
 
-import lombok.Getter;
-import org.springframework.context.ApplicationEvent;
+import com.lvpb.scorpio.framework.auth.constant.AuthConstant;
+import com.lvpb.scorpio.framework.core.event.DomainEvent;
+import com.lvpb.scorpio.framework.core.event.DomainEventType;
+import com.lvpb.scorpio.framework.core.event.DomainEventVersion;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import org.jspecify.annotations.Nullable;
 
 /**
- * 用户注销（userId/tenantId——单点注销联动钩子）。
+ * 用户注销。
+ *
+ * <p>会话主体见 {@link #sessionUserId}；勿与 {@link DomainEvent#getUserId()}（上下文操作者）混淆。</p>
  *
  * @author lvpb
  * @since 2026-12-03
  */
-@Getter
-public class AuthUserLogoutEvent extends ApplicationEvent {
+@EqualsAndHashCode(callSuper = true)
+@Data
+@DomainEventType("auth.session.logout")
+@DomainEventVersion(1)
+public class AuthUserLogoutEvent extends DomainEvent {
 
-    /** 用户 ID */
-    private final Long userId;
-    /** 租户 ID（复合 loginId 的租户段） */
-    private final Long tenantId;
-    /** 登录方式（password/sms_code/social...） */
-    private final String grantType;
+    /** 会话主体用户 ID */
+    private Long sessionUserId;
+    /** 会话主体租户 ID */
+    private Long sessionTenantId;
+    /** 登录方式标识（可空） */
+    private String grantType;
     /** 来源 IP */
-    private final String ip;
+    private String ip;
     /** 请求 UA */
-    private final String userAgent;
-    /** 会话令牌（doLogin/doLogout/doKickout 回调自带；按 loginId 注销等无会话上下文场景为 null） */
-    private final String tokenValue;
+    private String userAgent;
+    /** 会话令牌（可空） */
+    private String tokenValue;
 
-    /**
-     * 构造（六参全量——Kickout/Logout 场景 grantType/ip/ua 可传 null）。
-     *
-     * @param source    事件源
-     * @param userId    用户 ID
-     * @param tenantId  租户 ID
-     * @param grantType 登录方式
-     * @param ip        来源 IP
-     * @param userAgent 请求 UA
-     */
-    public AuthUserLogoutEvent(Object source, Long userId, Long tenantId, String grantType, String ip,
-                               String userAgent) {
-        this(source, userId, tenantId, grantType, ip, userAgent, null);
+    /** 无参（Jackson / mq 预检）。 */
+    public AuthUserLogoutEvent() {
     }
 
-    /**
-     * 构造（七参——带会话令牌：订阅方落在线会话表用）。
-     *
-     * @param source     事件源
-     * @param userId     用户 ID
-     * @param tenantId   租户 ID
-     * @param grantType  登录方式
-     * @param ip         来源 IP
-     * @param userAgent  请求 UA
-     * @param tokenValue 会话令牌（可空）
-     */
-    public AuthUserLogoutEvent(Object source, Long userId, Long tenantId, String grantType, String ip,
-                               String userAgent, String tokenValue) {
-        super(source);
-        this.userId = userId;
-        this.tenantId = tenantId;
+    public AuthUserLogoutEvent(
+            @Nullable Long sessionUserId,
+            @Nullable Long sessionTenantId,
+            @Nullable String grantType,
+            @Nullable String ip,
+            @Nullable String userAgent,
+            @Nullable String tokenValue) {
+        this.sessionUserId = sessionUserId;
+        this.sessionTenantId = sessionTenantId;
         this.grantType = grantType;
         this.ip = ip;
         this.userAgent = userAgent;
         this.tokenValue = tokenValue;
+        setSource(AuthConstant.AUTH_EVENT_SOURCE);
+        setAggregateId(sessionUserId);
+        setAggregateType(AuthConstant.AUTH_AGGREGATE_TYPE);
     }
 }

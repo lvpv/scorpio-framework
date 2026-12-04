@@ -11,53 +11,42 @@
     </parent>
     <artifactId>scorpio-framework-auth</artifactId>
     <name>Scorpio Framework Auth</name>
-    <description>身份引擎壳：Sa-Token 薄壳、LoginStrategy SPI、零 HTTP 端点；用户/验证码表在 L2。</description>
+    <description>身份引擎：Sa-Token 薄壳（会话/注解鉴权/ApiKey/IP/Policy/可选 Redis Dao）；登录路径由业务决定；Sign 归 protection。</description>
     <dependencies>
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter</artifactId>
-        </dependency>
+        <!-- Sa-Token Boot4；jackson3 由 starter 传递 -->
         <dependency>
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-spring-boot4-starter</artifactId>
         </dependency>
-        <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
-            <artifactId>scorpio-framework-crypto</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>cn.hutool</groupId>
-            <artifactId>hutool-http</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>cn.hutool</groupId>
-            <artifactId>hutool-json</artifactId>
-        </dependency>
+        <!-- ApiKey 机器身份（官方插件；无 ApiKeyProvider 时桥不装配） -->
         <dependency>
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-apikey</artifactId>
         </dependency>
+        <!-- 可选：业务显式引入 + 提供 RedissonClient 时启用 Redis 会话 -->
         <dependency>
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-redisson</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- 可选：policy 在场时提供默认 PolicyAuthDecider -->
         <dependency>
-            <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-jackson3</artifactId>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-policy</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
         </dependency>
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>
             <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-webmvc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>

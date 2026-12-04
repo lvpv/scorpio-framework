@@ -1,0 +1,50 @@
+package com.lvpb.scorpio.framework.auth.event;
+
+import com.lvpb.scorpio.framework.auth.constant.AuthConstant;
+import com.lvpb.scorpio.framework.core.event.DomainEvent;
+import com.lvpb.scorpio.framework.core.event.DomainEventType;
+import com.lvpb.scorpio.framework.core.event.DomainEventVersion;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * 用户被顶下线（同端互斥登录，官方 replaced，≠ kickout）。
+ *
+ * @author lvpb
+ * @since 2026-12-04
+ */
+@EqualsAndHashCode(callSuper = true)
+@Data
+@DomainEventType("auth.session.replaced")
+@DomainEventVersion(1)
+public class AuthUserReplacedEvent extends DomainEvent {
+
+    private Long sessionUserId;
+    private Long sessionTenantId;
+    private String grantType;
+    private String ip;
+    private String userAgent;
+    private String tokenValue;
+
+    public AuthUserReplacedEvent() {
+    }
+
+    public AuthUserReplacedEvent(
+            @Nullable Long sessionUserId,
+            @Nullable Long sessionTenantId,
+            @Nullable String grantType,
+            @Nullable String ip,
+            @Nullable String userAgent,
+            @Nullable String tokenValue) {
+        this.sessionUserId = sessionUserId;
+        this.sessionTenantId = sessionTenantId;
+        this.grantType = grantType;
+        this.ip = ip;
+        this.userAgent = userAgent;
+        this.tokenValue = tokenValue;
+        setSource(AuthConstant.AUTH_EVENT_SOURCE);
+        setAggregateId(sessionUserId);
+        setAggregateType(AuthConstant.AUTH_AGGREGATE_TYPE);
+    }
+}

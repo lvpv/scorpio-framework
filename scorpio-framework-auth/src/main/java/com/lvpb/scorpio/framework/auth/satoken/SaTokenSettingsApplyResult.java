@@ -1,6 +1,6 @@
 package com.lvpb.scorpio.framework.auth.satoken;
 
-import com.lvpb.scorpio.framework.auth.spi.satoken.SaTokenSettings;
+import com.lvpb.scorpio.framework.auth.spi.satoken.AuthConfig;
 import java.util.List;
 
 /**
@@ -13,7 +13,7 @@ import java.util.List;
  * @since 2026-12-03
  */
 public record SaTokenSettingsApplyResult(
-        SaTokenSettings effective,
+        AuthConfig effective,
         boolean restartRequired,
         List<String> restartFields) {
 }
