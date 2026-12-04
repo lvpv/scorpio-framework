@@ -121,12 +121,6 @@ public class ClientDataLoaderBridge implements SaOAuth2DataLoader {
         model.setContractScopes(new java.util.ArrayList<>(config.contractScopes()));
         model.setAllowRedirectUris(new java.util.ArrayList<>(config.allowRedirectUris()));
         model.setAccessTokenTimeout(config.accessTokenTimeout());
-        // ---- 18 号 v1.1 补桥（SaClientModel 1.46 字段面精确对齐） ----
-        // trusted：组件模型无对应（scorpio 自有语义——由 ScorpioPasswordGrantHandler
-        //          经 AuthClientProvider 直读 ClientConfig 校验，不经组件模型）
-        // allowPlatforms：组件模型无对应（scorpio 自有语义——由 SocialGrantHandler
-        //          直读 ClientConfig 校验平台白名单，不经组件模型）
-        // refresh-token 有效期（-1 = 不设置走组件默认——SaClientModel 构造实证超时字段无默认初始化）
         if (config.refreshTokenTimeout() > 0) {
             model.setRefreshTokenTimeout(config.refreshTokenTimeout());
         }
@@ -142,7 +136,7 @@ public class ClientDataLoaderBridge implements SaOAuth2DataLoader {
     }
 
     /**
-     * 安全解析 userId（loginId 可能是复合串或纯 Long）。
+     * 解析 userId（loginId = AuthSession 的 userId）。
      *
      * @param loginId Sa-Token loginId
      * @return userId；解析失败返回 null
@@ -150,11 +144,7 @@ public class ClientDataLoaderBridge implements SaOAuth2DataLoader {
     @Nullable
     private Long parseUserId(Object loginId) {
         try {
-            String s = String.valueOf(loginId);
-            if (s.contains("-")) {
-                return com.lvpb.scorpio.framework.auth.session.CompositeLoginId.parseUserId(s);
-            }
-            return Long.valueOf(s);
+            return Long.valueOf(String.valueOf(loginId));
         } catch (Exception e) {
             return null;
         }
