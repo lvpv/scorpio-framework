@@ -10,13 +10,13 @@
 
 | 能力 | 来源 |
 |---|---|
-| `/oauth2/*` 协议分发 | 官方 Server Controller |
+| `/oauth2/*` 协议分发 | 官方 Server |
 | `POST /oauth2/getRedirectUri` | 官方 H5 |
 | Strategy 会话互通 + 401/411 JSON | interworking + H5 |
+| `AuthClientProvider` SPI | 客户端加载（yml 兼底） |
 
 ## 尚未提供（后续逐步加）
 
-- 客户端 SPI / DB 注册表
 - userinfo
 - 自定义 grant
 - Cookie→Bearer 浏览器 Filter
@@ -24,7 +24,7 @@
 ## 接入
 
 1. 依赖本模块，`scorpio.oauth.enabled=true`
-2. 配 `sa-token.oauth2-server.clients.*`（或 `addClient`）
+2. 实现 `AuthClientProvider`，或配 `sa-token.oauth2-server.clients.*`
 3. 业务先 `AuthSession.login`，前端再调 `getRedirectUri`
 4. 白名单放行 `/oauth2/**`
 
