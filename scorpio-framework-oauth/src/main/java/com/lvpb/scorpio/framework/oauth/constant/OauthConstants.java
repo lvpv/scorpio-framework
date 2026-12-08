@@ -1,0 +1,111 @@
+package com.lvpb.scorpio.framework.oauth.constant;
+
+/**
+ * 路径、官方参数名、第一方字段名。
+ *
+ * @author lvpb
+ * @since 2026-12-07
+ */
+public final class OauthConstants {
+
+    public static final String BEARER = "Bearer";
+
+    private OauthConstants() {
+    }
+
+    /** 开放协议路径。 */
+    public static final class Path {
+
+        public static final String AUTHORIZE = "/oauth2/authorize";
+        public static final String DO_LOGIN = "/oauth2/doLogin";
+        public static final String DO_CONFIRM = "/oauth2/doConfirm";
+        public static final String TOKEN = "/oauth2/token";
+        public static final String REFRESH = "/oauth2/refresh";
+        public static final String REVOKE = "/oauth2/revoke";
+        public static final String CLIENT_TOKEN = "/oauth2/client_token";
+        public static final String GET_REDIRECT_URI = "/oauth2/getRedirectUri";
+        public static final String USERINFO = "/oauth2/userinfo";
+
+        private Path() {
+        }
+    }
+
+    /** 官方表单 / URL 参数。 */
+    public static final class Param {
+
+        public static final String GRANT_TYPE = "grant_type";
+        public static final String CLIENT_ID = "client_id";
+        public static final String CLIENT_SECRET = "client_secret";
+        public static final String USERNAME = "username";
+        public static final String PASSWORD = "password";
+        public static final String CODE = "code";
+        public static final String SCOPE = "scope";
+        public static final String REDIRECT_URI = "redirect_uri";
+        public static final String REFRESH_TOKEN = "refresh_token";
+        public static final String RESPONSE_TYPE = "response_type";
+        public static final String ACCESS_TOKEN = "access_token";
+        public static final String STATE = "state";
+        public static final String PHONE = "phone";
+        public static final String PLATFORM = "platform";
+        public static final String SOCIAL_USER_ID = "social_user_id";
+        public static final String QR_CODE_ID = "qr_code_id";
+        /** 非标准扩展：记住我（1/true） */
+        public static final String REMEMBER_ME = "remember_me";
+
+        private Param() {
+        }
+    }
+
+    /** 第一方 JSON 字段 / 会话标记。 */
+    public static final class Field {
+
+        public static final String GRANT_TYPE = "grantType";
+        public static final String CLIENT_ID = "clientId";
+        public static final String USERNAME = "username";
+        public static final String PASSWORD = "password";
+        public static final String PHONE = "phone";
+        public static final String CODE = "code";
+        public static final String PLATFORM = "platform";
+        public static final String SOCIAL_USER_ID = "socialUserId";
+        public static final String QR_CODE_ID = "qrCodeId";
+        public static final String REDIRECT_URI = "redirectUri";
+        public static final String REFRESH_TOKEN = "refreshToken";
+        public static final String AUTHORIZATION_CODE = "authorizationCode";
+        public static final String REMEMBER_ME = "rememberMe";
+
+        private Field() {
+        }
+    }
+
+    public static final class View {
+
+        public static final String NEED_LOGIN = "need login";
+        public static final String NEED_CONFIRM = "need confirm";
+        public static final String MISSING_PARAM = "缺少参数: ";
+        public static final String NO_USER = "客户端凭证没有用户信息";
+
+        private View() {
+        }
+    }
+
+    public static final class Claim {
+
+        public static final String USERNAME = "username";
+        public static final String NAME = "name";
+        public static final String EMAIL = "email";
+        public static final String PHONE_NUMBER = "phone_number";
+        public static final String PICTURE = "picture";
+        public static final String LOGIN_ID = "loginId";
+
+        private Claim() {
+        }
+    }
+
+    public static final class Scope {
+
+        public static final String PROFILE = "profile";
+
+        private Scope() {
+        }
+    }
+}

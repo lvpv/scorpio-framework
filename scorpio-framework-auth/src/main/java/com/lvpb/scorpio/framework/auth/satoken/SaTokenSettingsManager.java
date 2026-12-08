@@ -77,7 +77,8 @@ public class SaTokenSettingsManager {
         config.setTimeout(30 * 24 * 60 * 60L);
         config.setActiveTimeout(-1);
         config.setDynamicActiveTimeout(true);
-        config.setAutoRenew(true);
+        // 双 Token：access 绝对寿命，禁止访问接口时滑动续期
+        config.setAutoRenew(false);
         config.setIsConcurrent(false);
         config.setIsShare(true);
         config.setTokenStyle("uuid");

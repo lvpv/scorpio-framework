@@ -25,6 +25,12 @@ public final class LoginExtraKeys {
     /** 租户 ID（与 {@link SessionKeys#TENANT_ID} 同值） */
     public static final String TENANT_ID = SessionKeys.TENANT_ID;
 
+    /** 客户端 ID（与 {@link SessionKeys#CLIENT_ID} 同值） */
+    public static final String CLIENT_ID = SessionKeys.CLIENT_ID;
+
+    /** 端类型名（ClientType.name，审计用；互斥桶以 clientId/deviceType 为准） */
+    public static final String DEVICE = "device";
+
     private LoginExtraKeys() {
     }
 }

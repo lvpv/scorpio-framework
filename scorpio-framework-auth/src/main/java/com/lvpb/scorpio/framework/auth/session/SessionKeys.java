@@ -14,6 +14,8 @@ public final class SessionKeys {
     public static final String TENANT_ID = "tenantId";
     /** TokenSession：登录名 */
     public static final String USERNAME = "username";
+    /** TokenSession：客户端 ID（有值时与 Sa-Token deviceType 对齐） */
+    public static final String CLIENT_ID = "clientId";
 
     private SessionKeys() {
     }

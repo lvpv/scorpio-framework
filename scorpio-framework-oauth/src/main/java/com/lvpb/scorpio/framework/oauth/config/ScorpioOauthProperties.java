@@ -13,6 +13,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("scorpio.oauth")
 public class ScorpioOauthProperties {
 
-    /** 总开关；true 才装配协议端点与 H5 接口 */
+    /** 总开关；true 才装配协议入口、Strategy、Handler */
     private boolean enabled = false;
 }

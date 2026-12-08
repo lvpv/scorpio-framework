@@ -1,23 +1,27 @@
 package com.lvpb.scorpio.framework.auth.constant;
 
-import org.springframework.core.Ordered;
+import cn.dev33.satoken.util.SaTokenConsts;
 
 /**
- * auth Filter 顺序（相对 web ExceptionTranslation = HIGHEST+11）。
+ * auth Filter 顺序。
+ *
+ * <p>必须排在官方 {@code SaTokenContextFilter}（
+ * {@link SaTokenConsts#SA_TOKEN_CONTEXT_FILTER_ORDER}=-104）之后，
+ * 否则 {@code SaHolder}/{@code SaRouter} 会报「上下文尚未初始化」。</p>
  *
  * @author lvpb
  * @since 2026-12-04
  */
 public final class AuthFilterOrders {
 
-    /** IP 管控：登录过滤器之前 */
-    public static final int IP_ACCESS = Ordered.HIGHEST_PRECEDENCE + 12;
+    /** IP 管控：紧跟上下文过滤器 */
+    public static final int IP_ACCESS = SaTokenConsts.SA_TOKEN_CONTEXT_FILTER_ORDER + 4;
 
-    /** 全局登录 */
-    public static final int SA_SERVLET = Ordered.HIGHEST_PRECEDENCE + 13;
+    /** 全局门禁（Policy / ApiKey） */
+    public static final int SA_SERVLET = SaTokenConsts.SA_TOKEN_CONTEXT_FILTER_ORDER + 5;
 
     /** 身份写入 */
-    public static final int EXECUTE_IDENTITY = Ordered.HIGHEST_PRECEDENCE + 14;
+    public static final int EXECUTE_IDENTITY = SaTokenConsts.SA_TOKEN_CONTEXT_FILTER_ORDER + 6;
 
     private AuthFilterOrders() {
     }

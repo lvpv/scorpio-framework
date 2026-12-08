@@ -9,7 +9,6 @@ scorpio:
     global-check: false
   oauth:
     enabled: true
-    protocol-endpoint-enabled: true
   tenant:
     enabled: false
 sa-token:

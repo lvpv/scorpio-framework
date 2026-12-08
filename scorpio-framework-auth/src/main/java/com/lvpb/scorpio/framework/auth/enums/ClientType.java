@@ -1,7 +1,10 @@
 package com.lvpb.scorpio.framework.auth.enums;
 
 /**
- * 客户端设备类型（17 号规格 Q-A04③——device 维度决定互斥策略与超时矩阵）
+ * 端/设备类型（超时矩阵与粗粒度策略档；不作为 OAuth 客户端主键）。
+ *
+ * <p>多客户端区分用 {@code clientId}（见 {@link com.lvpb.scorpio.framework.auth.session.SessionLoginRequest}）。
+ * 有 {@code clientId} 时 Sa-Token deviceType 取 clientId；本枚举只作端类型与超时档兜底。</p>
  *
  * @author lvpb
  */

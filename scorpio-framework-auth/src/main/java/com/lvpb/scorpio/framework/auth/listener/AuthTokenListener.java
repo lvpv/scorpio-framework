@@ -5,6 +5,7 @@ import cn.dev33.satoken.stp.parameter.SaLoginParameter;
 import cn.dev33.satoken.stp.parameter.SaLogoutParameter;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.auth.event.AuthDomainEventPublisher;
 import com.lvpb.scorpio.framework.auth.event.AuthLoginSuccessEvent;
 import com.lvpb.scorpio.framework.auth.event.AuthUserKickoutEvent;
 import com.lvpb.scorpio.framework.auth.event.AuthUserLogoutEvent;
@@ -13,15 +14,18 @@ import com.lvpb.scorpio.framework.auth.session.LoginExtraKeys;
 import com.lvpb.scorpio.framework.auth.session.LoginIds;
 import com.lvpb.scorpio.framework.auth.session.SessionKeys;
 import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
+import com.lvpb.scorpio.framework.core.context.RequestContext;
 import com.lvpb.scorpio.framework.core.event.DomainEvent;
 import com.lvpb.scorpio.framework.core.event.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
- * Sa-Token 生命周期 → {@link EventBus#publish} + {@link AuthProvider} 审计钩子。
+ * Sa-Token 生命周期 → 领域事件（EventBus 或本地 Spring 事件）+ {@link AuthProvider} 审计钩子。
  *
  * @author lvpb
  * @since 2026-12-03
@@ -31,6 +35,7 @@ import org.springframework.beans.factory.ObjectProvider;
 public class AuthTokenListener implements SaTokenListener {
 
     private final ObjectProvider<EventBus> eventBusProvider;
+    private final ApplicationEventPublisher applicationEventPublisher;
     private final AuthProvider authProvider;
 
     @Override
@@ -40,15 +45,12 @@ public class AuthTokenListener implements SaTokenListener {
             return;
         }
         Long tenantId = parseExtraLong(loginModel, LoginExtraKeys.TENANT_ID);
-        String ip = String.valueOf(ObjectUtil.defaultIfNull(loginModel.getExtra(LoginExtraKeys.IP), ""));
-        String ua = String.valueOf(ObjectUtil.defaultIfNull(
-                loginModel.getExtra(LoginExtraKeys.USER_AGENT), ""));
-        String grantType = String.valueOf(ObjectUtil.defaultIfNull(
-                loginModel.getExtra(LoginExtraKeys.GRANT_TYPE), ""));
-        String username = String.valueOf(ObjectUtil.defaultIfNull(
-                loginModel.getExtra(LoginExtraKeys.USERNAME), ""));
+        String ip = extraText(loginModel, LoginExtraKeys.IP);
+        String ua = extraText(loginModel, LoginExtraKeys.USER_AGENT);
+        String grantType = extraText(loginModel, LoginExtraKeys.GRANT_TYPE);
+        String username = extraText(loginModel, LoginExtraKeys.USERNAME);
         safeFire(() -> publish(new AuthLoginSuccessEvent(
-                userId, tenantId, grantType, ip, ua, tokenValue, StrUtil.emptyToNull(username))));
+                userId, tenantId, grantType, ip, ua, tokenValue, username)));
         safeFire(() -> authProvider.onLoginSuccess(userId, grantType, ip, ua));
     }
 
@@ -119,8 +121,11 @@ public class AuthTokenListener implements SaTokenListener {
         if (ObjectUtil.isNull(userId)) {
             return;
         }
+        SessionSnapshot snap = readSessionSnapshot(tokenValue, userId);
+        String ip = StrUtil.emptyToNull(RequestContext.getClientIp());
+        String ua = StrUtil.emptyToNull(RequestContext.getUserAgent());
         safeFire(() -> publish(new AuthUserLogoutEvent(
-                userId, readTokenSessionTenantId(), null, null, null, tokenValue)));
+                userId, snap.tenantId(), snap.username(), snap.grantType(), ip, ua, tokenValue)));
     }
 
     private void publishKickout(Object loginId, String tokenValue) {
@@ -128,8 +133,12 @@ public class AuthTokenListener implements SaTokenListener {
         if (ObjectUtil.isNull(userId)) {
             return;
         }
+        // 必须在清会话前读被踢 token 的 TokenSession（并发登录踢旧票时当前上下文无用户名）
+        SessionSnapshot snap = readSessionSnapshot(tokenValue, userId);
+        String ip = StrUtil.emptyToNull(RequestContext.getClientIp());
+        String ua = StrUtil.emptyToNull(RequestContext.getUserAgent());
         safeFire(() -> publish(new AuthUserKickoutEvent(
-                userId, readTokenSessionTenantId(), null, null, null, tokenValue)));
+                userId, snap.tenantId(), snap.username(), snap.grantType(), ip, ua, tokenValue)));
     }
 
     private void publishReplaced(Object loginId, String tokenValue) {
@@ -137,33 +146,72 @@ public class AuthTokenListener implements SaTokenListener {
         if (ObjectUtil.isNull(userId)) {
             return;
         }
+        SessionSnapshot snap = readSessionSnapshot(tokenValue, userId);
+        String ip = StrUtil.emptyToNull(RequestContext.getClientIp());
+        String ua = StrUtil.emptyToNull(RequestContext.getUserAgent());
         safeFire(() -> publish(new AuthUserReplacedEvent(
-                userId, readTokenSessionTenantId(), null, null, null, tokenValue)));
+                userId, snap.tenantId(), snap.username(), snap.grantType(), ip, ua, tokenValue)));
     }
 
     private void publish(DomainEvent event) {
-        EventBus bus = eventBusProvider.getIfAvailable();
-        if (ObjectUtil.isNull(bus)) {
-            log.debug("[scorpio][auth] 无 EventBus，跳过领域事件 {}", event.getClass().getSimpleName());
-            return;
+        AuthDomainEventPublisher.publish(eventBusProvider, applicationEventPublisher, event);
+    }
+
+    /**
+     * 读被操作 token 的会话快照；无 username 时回源 {@link AuthProvider#findByUserId}。
+     */
+    private SessionSnapshot readSessionSnapshot(@Nullable String tokenValue, @NonNull Long userId) {
+        Long tenantId = null;
+        String username = null;
+        String grantType = null;
+        try {
+            cn.dev33.satoken.session.SaSession session = null;
+            if (StrUtil.isNotBlank(tokenValue)) {
+                session = cn.dev33.satoken.stp.StpUtil.getTokenSessionByToken(tokenValue);
+            }
+            if (ObjectUtil.isNull(session)) {
+                session = cn.dev33.satoken.stp.StpUtil.getTokenSession();
+            }
+            if (ObjectUtil.isNotNull(session)) {
+                tenantId = toLong(session.get(SessionKeys.TENANT_ID));
+                username = StrUtil.emptyToNull(String.valueOf(
+                        ObjectUtil.defaultIfNull(session.get(SessionKeys.USERNAME), "")));
+                grantType = StrUtil.emptyToNull(String.valueOf(
+                        ObjectUtil.defaultIfNull(session.get(LoginExtraKeys.GRANT_TYPE), "")));
+            }
+        } catch (Exception ignored) {
+            // 会话已失效时降级 AuthProvider
         }
-        bus.publish(event);
+        if (StrUtil.isBlank(username)) {
+            try {
+                var user = authProvider.findByUserId(userId);
+                if (ObjectUtil.isNotNull(user)) {
+                    username = StrUtil.emptyToNull(user.username());
+                }
+            } catch (Exception ignored) {
+                // ignore
+            }
+        }
+        return new SessionSnapshot(tenantId, username, grantType);
     }
 
     @Nullable
-    private Long readTokenSessionTenantId() {
-        try {
-            Object value = cn.dev33.satoken.stp.StpUtil.getTokenSession().get(SessionKeys.TENANT_ID);
-            if (ObjectUtil.isNull(value)) {
-                return null;
-            }
-            if (value instanceof Number number) {
-                return number.longValue();
-            }
-            return Long.valueOf(String.valueOf(value));
-        } catch (Exception e) {
+    private static Long toLong(@Nullable Object raw) {
+        if (ObjectUtil.isNull(raw)) {
             return null;
         }
+        if (raw instanceof Number number) {
+            return number.longValue();
+        }
+        try {
+            return Long.valueOf(String.valueOf(raw));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private record SessionSnapshot(
+            @Nullable Long tenantId, @Nullable String username, @Nullable String grantType) {
     }
 
     @Nullable
@@ -180,6 +228,15 @@ public class AuthTokenListener implements SaTokenListener {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    @Nullable
+    private static String extraText(SaLoginParameter loginModel, String key) {
+        Object raw = loginModel.getExtra(key);
+        if (ObjectUtil.isNull(raw)) {
+            return null;
+        }
+        return StrUtil.emptyToNull(String.valueOf(raw).trim());
     }
 
     private void safeFire(Runnable action) {

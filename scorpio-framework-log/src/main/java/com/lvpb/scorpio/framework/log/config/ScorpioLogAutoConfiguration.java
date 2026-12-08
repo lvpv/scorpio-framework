@@ -8,6 +8,7 @@ import com.lvpb.scorpio.framework.log.delivery.LogDelivery;
 import com.lvpb.scorpio.framework.log.delivery.LogDeliveryRouter;
 import com.lvpb.scorpio.framework.log.delivery.ReliableDelivery;
 import com.lvpb.scorpio.framework.log.delivery.SyncDelivery;
+import com.lvpb.scorpio.framework.log.listener.AuthEventListener;
 import com.lvpb.scorpio.framework.log.mask.LogMasker;
 import com.lvpb.scorpio.framework.log.service.LogService;
 import com.lvpb.scorpio.framework.log.spi.LogStore;
@@ -152,7 +153,20 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
                 transactionManagerProvider.getIfAvailable());
     }
 
-    // AuthEventListener 随 auth 重建暂撤；auth 事件回填后再接。
+    /**
+     * 登录日志监听器（auth 四事件——auth 在场 + login.enabled）。
+     *
+     * <p>{@code @ConditionalOnClass} 按类名判断，避免 log 硬依赖 auth 类加载。</p>
+     */
+    @Bean
+    @ConditionalOnBean(LogStore.class)
+    @ConditionalOnClass(name = "com.lvpb.scorpio.framework.auth.event.AuthLoginSuccessEvent")
+    @ConditionalOnProperty(prefix = "scorpio.log.login", name = "enabled",
+            havingValue = "true", matchIfMissing = true)
+    @ConditionalOnMissingBean(AuthEventListener.class)
+    public AuthEventListener authEventListener(ScorpioLogProperties properties, LogDeliveryRouter router) {
+        return new AuthEventListener(properties, router);
+    }
 
     /**
      * 日志编程式服务（安全日志首期写入面——security.enabled 控制）。

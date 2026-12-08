@@ -7,7 +7,7 @@ import java.util.List;
  *
  * <p><b>缺口背景</b>：官方 SSO clients 注册只有 yml/代码注册
  * （{@code SaSsoServerConfig.addClient}），无 Data Loader——DB 化注册表是
- * scorpio 必做项（同 oauth AuthClientProvider 哲学：框架做机制不做数据兜底）。</p>
+ * scorpio 必做项（SSO 官方没有 DataLoader，数据由业务提供）。</p>
  *
  * <p><b>消费链</b>：启动期 {@code SsoClientDataBridge} 经
  * {@link #loadClients()} 全量加载，转译注册进官方

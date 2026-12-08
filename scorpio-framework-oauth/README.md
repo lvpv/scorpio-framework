@@ -1,39 +1,41 @@
 # scorpio-framework-oauth
 
-从零最小 OAuth2-Server（官方前后端分离）。
+```
+SaOAuth2DataLoader（库表客户端）
+  └─ /oauth2/token
+       ├─ password      PasswordGrantHandler（验身+会话，父类发 AT）
+       ├─ sms_code      SmsCodeGrantHandler（自定义）
+       ├─ qr_code       QrCodeGrantHandler（自定义）
+       ├─ social        SocialGrantHandler（自定义）
+       ├─ authorization_code / refresh_token（官方）
+       └─ /oauth2/client_token（凭证）
+```
 
-- [oauth2-server](https://sa-token.com/oauth2/oauth2-server.html)
-- [oauth2-h5](https://sa-token.com/oauth2/oauth2-h5.html)
-- [oauth2-interworking](https://sa-token.com/oauth2/oauth2-interworking.html)
+一套票：access_token = Sa-Token 会话 token（Strategy 互通）。
 
-## 本步提供
+## 包
 
-| 能力 | 来源 |
+| 包 | 职责 |
 |---|---|
-| `/oauth2/*` 协议分发 | 官方 Server |
-| `POST /oauth2/getRedirectUri` | 官方 H5 |
-| Strategy 会话互通 + 401/411 JSON | interworking + H5 |
-| `AuthClientProvider` SPI | 客户端加载（yml 兼底） |
+| `constant` | 路径/参数、grant 名、授权页业务码 |
+| `grant` | GrantLoginSupport + 各 GrantTypeHandler |
+| `endpoint` | 协议 HTTP；`getRedirectUri` → ActionResult |
+| `strategy` | 互通 + 授权页业务码 |
+| `client` | access/refresh 寿命 |
+| `spi` | 验身、userinfo |
+| `config` | 装配 |
 
-## 尚未提供（后续逐步加）
+## 授权页业务码（HTTP 200）
 
-- userinfo
-- 自定义 grant
-- Cookie→Bearer 浏览器 Filter
+| 码 | 前端 |
+|----|------|
+| `10010020001` AUTHORIZE_NEED_LOGIN | 跳统一登录 |
+| `10010020002` AUTHORIZE_NEED_CONFIRM | 确认授权 |
+| `200` + `data.redirectUri` | 跳回调 |
 
 ## 接入
 
-1. 依赖本模块，`scorpio.oauth.enabled=true`
-2. 实现 `AuthClientProvider`，或配 `sa-token.oauth2-server.clients.*`
-3. 业务先 `AuthSession.login`，前端再调 `getRedirectUri`
-4. 白名单放行 `/oauth2/**`
-
-## 流程
-
-```text
-业务登录 → POST /oauth2/getRedirectUri
-  401 need login
-  411 need confirm → POST /oauth2/doConfirm?build_redirect_uri=true
-  200 + redirect_uri（带 code）
-→ 客户端 /oauth2/token 换双 token
-```
+1. `scorpio.oauth.enabled=true`
+2. `SaOAuth2DataLoader` + 客户端 `allowGrantTypes` 含对应 grant
+3. 实现 `OauthUserAuthenticator`
+4. 管理端/第三方均 `POST /oauth2/token`；辅助接口 `/auth/login-options`、`/auth/logout`、`/auth/access`

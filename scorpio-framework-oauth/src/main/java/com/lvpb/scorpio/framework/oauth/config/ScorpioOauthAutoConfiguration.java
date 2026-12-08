@@ -1,71 +1,82 @@
 package com.lvpb.scorpio.framework.oauth.config;
 
-import com.lvpb.scorpio.framework.oauth.core.ClientDataLoaderBridge;
-import com.lvpb.scorpio.framework.oauth.endpoint.OAuth2ProtocolEndpoint;
-import com.lvpb.scorpio.framework.oauth.endpoint.OAuth2ServerH5Endpoint;
-import com.lvpb.scorpio.framework.oauth.spi.AuthClientProvider;
-import lombok.extern.slf4j.Slf4j;
-import org.jspecify.annotations.NonNull;
+import com.lvpb.scorpio.framework.auth.session.AuthSession;
+import com.lvpb.scorpio.framework.oauth.endpoint.OauthEndpoints;
+import com.lvpb.scorpio.framework.oauth.grant.GrantLoginSupport;
+import com.lvpb.scorpio.framework.oauth.grant.PasswordGrantHandler;
+import com.lvpb.scorpio.framework.oauth.grant.QrCodeGrantHandler;
+import com.lvpb.scorpio.framework.oauth.grant.SmsCodeGrantHandler;
+import com.lvpb.scorpio.framework.oauth.grant.SocialGrantHandler;
+import com.lvpb.scorpio.framework.oauth.spi.OauthUserAuthenticator;
+import com.lvpb.scorpio.framework.oauth.spi.OauthUserInfoLoader;
+import com.lvpb.scorpio.framework.oauth.strategy.OauthServerStrategy;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 
 /**
- * OAuth2 最小装配：协议分发 + H5 getRedirectUri + 会话互通 + 客户端 SPI。
+ * OAuth 装配。客户端由业务 {@code SaOAuth2DataLoader} 提供。
  *
- * @author lvpb
- * @since 2026-12-05
+ * <p>password / sms_code / qr_code / social 均注册为 GrantTypeHandler，统一 {@code /oauth2/token}。
+ * authorization_code / refresh_token 用官方默认；client_credentials 走 {@code /oauth2/client_token}。</p>
  */
-@Slf4j
 @AutoConfiguration
 @ConditionalOnProperty(prefix = "scorpio.oauth", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ScorpioOauthProperties.class)
-public class ScorpioOauthAutoConfiguration implements SmartInitializingSingleton {
-
-    private final @NonNull ApplicationContext applicationContext;
-
-    public ScorpioOauthAutoConfiguration(@NonNull ApplicationContext applicationContext) {
-        this.applicationContext = applicationContext;
-    }
+public class ScorpioOauthAutoConfiguration {
 
     @Bean
-    @ConditionalOnMissingBean(cn.dev33.satoken.oauth2.data.loader.SaOAuth2DataLoader.class)
-    public ClientDataLoaderBridge clientDataLoaderBridge(
-            @NonNull ObjectProvider<AuthClientProvider> clientProviderProvider) {
-        return new ClientDataLoaderBridge(clientProviderProvider.getIfAvailable());
+    @ConditionalOnMissingBean
+    public OauthServerStrategy oauthServerStrategy() {
+        return new OauthServerStrategy();
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public SaOAuth2StrategyConfigurer saOAuth2StrategyConfigurer() {
-        return new SaOAuth2StrategyConfigurer();
+    public OauthEndpoints oauthEndpoints(ObjectProvider<OauthUserInfoLoader> userInfoLoaders) {
+        return new OauthEndpoints(userInfoLoaders);
     }
 
     @Bean
+    @ConditionalOnBean(AuthSession.class)
     @ConditionalOnMissingBean
-    public OAuth2ProtocolEndpoint oAuth2ProtocolEndpoint() {
-        return new OAuth2ProtocolEndpoint();
+    public GrantLoginSupport grantLoginSupport(AuthSession authSession) {
+        return new GrantLoginSupport(authSession);
     }
 
     @Bean
+    @ConditionalOnBean({OauthUserAuthenticator.class, GrantLoginSupport.class})
     @ConditionalOnMissingBean
-    public OAuth2ServerH5Endpoint oAuth2ServerH5Endpoint() {
-        return new OAuth2ServerH5Endpoint();
+    public PasswordGrantHandler passwordGrantHandler(
+            OauthUserAuthenticator userAuthenticator, GrantLoginSupport grantLoginSupport) {
+        return new PasswordGrantHandler(userAuthenticator, grantLoginSupport);
     }
 
-    @Override
-    public void afterSingletonsInstantiated() {
-        boolean spi = applicationContext.getBeanNamesForType(AuthClientProvider.class).length > 0;
-        boolean yml = !cn.dev33.satoken.oauth2.SaOAuth2Manager.getServerConfig().getClients().isEmpty();
-        if (!spi && !yml) {
-            log.warn("[scorpio][oauth] 无 AuthClientProvider 且无 sa-token.oauth2-server.clients——请至少配置其一");
-        } else {
-            log.info("[scorpio][oauth] 客户端数据源={}", spi ? "AuthClientProvider SPI" : "yml clients");
-        }
+    @Bean
+    @ConditionalOnBean({OauthUserAuthenticator.class, GrantLoginSupport.class})
+    @ConditionalOnMissingBean
+    public SmsCodeGrantHandler smsCodeGrantHandler(
+            OauthUserAuthenticator userAuthenticator, GrantLoginSupport grantLoginSupport) {
+        return new SmsCodeGrantHandler(userAuthenticator, grantLoginSupport);
+    }
+
+    @Bean
+    @ConditionalOnBean({OauthUserAuthenticator.class, GrantLoginSupport.class})
+    @ConditionalOnMissingBean
+    public QrCodeGrantHandler qrCodeGrantHandler(
+            OauthUserAuthenticator userAuthenticator, GrantLoginSupport grantLoginSupport) {
+        return new QrCodeGrantHandler(userAuthenticator, grantLoginSupport);
+    }
+
+    @Bean
+    @ConditionalOnBean({OauthUserAuthenticator.class, GrantLoginSupport.class})
+    @ConditionalOnMissingBean
+    public SocialGrantHandler socialGrantHandler(
+            OauthUserAuthenticator userAuthenticator, GrantLoginSupport grantLoginSupport) {
+        return new SocialGrantHandler(userAuthenticator, grantLoginSupport);
     }
 }

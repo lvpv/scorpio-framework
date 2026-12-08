@@ -90,7 +90,6 @@ scorpio:
     dict-store-enabled: false
   oauth:
     enabled: true
-    protocol-endpoint-enabled: true
   sso:
     enabled: true
     protocol-endpoint-enabled: true

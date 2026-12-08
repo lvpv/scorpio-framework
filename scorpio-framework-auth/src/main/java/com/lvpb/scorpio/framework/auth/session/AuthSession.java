@@ -8,6 +8,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.config.ScorpioAuthProperties;
 import com.lvpb.scorpio.framework.auth.enums.ClientType;
+import com.lvpb.scorpio.framework.auth.event.AuthDomainEventPublisher;
 import com.lvpb.scorpio.framework.auth.event.AuthLoginFailureEvent;
 import com.lvpb.scorpio.framework.auth.satoken.StpInterfaceImpl;
 import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
@@ -20,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * 会话能力（非登录编排门面）：login/logout、踢人/顶人/切租户/封禁/在线查询/二级认证。
@@ -38,6 +40,7 @@ public class AuthSession {
     /** {@code scorpio.tenant.multi-tenant=true} 时 SessionToken 才带 tenantId */
     private final boolean tenantSemanticEnabled;
     private final @NonNull ObjectProvider<EventBus> eventBusProvider;
+    private final @NonNull ApplicationEventPublisher applicationEventPublisher;
 
     /**
      * 登录建会话（便捷：仅 userId；ip/UA 取 {@link RequestContext}）。
@@ -72,26 +75,38 @@ public class AuthSession {
     private SessionToken doLogin(@NonNull SessionLoginRequest request, Long sessionTenantId) {
         Long userId = request.userId();
 
-        String device = ObjectUtil.isNotNull(request.device())
-                ? request.device().name()
-                : ClientType.ADMIN_WEB.name();
+        ClientType deviceType = ObjectUtil.defaultIfNull(request.device(), ClientType.ADMIN_WEB);
+        // 有 clientId：Sa-Token deviceType 用客户端隔离；无则回落端类型名
+        String device = StrUtil.isNotBlank(request.clientId())
+                ? request.clientId().trim()
+                : deviceType.name();
 
         String ip = firstNonBlank(request.ip(), RequestContext.getClientIp());
         String userAgent = firstNonBlank(request.userAgent(), RequestContext.getUserAgent());
 
         SaLoginParameter param = new SaLoginParameter()
                 .setDeviceType(device)
-                .setExtra(LoginExtraKeys.IP, StrUtil.emptyIfNull(ip))
-                .setExtra(LoginExtraKeys.USER_AGENT, StrUtil.emptyIfNull(userAgent))
-                .setExtra(LoginExtraKeys.GRANT_TYPE, StrUtil.emptyIfNull(request.grantType()))
-                .setExtra(LoginExtraKeys.USERNAME, StrUtil.emptyIfNull(request.username()))
-                .setExtra(LoginExtraKeys.TENANT_ID, sessionTenantId);
+                .setExtra(LoginExtraKeys.IP, StrUtil.emptyToNull(ip))
+                .setExtra(LoginExtraKeys.USER_AGENT, StrUtil.emptyToNull(userAgent))
+                .setExtra(LoginExtraKeys.GRANT_TYPE, StrUtil.emptyToNull(request.grantType()))
+                .setExtra(LoginExtraKeys.USERNAME, StrUtil.emptyToNull(request.username()))
+                .setExtra(LoginExtraKeys.TENANT_ID, sessionTenantId)
+                .setExtra(LoginExtraKeys.DEVICE, deviceType.name());
+        if (StrUtil.isNotBlank(request.clientId())) {
+            param.setExtra(LoginExtraKeys.CLIENT_ID, request.clientId().trim());
+        }
 
-        ScorpioAuthProperties.DeviceTimeout deviceTimeout = properties.getTimeout().get(device);
+        // 超时矩阵按端类型档；有 clientId 时 deviceType 已是 clientId，不能拿它查矩阵
+        ScorpioAuthProperties.DeviceTimeout deviceTimeout = properties.getTimeout().get(deviceType.name());
         boolean sessionPinned = false;
         boolean activePinned = false;
+        // OAuth 第一方：显式 timeoutSeconds（客户端 access）优先于设备/全局兜底
+        if (ObjectUtil.isNotNull(request.timeoutSeconds()) && request.timeoutSeconds() != 0L) {
+            param.setTimeout(request.timeoutSeconds());
+            sessionPinned = true;
+        }
         if (ObjectUtil.isNotNull(deviceTimeout)) {
-            if (deviceTimeout.getSession() > 0) {
+            if (!sessionPinned && deviceTimeout.getSession() > 0) {
                 param.setTimeout(deviceTimeout.getSession());
                 sessionPinned = true;
             }
@@ -119,7 +134,7 @@ public class AuthSession {
 
         StpUtil.checkDisable(userId);
         StpUtil.login(userId, param);
-        preloadSession(userId, sessionTenantId, request.username());
+        preloadSession(userId, sessionTenantId, request.username(), request.clientId());
 
         Long protocolTenantId = tenantSemanticEnabled
                 ? ObjectUtil.defaultIfNull(request.tenantId(), TenantContext.getTenantId())
@@ -133,7 +148,7 @@ public class AuthSession {
     }
 
     /**
-     * 业务验密失败时发布登录失败事件（无 EventBus 则跳过）。
+     * 业务验密失败时发布登录失败事件（EventBus 优先，否则本地 Spring 事件）。
      */
     public void publishLoginFailure(
             @Nullable Long userId,
@@ -142,14 +157,13 @@ public class AuthSession {
             @Nullable String grantType,
             @Nullable String failureCode,
             @Nullable String failureReason) {
-        EventBus bus = eventBusProvider.getIfAvailable();
-        if (ObjectUtil.isNull(bus)) {
-            return;
-        }
         String ip = firstNonBlank(null, RequestContext.getClientIp());
         String ua = firstNonBlank(null, RequestContext.getUserAgent());
-        bus.publish(new AuthLoginFailureEvent(
-                userId, tenantId, grantType, ip, ua, username, failureCode, failureReason));
+        AuthDomainEventPublisher.publish(
+                eventBusProvider,
+                applicationEventPublisher,
+                new AuthLoginFailureEvent(
+                        userId, tenantId, grantType, ip, ua, username, failureCode, failureReason));
     }
 
     /**
@@ -171,7 +185,7 @@ public class AuthSession {
         saSession.delete(StpInterfaceImpl.SESSION_ROLE_KEY);
     }
 
-    /** 踢下线（按 userId）。 */
+    /** 踢下线（按 userId；可按端类型）。 */
     public void kickout(Long userId, @Nullable ClientType device) {
         if (ObjectUtil.isNull(device)) {
             StpUtil.kickout(userId);
@@ -180,12 +194,30 @@ public class AuthSession {
         }
     }
 
-    /** 顶人下线（按 userId）。 */
+    /** 踢下线（按 OAuth/业务 clientId，与登录时 deviceType 对齐）。 */
+    public void kickoutByClientId(@NonNull Long userId, @Nullable String clientId) {
+        if (StrUtil.isBlank(clientId)) {
+            StpUtil.kickout(userId);
+        } else {
+            StpUtil.kickout(userId, clientId.trim());
+        }
+    }
+
+    /** 顶人下线（按 userId；可按端类型）。 */
     public void replaced(Long userId, @Nullable ClientType device) {
         if (ObjectUtil.isNull(device)) {
             StpUtil.replaced(userId);
         } else {
             StpUtil.replaced(userId, device.name());
+        }
+    }
+
+    /** 顶人下线（按 clientId）。 */
+    public void replacedByClientId(@NonNull Long userId, @Nullable String clientId) {
+        if (StrUtil.isBlank(clientId)) {
+            StpUtil.replaced(userId);
+        } else {
+            StpUtil.replaced(userId, clientId.trim());
         }
     }
 
@@ -252,6 +284,14 @@ public class AuthSession {
             return listTokenValues(userId);
         }
         return StpUtil.getTokenValueListByLoginId(userId, device.name());
+    }
+
+    /** 用户指定客户端的 token 列表。 */
+    public List<String> listTokenValuesByClientId(@NonNull Long userId, @Nullable String clientId) {
+        if (StrUtil.isBlank(clientId)) {
+            return listTokenValues(userId);
+        }
+        return StpUtil.getTokenValueListByLoginId(userId, clientId.trim());
     }
 
     /**
@@ -328,12 +368,16 @@ public class AuthSession {
         StpUtil.closeSafe(service);
     }
 
-    private void preloadSession(Long userId, Long tenantId, @Nullable String username) {
+    private void preloadSession(
+            Long userId, Long tenantId, @Nullable String username, @Nullable String clientId) {
         var tokenSession = StpUtil.getTokenSession();
         tokenSession.set(SessionKeys.USER_ID, userId);
         tokenSession.set(SessionKeys.TENANT_ID, tenantId);
         if (ObjectUtil.isNotNull(username)) {
             tokenSession.set(SessionKeys.USERNAME, username);
+        }
+        if (StrUtil.isNotBlank(clientId)) {
+            tokenSession.set(SessionKeys.CLIENT_ID, clientId.trim());
         }
         reloadPermissions(userId);
     }

@@ -16,6 +16,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -58,20 +59,27 @@ public class AuthCoreConfiguration {
     public AuthSession authSession(
             ObjectProvider<AuthProvider> authProvider,
             ObjectProvider<EventBus> eventBusProvider,
+            ApplicationEventPublisher applicationEventPublisher,
             ScorpioAuthProperties properties,
             Environment environment) {
         boolean tenantSemantic = Boolean.parseBoolean(
                 environment.getProperty("scorpio.tenant.multi-tenant", "false"));
         return new AuthSession(
-                AuthProviders.requireUnique(authProvider), properties, tenantSemantic, eventBusProvider);
+                AuthProviders.requireUnique(authProvider),
+                properties,
+                tenantSemantic,
+                eventBusProvider,
+                applicationEventPublisher);
     }
 
     @Bean
     @ConditionalOnMissingBean(SaTokenListener.class)
     public AuthTokenListener authTokenListener(
             ObjectProvider<EventBus> eventBusProvider,
+            ApplicationEventPublisher applicationEventPublisher,
             ObjectProvider<AuthProvider> authProvider) {
-        return new AuthTokenListener(eventBusProvider, AuthProviders.requireUnique(authProvider));
+        return new AuthTokenListener(
+                eventBusProvider, applicationEventPublisher, AuthProviders.requireUnique(authProvider));
     }
 
     @Bean

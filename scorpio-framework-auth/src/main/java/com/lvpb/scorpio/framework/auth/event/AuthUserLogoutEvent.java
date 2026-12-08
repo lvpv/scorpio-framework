@@ -26,6 +26,8 @@ public class AuthUserLogoutEvent extends DomainEvent {
     private Long sessionUserId;
     /** 会话主体租户 ID */
     private Long sessionTenantId;
+    /** 会话主体用户名（TokenSession 预载） */
+    private String username;
     /** 登录方式标识（可空） */
     private String grantType;
     /** 来源 IP */
@@ -42,12 +44,14 @@ public class AuthUserLogoutEvent extends DomainEvent {
     public AuthUserLogoutEvent(
             @Nullable Long sessionUserId,
             @Nullable Long sessionTenantId,
+            @Nullable String username,
             @Nullable String grantType,
             @Nullable String ip,
             @Nullable String userAgent,
             @Nullable String tokenValue) {
         this.sessionUserId = sessionUserId;
         this.sessionTenantId = sessionTenantId;
+        this.username = username;
         this.grantType = grantType;
         this.ip = ip;
         this.userAgent = userAgent;

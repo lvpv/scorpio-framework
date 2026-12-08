@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param tenantId       租户 ID（非 null）
  * @param isolationMode  隔离模式覆盖声明（可空——空=跟随 yml 全局默认）
- * @param status         租户状态（可空——空视为 ENABLED）
+ * @param status         租户状态（可空——空视为启用；约定 1/0）
  */
 public record TenantInfo(
         Long tenantId,

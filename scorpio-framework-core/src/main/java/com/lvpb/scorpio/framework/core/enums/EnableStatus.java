@@ -65,13 +65,14 @@ public enum EnableStatus {
     }
 
     /**
-     * 兼容旧字符串码（{@code ENABLED}/{@code DISABLED}）及数字字符串；未知按启用。
+     * 按落库字符串解析。约定仅 {@code "1"}/{@code "0"}；未知按启用。
+     *
+     * <p>列仍为 VARCHAR 时用本方法；数值列用 {@link #fromValue(Integer)}。
+     * 旧值 {@code ENABLED}/{@code DISABLED} 仅作只读兼容，禁止再写入。</p>
      *
      * @param code 状态码
      * @return 枚举
-     * @deprecated 迁移期保留；新代码请用 {@link #fromValue(Integer)}
      */
-    @Deprecated
     public static EnableStatus fromCode(@Nullable String code) {
         if (code == null || code.isBlank()) {
             return ENABLED;

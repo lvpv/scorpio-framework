@@ -45,7 +45,12 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- auth：重建期暂撤 AuthEventListener；事件回填后再 optional 依赖 -->
+        <!-- auth optional：AuthEventListener 监听登录四事件；缺席不装配监听器 -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-auth</artifactId>
+            <optional>true</optional>
+        </dependency>
 
         <!-- 事务同步 / REQUIRES_NEW 独立投递（切面无事务现场兜底） -->
         <dependency>
