@@ -1,0 +1,71 @@
+package com.lvpb.scorpio.framework.social.config;
+
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.social.config.ScorpioSocialProperties.Platform;
+import com.lvpb.scorpio.framework.social.constant.SocialConstants;
+import com.lvpb.scorpio.framework.social.constant.SocialPlatform;
+import com.lvpb.scorpio.framework.social.model.SocialPlatformConfig;
+import com.lvpb.scorpio.framework.social.spi.SocialPlatformConfigSource;
+import java.util.Map;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import org.springframework.core.Ordered;
+
+/**
+ * 从 {@link ScorpioSocialProperties#getPlatforms()} 读取配置。
+ *
+ * <p>优先级最低（{@link Ordered#LOWEST_PRECEDENCE}），业务 {@link SocialPlatformConfigSource} 可覆盖。</p>
+ *
+ * @author lvpb
+ * @since 2026-12-10
+ */
+public class PropertiesSocialPlatformConfigSource implements SocialPlatformConfigSource {
+
+    private final @NonNull ScorpioSocialProperties properties;
+
+    /**
+     * @param properties 模块配置
+     */
+    public PropertiesSocialPlatformConfigSource(@NonNull ScorpioSocialProperties properties) {
+        this.properties = properties;
+    }
+
+    @Override
+    public int getOrder() {
+        return Ordered.LOWEST_PRECEDENCE;
+    }
+
+    @Override
+    public @Nullable SocialPlatformConfig getConfig(@NonNull SocialPlatform platform) {
+        Map<SocialPlatform, Platform> map = properties.getPlatforms();
+        if (ObjectUtil.isNull(map) || map.isEmpty()) {
+            return null;
+        }
+        Platform row = map.get(platform);
+        if (ObjectUtil.isNull(row) || StrUtil.hasBlank(row.getClientId(), row.getClientSecret(), row.getRedirectUri())) {
+            return null;
+        }
+        return new SocialPlatformConfig(
+                platform,
+                row.getClientId().trim(),
+                row.getClientSecret().trim(),
+                row.getRedirectUri().trim(),
+                StrUtil.trim(row.getAuthorizeUrl()),
+                StrUtil.trim(row.getTokenUrl()),
+                StrUtil.trim(row.getUserInfoUrl()),
+                resolveHttpTimeoutMs(row));
+    }
+
+    /**
+     * 平台覆盖 &gt; 全局 {@code http-timeout-ms} &gt; 默认常量。
+     */
+    private int resolveHttpTimeoutMs(@NonNull Platform row) {
+        Integer platformTimeout = row.getHttpTimeoutMs();
+        if (ObjectUtil.isNotNull(platformTimeout) && platformTimeout > 0) {
+            return platformTimeout;
+        }
+        int global = properties.getHttpTimeoutMs();
+        return global > 0 ? global : SocialConstants.HTTP_TIMEOUT_MS;
+    }
+}

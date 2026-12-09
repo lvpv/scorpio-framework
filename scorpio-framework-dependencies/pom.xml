@@ -299,6 +299,11 @@
             </dependency>
             <dependency>
                 <groupId>com.lvpb.scorpio</groupId>
+                <artifactId>scorpio-framework-social</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.lvpb.scorpio</groupId>
                 <artifactId>scorpio-framework-oauth</artifactId>
                 <version>${revision}</version>
             </dependency>

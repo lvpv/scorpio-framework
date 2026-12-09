@@ -22,4 +22,13 @@ public interface OauthUserAuthenticator {
 
     @NonNull
     OauthAuthenticatedUser authenticateSocial(@Nullable String platform, @Nullable String socialUserId);
+
+    /**
+     * 按本系统用户 ID 加载仍可登录的用户（启用 social 模块时，绑定已由 {@code SocialLoginService.requireBound} 确认）。
+     *
+     * @param userId 本系统用户 ID
+     * @return 可登录用户
+     */
+    @NonNull
+    OauthAuthenticatedUser loadActiveUser(long userId);
 }

@@ -6,7 +6,7 @@ SaOAuth2DataLoader（库表客户端）
        ├─ password      PasswordGrantHandler（验身+会话，父类发 AT）
        ├─ sms_code      SmsCodeGrantHandler（自定义）
        ├─ qr_code       QrCodeGrantHandler（自定义）
-       ├─ social        SocialGrantHandler（自定义）
+       ├─ social        SocialGrantHandler（优先 SocialLoginService.requireBound）
        ├─ refresh_token RefreshTokenGrantHandler（新 Sa≡AT，旧票宽限）
        ├─ authorization_code（官方）
        └─ /oauth2/client_token（凭证）
@@ -59,5 +59,11 @@ SaOAuth2DataLoader（库表客户端）
 
 1. `scorpio.oauth.enabled=true`
 2. `SaOAuth2DataLoader` + 客户端 `allowGrantTypes` 含对应 grant
-3. 实现 `OauthUserAuthenticator`
+3. 实现 `OauthUserAuthenticator`（含 `loadActiveUser`；社交绑定真源见下）
 4. 管理端/第三方均 `POST /oauth2/token`；辅助接口 `/auth/login-options`、`/auth/logout`、`/auth/access`
+
+### grant_type=social
+
+- 表单：`platform`、`social_user_id`（先由业务 `/social/*` 换码得到）
+- 已装配 `scorpio-framework-social`：`requireBound` + `loadActiveUser`
+- 未装配：回落 `authenticateSocial`

@@ -11,6 +11,8 @@ import com.lvpb.scorpio.framework.oauth.session.OauthSessionService;
 import com.lvpb.scorpio.framework.oauth.spi.OauthUserAuthenticator;
 import com.lvpb.scorpio.framework.oauth.spi.OauthUserInfoLoader;
 import com.lvpb.scorpio.framework.oauth.strategy.OauthServerStrategy;
+import com.lvpb.scorpio.framework.social.config.ScorpioSocialAutoConfiguration;
+import com.lvpb.scorpio.framework.social.service.SocialLoginService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -28,7 +30,7 @@ import org.springframework.context.annotation.Bean;
  * @author lvpb
  * @since 2026-12-07
  */
-@AutoConfiguration
+@AutoConfiguration(after = ScorpioSocialAutoConfiguration.class)
 @ConditionalOnProperty(prefix = "scorpio.oauth", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ScorpioOauthProperties.class)
 public class ScorpioOauthAutoConfiguration {
@@ -87,7 +89,9 @@ public class ScorpioOauthAutoConfiguration {
     @ConditionalOnBean({OauthUserAuthenticator.class, OauthSessionService.class})
     @ConditionalOnMissingBean
     public SocialGrantHandler socialGrantHandler(
-            OauthUserAuthenticator userAuthenticator, OauthSessionService oauthSessionService) {
-        return new SocialGrantHandler(userAuthenticator, oauthSessionService);
+            OauthUserAuthenticator userAuthenticator,
+            OauthSessionService oauthSessionService,
+            ObjectProvider<SocialLoginService> socialLoginService) {
+        return new SocialGrantHandler(userAuthenticator, oauthSessionService, socialLoginService);
     }
 }

@@ -73,3 +73,5 @@ L3 模块 outbound、websocket、plugin 缺省关闭，使用方必须写 `scorp
 契约测试绿 → **独立 example 工程**（如 `scorpio-identity-example` / `scorpio-example-admin`）验收 → 下一模块。
 
 本仓**不再**内嵌 `examples/`；验证不进 L1 干净仓。
+
+社交登录在 `scorpio-framework-social`（外部 IdP）；oauth 只换票；绑定/配置表在业务 SPI。
