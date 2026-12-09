@@ -9,7 +9,8 @@ import java.io.Serial;
  * 扩展官方 {@link SaClientModel}：承载 Scorpio 会话并发策略（非 OAuth 协议字段）。
  *
  * <p>业务 {@code SaOAuth2DataLoader} 返回本类型后，{@link OauthClientPolicy} /
- * {@code GrantLoginSupport} 在建会话时读取：非 null 覆盖全局 Sa-Token 配置，null 跟全局。</p>
+ * {@link com.lvpb.scorpio.framework.oauth.session.OauthSessionService} 在建会话时读取：
+ * 非 null 覆盖全局 Sa-Token 配置，null 跟全局。</p>
  */
 public class ScorpioClientModel extends SaClientModel {
 

@@ -49,6 +49,10 @@ public class AuthTokenListener implements SaTokenListener {
         String ua = extraText(loginModel, LoginExtraKeys.USER_AGENT);
         String grantType = extraText(loginModel, LoginExtraKeys.GRANT_TYPE);
         String username = extraText(loginModel, LoginExtraKeys.USERNAME);
+        // OAuth refresh 换票也会 StpUtil.login 发新 Sa≡AT，不当作一次登录审计
+        if (StrUtil.equals("refresh_token", grantType)) {
+            return;
+        }
         safeFire(() -> publish(new AuthLoginSuccessEvent(
                 userId, tenantId, grantType, ip, ua, tokenValue, username)));
         safeFire(() -> authProvider.onLoginSuccess(userId, grantType, ip, ua));

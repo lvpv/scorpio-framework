@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  * @param concurrent      覆盖全局 is-concurrent（可空）
  * @param share           覆盖全局 is-share（可空）
  * @param maxLoginCount   覆盖全局 maxLoginCount（可空）
- * @param timeoutSeconds  本会话绝对寿命秒（可空→回落设备/全局配置；第一方由客户端 access/refresh 策略传入）
+ * @param timeoutSeconds  本会话绝对寿命秒（可空→回落设备/全局配置；OAuth 第一方固定传客户端 access）
  * @param payload         业务自组扩展载荷，原样进 {@link SessionToken}（可空）
  */
 public record SessionLoginRequest(

@@ -17,7 +17,9 @@ import cn.dev33.satoken.oauth2.strategy.SaOAuth2Strategy;
 import cn.dev33.satoken.oauth2.template.SaOAuth2Template;
 import cn.dev33.satoken.oauth2.template.SaOAuth2Util;
 import cn.dev33.satoken.util.SaResult;
+import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.auth.session.LoginIds;
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.oauth.constant.OauthConstants;
 import com.lvpb.scorpio.framework.oauth.constant.OauthExceptionCode;
@@ -136,8 +138,8 @@ public class OauthEndpoints {
     @RequestMapping(OauthConstants.Path.USERINFO)
     public Object userinfo() {
         AccessTokenModel token = SaOAuth2Util.currentAccessToken();
-        long userId = userIdOf(token.loginId);
-        if (userId <= 0) {
+        Long userId = LoginIds.parseUserId(token.loginId);
+        if (ObjectUtil.isNull(userId) || userId <= 0L) {
             return SaResult.error(OauthConstants.View.NO_USER);
         }
         List<String> scopes = token.scopes == null ? List.of() : List.copyOf(token.scopes);
@@ -157,19 +159,5 @@ public class OauthEndpoints {
         result.set(OauthConstants.Param.CLIENT_ID, token.clientId);
         result.set(OauthConstants.Param.SCOPE, String.join(" ", scopes));
         return result;
-    }
-
-    private static long userIdOf(Object loginId) {
-        if (loginId instanceof Number number) {
-            return number.longValue();
-        }
-        if (Objects.isNull(loginId)) {
-            return 0L;
-        }
-        try {
-            return Long.parseLong(String.valueOf(loginId).trim());
-        } catch (NumberFormatException ex) {
-            return 0L;
-        }
     }
 }

@@ -7,6 +7,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * loginId ↔ userId（loginId 仅为 userId，不含租户）。
  *
+ * <p>auth / oauth / 业务模块统一用本类解析，禁止再写局部 {@code userIdOf} / {@code parseUserId}。</p>
+ *
  * @author lvpb
  * @since 2026-12-04
  */
@@ -16,7 +18,7 @@ public final class LoginIds {
     }
 
     /**
-     * 解析 loginId 为 userId；非法返回 null。
+     * 解析 loginId 为 userId；空或非法返回 {@code null}（勿用 0 当失败哨兵）。
      */
     @Nullable
     public static Long parseUserId(@Nullable Object loginId) {

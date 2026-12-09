@@ -3,13 +3,14 @@
  *
  * <pre>
  * constant/  OauthConstants、OauthGrantTypes、OauthExceptionCode
- * grant/     password + 自定义 sms_code/qr_code/social（统一 /oauth2/token）
+ * grant/     各 GrantTypeHandler（password / sms / qr / social / refresh）
+ * session/   OauthSessionService、OauthRefreshContext、OauthTokenExtra（Sa≡AT、extra 类型约定）
  * endpoint/  开放 /oauth2/*；getRedirectUri → ActionResult 业务码
  * strategy/  AT↔Sa 会话互通
- * client/    登记簿寿命策略
+ * client/    登记簿寿命 / 并发策略
  * spi/       验身、userinfo
  * </pre>
  *
- * <p>管理端与第三方共用一套票：登录只走 {@code /oauth2/token}，不再另开 /auth/login。</p>
+ * <p>管理端与第三方共用一套票：登录只走 {@code /oauth2/token}。</p>
  */
 package com.lvpb.scorpio.framework.oauth;

@@ -10,8 +10,8 @@ import java.util.Objects;
 /**
  * 从客户端登记簿读超时 / 会话并发策略（第一方 AT/会话与开放协议共用）。
  *
- * <p>并发字段仅当 Loader 返回 {@link ScorpioClientModel} 且对应属性非 null 时覆盖全局；
- * null 或普通 {@link SaClientModel} → 跟全局 Sa-Token 配置。</p>
+ * <p>Sa≡AT 寿命始终取 {@link #accessSeconds}；{@link #refreshSeconds} 只用于 RT 与前端「记住我」可静默续期上限。
+ * 并发字段仅当 Loader 返回 {@link ScorpioClientModel} 且对应属性非 null 时覆盖全局。</p>
  *
  * @author lvpb
  * @since 2026-12-08
@@ -55,13 +55,6 @@ public final class OauthClientPolicy {
             return DEFAULT_REFRESH_SECONDS;
         }
         return client.getRefreshTokenTimeout();
-    }
-
-    /**
-     * 第一方会话寿命：记住我用 refresh，否则 access。
-     */
-    public static long sessionSeconds(@Nullable String clientId, boolean rememberMe) {
-        return rememberMe ? refreshSeconds(clientId) : accessSeconds(clientId);
     }
 
     /**

@@ -5,18 +5,25 @@ import cn.dev33.satoken.oauth2.data.model.AccessTokenModel;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.oauth.session.OauthSessionService;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 授权码互通：签发 AT 时用当前会话 TTL 对齐过期时间。
+ * 签发/刷新 AT 时：用当前 Sa 会话 TTL 对齐 {@code expiresTime}，并同步会话快照到 extra。
+ *
+ * @author lvpb
+ * @since 2026-12-07
  */
 public final class SessionAlignedAccessToken {
 
     private SessionAlignedAccessToken() {
     }
 
+    /**
+     * 对齐 AT 过期时间与会话快照；当前请求未登录或 loginId 不一致时跳过。
+     */
     public static void alignToCurrentSession(@Nullable AccessTokenModel accessTokenModel) {
-        if (accessTokenModel == null || accessTokenModel.loginId == null) {
+        if (ObjectUtil.isNull(accessTokenModel) || ObjectUtil.isNull(accessTokenModel.loginId)) {
             return;
         }
         Object current = StpUtil.getLoginIdDefaultNull();
@@ -30,10 +37,9 @@ public final class SessionAlignedAccessToken {
         }
         if (ttlSeconds == SaTokenDao.NEVER_EXPIRE) {
             accessTokenModel.expiresTime = SaTokenDao.NEVER_EXPIRE;
-            return;
-        }
-        if (ttlSeconds > 0L) {
+        } else if (ttlSeconds > 0L) {
             accessTokenModel.expiresTime = System.currentTimeMillis() + ttlSeconds * 1000L;
         }
+        OauthSessionService.fillAccessTokenExtraFromSession(accessTokenModel);
     }
 }

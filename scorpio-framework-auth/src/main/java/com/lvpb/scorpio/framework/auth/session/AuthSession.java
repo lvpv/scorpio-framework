@@ -249,13 +249,6 @@ public class AuthSession {
         return new SessionToken(StpUtil.getTokenValue(), userId, protocolTenantId, null);
     }
 
-    /** 续签当前 token。 */
-    public void renew() {
-        if (StpUtil.isLogin()) {
-            StpUtil.renewTimeout(StpUtil.getTokenTimeout());
-        }
-    }
-
     // ---------- 在线 / 会话查询（官方 StpUtil 薄封装）----------
 
     /** 当前请求是否已登录。 */

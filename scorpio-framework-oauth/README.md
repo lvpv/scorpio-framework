@@ -7,21 +7,43 @@ SaOAuth2DataLoader（库表客户端）
        ├─ sms_code      SmsCodeGrantHandler（自定义）
        ├─ qr_code       QrCodeGrantHandler（自定义）
        ├─ social        SocialGrantHandler（自定义）
-       ├─ authorization_code / refresh_token（官方）
+       ├─ refresh_token RefreshTokenGrantHandler（新 Sa≡AT，旧票宽限）
+       ├─ authorization_code（官方）
        └─ /oauth2/client_token（凭证）
 ```
 
 一套票：access_token = Sa-Token 会话 token（Strategy 互通）。
+
+### 会话模型（Sa≡AT）
+
+| 概念 | 规则 |
+|---|---|
+| Sa 会话 ≡ AT | 值相同；寿命=客户端 **access** |
+| RT | 客户端 **refresh**；同 refresh_token = 一次登录 |
+| 记住我 | **仅前端存储**；不拉长服务端 TTL；表单 `remember_me=true` |
+| 刷新 | **新 Sa/AT 值**；旧票保留至自然过期 |
+| 登出/踢人 | 按 refresh_token 整组清理 |
+
+### AT/RT `extraData` 类型（`OauthTokenExtra`）
+
+| 键 | 类型 |
+|---|---|
+| `username` / `clientId` | `String` |
+| `tenantId` / `userId` | `Long` |
+| `rememberMe` | `Boolean` |
+
+写入必须按上表；读取走 `OauthTokenExtra` / `TokenSessionAttrs`（门闩 `AttrValues`）：缺省可空，类型不对直接失败（`Number→Long` 仅兼容反序列化）。
 
 ## 包
 
 | 包 | 职责 |
 |---|---|
 | `constant` | 路径/参数、grant 名、授权页业务码 |
-| `grant` | GrantLoginSupport + 各 GrantTypeHandler |
+| `grant` | 各 GrantTypeHandler |
+| `session` | `OauthSessionService` / `OauthRefreshContext` / `OauthTokenExtra` |
 | `endpoint` | 协议 HTTP；`getRedirectUri` → ActionResult |
-| `strategy` | 互通 + 授权页业务码 |
-| `client` | access/refresh 寿命 |
+| `strategy` | 互通 + AT TTL 对齐 |
+| `client` | access/refresh 寿命、并发覆盖 |
 | `spi` | 验身、userinfo |
 | `config` | 装配 |
 

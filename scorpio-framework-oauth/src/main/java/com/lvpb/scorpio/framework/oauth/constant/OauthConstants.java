@@ -49,14 +49,19 @@ public final class OauthConstants {
         public static final String PLATFORM = "platform";
         public static final String SOCIAL_USER_ID = "social_user_id";
         public static final String QR_CODE_ID = "qr_code_id";
-        /** 非标准扩展：记住我（1/true） */
+        /** 非标准扩展：记住我；仅字面量 {@code true}（见 {@link Boolean#parseBoolean}） */
         public static final String REMEMBER_ME = "remember_me";
 
         private Param() {
         }
     }
 
-    /** 第一方 JSON 字段 / 会话标记。 */
+    /**
+     * 第一方 JSON 字段 / 会话标记。
+     *
+     * <p>写入 AT/RT {@code extraData} 时类型约定见
+     * {@link com.lvpb.scorpio.framework.oauth.session.OauthTokenExtra}。</p>
+     */
     public static final class Field {
 
         public static final String GRANT_TYPE = "grantType";
@@ -71,7 +76,12 @@ public final class OauthConstants {
         public static final String REDIRECT_URI = "redirectUri";
         public static final String REFRESH_TOKEN = "refreshToken";
         public static final String AUTHORIZATION_CODE = "authorizationCode";
+        /** Boolean */
         public static final String REMEMBER_ME = "rememberMe";
+        /** Long */
+        public static final String TENANT_ID = "tenantId";
+        /** Long */
+        public static final String USER_ID = "userId";
 
         private Field() {
         }
