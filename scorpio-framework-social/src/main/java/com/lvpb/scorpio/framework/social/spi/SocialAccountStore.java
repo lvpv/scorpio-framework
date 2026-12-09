@@ -35,10 +35,11 @@ public interface SocialAccountStore {
     SocialBoundUser bind(@NonNull Long userId, @NonNull SocialProfile profile);
 
     /**
-     * 解除绑定。
+     * 解除指定用户与社交账号的绑定（须匹配 {@code userId}）。
      *
+     * @param userId   本系统用户 ID
      * @param platform 平台
      * @param openId   平台用户 ID
      */
-    void unbind(@NonNull SocialPlatform platform, @NonNull String openId);
+    void unbind(@NonNull Long userId, @NonNull SocialPlatform platform, @NonNull String openId);
 }

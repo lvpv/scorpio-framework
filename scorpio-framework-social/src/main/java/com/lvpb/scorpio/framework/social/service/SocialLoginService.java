@@ -202,23 +202,33 @@ public class SocialLoginService {
     }
 
     /**
-     * 解除绑定。
+     * 解除当前用户的社交绑定（校验归属）。
      *
+     * @param userId   本系统用户 ID
      * @param platform 平台编码
      * @param openId   平台用户 ID
      */
-    public void unbind(@NonNull String platform, @NonNull String openId) {
-        unbind(SocialPlatform.fromCode(platform), openId);
+    public void unbind(@NonNull Long userId, @NonNull String platform, @NonNull String openId) {
+        unbind(userId, SocialPlatform.fromCode(platform), openId);
     }
 
     /**
-     * 解除绑定。
+     * 解除当前用户的社交绑定（校验归属）。
      *
+     * @param userId   本系统用户 ID
      * @param platform 平台
      * @param openId   平台用户 ID
      */
-    public void unbind(@NonNull SocialPlatform platform, @NonNull String openId) {
-        accountStore.unbind(platform, StrUtil.trim(openId));
+    public void unbind(@NonNull Long userId, @NonNull SocialPlatform platform, @NonNull String openId) {
+        if (ObjectUtil.isNull(userId) || StrUtil.isBlank(openId)) {
+            throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "userId/openId 不能为空");
+        }
+        String trimmed = openId.trim();
+        SocialBoundUser bound = accountStore.findBound(platform, trimmed);
+        if (ObjectUtil.isNull(bound) || !userId.equals(bound.userId())) {
+            throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "未找到可解绑的社交账号");
+        }
+        accountStore.unbind(userId, platform, trimmed);
     }
 
     /**

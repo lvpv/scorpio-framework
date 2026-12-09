@@ -10,7 +10,7 @@
 | `complete` / `exchange` | 授权码 → 档案 + 是否已绑定 |
 | `requireBound` | 已绑定用户（oauth `grant_type=social` / SSO 复用） |
 | `loginByCode` / `loginByOpenId` | **纯 auth** 建 Sa 会话 |
-| `bind` / `unbind` | 绑定维护 |
+| `bind` / `unbind(userId,…)` | 绑定维护；解绑校验归属 |
 
 ## SPI（业务实现）
 
