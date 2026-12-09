@@ -1,6 +1,11 @@
 package com.lvpb.scorpio.framework.social.model;
 
+import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.core.exception.BusinessException;
+import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.social.constant.SocialConstants;
 import com.lvpb.scorpio.framework.social.constant.SocialPlatform;
+import java.util.Map;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -23,4 +28,27 @@ public record SocialProfile(
         @Nullable String nickname,
         @Nullable String avatar,
         @Nullable String rawPayload) {
+
+    /**
+     * 从绑定请求体解析档案（要求 {@link SocialConstants.Field#OPEN_ID}）。
+     *
+     * @param platform 平台
+     * @param body     请求字段，见 {@link SocialConstants.Field}
+     * @return 档案
+     */
+    public static @NonNull SocialProfile fromBody(
+            @NonNull SocialPlatform platform, @Nullable Map<String, String> body) {
+        String openId = body == null ? null : body.get(SocialConstants.Field.OPEN_ID);
+        if (StrUtil.isBlank(openId)) {
+            throw new BusinessException(
+                    CoreExceptionCode.INVALID_PARAM, SocialConstants.Field.OPEN_ID + " 不能为空");
+        }
+        return new SocialProfile(
+                platform,
+                openId.trim(),
+                body.get(SocialConstants.Field.UNION_ID),
+                body.get(SocialConstants.Field.NICKNAME),
+                body.get(SocialConstants.Field.AVATAR),
+                null);
+    }
 }

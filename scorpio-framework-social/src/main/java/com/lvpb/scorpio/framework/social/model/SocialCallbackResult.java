@@ -1,5 +1,8 @@
 package com.lvpb.scorpio.framework.social.model;
 
+import com.lvpb.scorpio.framework.social.constant.SocialConstants;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -22,5 +25,28 @@ public record SocialCallbackResult(
      */
     public boolean bound() {
         return boundUser != null;
+    }
+
+    /**
+     * 回调 HTTP 视图体（仅社交域字段，不含 oauth grantHint）。
+     *
+     * <p>键名一律 {@link SocialConstants.Field}。
+     *
+     * @param state 原 state（可空）
+     * @return 有序 Map，便于直接塞进 {@code ActionResult}
+     */
+    public @NonNull Map<String, Object> toMap(@Nullable String state) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put(SocialConstants.Field.PLATFORM, profile.platform().code());
+        data.put(SocialConstants.Field.OPEN_ID, profile.openId());
+        data.put(SocialConstants.Field.UNION_ID, profile.unionId());
+        data.put(SocialConstants.Field.NICKNAME, profile.nickname());
+        data.put(SocialConstants.Field.AVATAR, profile.avatar());
+        data.put(SocialConstants.Field.BOUND, bound());
+        data.put(
+                SocialConstants.Field.USER_ID,
+                boundUser == null ? null : String.valueOf(boundUser.userId()));
+        data.put(SocialConstants.Field.STATE, state);
+        return data;
     }
 }

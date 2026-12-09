@@ -65,17 +65,31 @@ public final class SocialConstants {
         }
     }
 
-    /** JSON / 表单响应字段（跨平台常见别名）。 */
+    /**
+     * 字段名。
+     *
+     * <p>含两类：外部 IdP 响应别名（多为 snake / 小写）；本系统第一方 JSON（camelCase）。
+     */
     public static final class Field {
 
+        // —— 外部 IdP 响应常见别名 ——
         public static final String ACCESS_TOKEN = "access_token";
         public static final String ACCESS_TOKEN_CAMEL = "accessToken";
-        public static final String OPEN_ID = "openId";
         public static final String OPENID = "openid";
-        public static final String UNION_ID = "unionId";
         public static final String NAME = "name";
         public static final String LOGIN = "login";
         public static final String ID = "id";
+
+        // —— 本系统第一方 JSON（API / 绑定体 / 回调视图）——
+        public static final String PLATFORM = "platform";
+        public static final String OPEN_ID = "openId";
+        public static final String UNION_ID = "unionId";
+        public static final String NICKNAME = "nickname";
+        public static final String AVATAR = "avatar";
+        public static final String BOUND = "bound";
+        public static final String USER_ID = "userId";
+        public static final String STATE = "state";
+        public static final String AUTHORIZE_URL = "authorizeUrl";
 
         private Field() {
         }

@@ -17,4 +17,11 @@ public final class AuthConstant {
     public static final String FORWARDED_HEADER_KEY = "X-Forwarded-For";
 
     public static final String CONTENT_TYPE_KEY = "Content-Type";
+
+    /** 第一方登录请求 / 响应常用字段 */
+    public static final String USERNAME = "username";
+
+    public static final String PASSWORD = "password";
+
+    public static final String TOKEN_VALUE = "tokenValue";
 }

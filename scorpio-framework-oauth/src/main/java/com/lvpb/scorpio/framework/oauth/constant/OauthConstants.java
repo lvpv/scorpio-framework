@@ -76,6 +76,8 @@ public final class OauthConstants {
         public static final String REDIRECT_URI = "redirectUri";
         public static final String REFRESH_TOKEN = "refreshToken";
         public static final String AUTHORIZATION_CODE = "authorizationCode";
+        /** 社交回调附带的换票提示对象 */
+        public static final String GRANT_HINT = "grantHint";
         /** Boolean */
         public static final String REMEMBER_ME = "rememberMe";
         /** Long */
