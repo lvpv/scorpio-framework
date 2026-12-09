@@ -70,4 +70,6 @@ L3 模块 outbound、websocket、plugin 缺省关闭，使用方必须写 `scorp
 
 ## 8. 一模块一验收（R14）
 
-契约测试绿 → `examples/generic-<module>` → `examples/lowcode-slice` → 下一模块。
+契约测试绿 → **独立 example 工程**（如 `scorpio-identity-example` / `scorpio-example-admin`）验收 → 下一模块。
+
+本仓**不再**内嵌 `examples/`；验证不进 L1 干净仓。
