@@ -27,6 +27,7 @@ import org.jspecify.annotations.Nullable;
  * @param share           覆盖全局 is-share（可空）
  * @param maxLoginCount   覆盖全局 maxLoginCount（可空）
  * @param timeoutSeconds  本会话绝对寿命秒（可空→回落设备/全局配置；OAuth 第一方固定传客户端 access）
+ * @param deviceId        Sa-Token 设备实例 ID（可空；SSO ticket 透传，供单设备注销）
  * @param payload         业务自组扩展载荷，原样进 {@link SessionToken}（可空）
  */
 public record SessionLoginRequest(
@@ -42,12 +43,13 @@ public record SessionLoginRequest(
         @Nullable Boolean share,
         @Nullable Integer maxLoginCount,
         @Nullable Long timeoutSeconds,
+        @Nullable String deviceId,
         @Nullable Object payload) {
 
     /** 最小：仅用户 ID（ip/UA 走 RequestContext）。 */
     public static SessionLoginRequest of(@NonNull Long userId) {
         return new SessionLoginRequest(
-                userId, null, null, null, null, null, null, null, null, null, null, null, null);
+                userId, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     /** 用户 + 租户 + 登录名（ip/UA 走 RequestContext）。 */
@@ -56,7 +58,7 @@ public record SessionLoginRequest(
             @Nullable Long tenantId,
             @Nullable String username) {
         return new SessionLoginRequest(
-                userId, tenantId, null, null, null, null, username, null, null, null, null, null, null);
+                userId, tenantId, null, null, null, null, username, null, null, null, null, null, null, null);
     }
 
     /** 用户 + 租户 + 设备 + 登录名（ip/UA 走 RequestContext）。 */
@@ -66,7 +68,7 @@ public record SessionLoginRequest(
             @Nullable ClientType device,
             @Nullable String username) {
         return new SessionLoginRequest(
-                userId, tenantId, null, device, null, null, username, null, null, null, null, null, null);
+                userId, tenantId, null, device, null, null, username, null, null, null, null, null, null, null);
     }
 
     /** 用户 + 客户端 + 端类型 + 登录名（第一方 / 开放协议常用）。 */
@@ -77,7 +79,7 @@ public record SessionLoginRequest(
             @Nullable ClientType device,
             @Nullable String username) {
         return new SessionLoginRequest(
-                userId, tenantId, clientId, device, null, null, username, null, null, null, null, null, null);
+                userId, tenantId, clientId, device, null, null, username, null, null, null, null, null, null, null);
     }
 
     /** 全量审计字段（显式 ip/UA 覆盖 RequestContext）。 */
@@ -89,6 +91,6 @@ public record SessionLoginRequest(
             @Nullable String userAgent,
             @Nullable String username) {
         return new SessionLoginRequest(
-                userId, tenantId, null, device, ip, userAgent, username, null, null, null, null, null, null);
+                userId, tenantId, null, device, ip, userAgent, username, null, null, null, null, null, null, null);
     }
 }

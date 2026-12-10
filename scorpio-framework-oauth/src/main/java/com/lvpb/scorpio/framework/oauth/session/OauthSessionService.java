@@ -70,6 +70,7 @@ public class OauthSessionService {
                 concurrency.share(),
                 concurrency.maxLoginCount(),
                 accessSeconds,
+                null,
                 null));
         writeRememberMe(rememberMe);
     }
@@ -108,6 +109,7 @@ public class OauthSessionService {
                 Boolean.FALSE,
                 -1,
                 accessSeconds,
+                null,
                 null));
         writeRememberMe(rememberMe);
         restoreLoginAuditAttrs(loginIp, loginTime);
@@ -162,6 +164,28 @@ public class OauthSessionService {
             return;
         }
         revokeByRefreshToken(refreshToken, StpUtil.getLoginIdAsLong());
+    }
+
+    /**
+     * 按 access/Sa token 尽量吊销其绑定的 refresh_token（SSO 废中心会话后防止管理台静默 refresh 续命）。
+     *
+     * @param accessToken Sa≡AT；可空则忽略
+     * @param userIdHint  已知 userId
+     */
+    public void revokeByAccessToken(@Nullable String accessToken, @Nullable Long userIdHint) {
+        if (StrUtil.isBlank(accessToken)) {
+            return;
+        }
+        String refreshToken = readRefreshToken(accessToken);
+        if (StrUtil.isBlank(refreshToken)) {
+            AccessTokenModel at = SaOAuth2Manager.getDao().getAccessToken(accessToken.trim());
+            if (ObjectUtil.isNotNull(at)) {
+                refreshToken = at.refreshToken;
+            }
+        }
+        if (StrUtil.isNotBlank(refreshToken)) {
+            revokeByRefreshToken(refreshToken, userIdHint);
+        }
     }
 
     /**

@@ -95,6 +95,9 @@ public class AuthSession {
         if (StrUtil.isNotBlank(request.clientId())) {
             param.setExtra(LoginExtraKeys.CLIENT_ID, request.clientId().trim());
         }
+        if (StrUtil.isNotBlank(request.deviceId())) {
+            param.setDeviceId(request.deviceId().trim());
+        }
 
         // 超时矩阵按端类型档；有 clientId 时 deviceType 已是 clientId，不能拿它查矩阵
         ScorpioAuthProperties.DeviceTimeout deviceTimeout = properties.getTimeout().get(deviceType.name());

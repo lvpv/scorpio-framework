@@ -28,6 +28,7 @@ import com.lvpb.scorpio.framework.oauth.oidc.OidcKeyService;
 import com.lvpb.scorpio.framework.oauth.oidc.ScorpioOidcScopeHandler;
 import com.lvpb.scorpio.framework.oauth.pkce.OauthPkceService;
 import com.lvpb.scorpio.framework.oauth.pkce.PkceDataGenerate;
+import com.lvpb.scorpio.framework.oauth.session.OauthLogoutRefreshRevokeListener;
 import com.lvpb.scorpio.framework.oauth.session.OauthSessionService;
 import com.lvpb.scorpio.framework.oauth.spi.OauthUserAuthenticator;
 import com.lvpb.scorpio.framework.oauth.spi.OauthUserInfoLoader;
@@ -65,6 +66,17 @@ public class ScorpioOauthAutoConfiguration {
     @ConditionalOnMissingBean
     public OauthSessionService oauthSessionService(AuthSession authSession) {
         return new OauthSessionService(authSession);
+    }
+
+    /**
+     * 注销事件 → 吊销 refresh_token（子系统 isSlo 废中心后管理台不能靠 RT 续命）。
+     */
+    @Bean
+    @ConditionalOnBean(OauthSessionService.class)
+    @ConditionalOnMissingBean
+    public OauthLogoutRefreshRevokeListener oauthLogoutRefreshRevokeListener(
+            OauthSessionService oauthSessionService) {
+        return new OauthLogoutRefreshRevokeListener(oauthSessionService);
     }
 
     @Bean
