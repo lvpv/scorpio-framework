@@ -87,6 +87,11 @@ public class ScorpioLogProperties {
         private boolean enabled = true;
 
         /**
+         * 是否记录登出日志（缺省 false；可由系统配置 audit.login.record-logout 热更新）
+         */
+        private boolean recordLogout = false;
+
+        /**
          * 投递模式（缺省 RELIABLE——36 号决策④）
          */
         private String delivery = "RELIABLE";

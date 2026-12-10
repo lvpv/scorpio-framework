@@ -96,6 +96,30 @@ public final class OauthTokenExtra {
     }
 
     /**
+     * 写入 loginIp。
+     *
+     * @param extra   AT/RT extraData
+     * @param loginIp 登录 IP；空白则跳过
+     */
+    public static void putLoginIp(@NonNull Map<String, Object> extra, @Nullable String loginIp) {
+        if (StrUtil.isNotBlank(loginIp)) {
+            extra.put(OauthConstants.Field.LOGIN_IP, loginIp.trim());
+        }
+    }
+
+    /**
+     * 写入 loginTime（epoch millis）。
+     *
+     * @param extra     AT/RT extraData
+     * @param loginTime 登录时间；{@code null} 则跳过
+     */
+    public static void putLoginTime(@NonNull Map<String, Object> extra, @Nullable Long loginTime) {
+        if (ObjectUtil.isNotNull(loginTime)) {
+            extra.put(OauthConstants.Field.LOGIN_TIME, loginTime);
+        }
+    }
+
+    /**
      * 读取 username。
      *
      * @param extra AT/RT extraData
@@ -148,5 +172,27 @@ public final class OauthTokenExtra {
     public static boolean rememberMe(@NonNull Map<String, Object> extra) {
         return AttrValues.asBoolean(
                 extra.get(OauthConstants.Field.REMEMBER_ME), OauthConstants.Field.REMEMBER_ME);
+    }
+
+    /**
+     * 读取 loginIp。
+     *
+     * @param extra AT/RT extraData
+     * @return loginIp；缺省为 {@code null}
+     */
+    @Nullable
+    public static String loginIp(@NonNull Map<String, Object> extra) {
+        return AttrValues.asString(extra.get(OauthConstants.Field.LOGIN_IP), OauthConstants.Field.LOGIN_IP);
+    }
+
+    /**
+     * 读取 loginTime（epoch millis）。
+     *
+     * @param extra AT/RT extraData
+     * @return loginTime；缺省为 {@code null}
+     */
+    @Nullable
+    public static Long loginTime(@NonNull Map<String, Object> extra) {
+        return AttrValues.asLong(extra.get(OauthConstants.Field.LOGIN_TIME), OauthConstants.Field.LOGIN_TIME);
     }
 }

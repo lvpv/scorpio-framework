@@ -3,6 +3,7 @@ package com.lvpb.scorpio.framework.log.config;
 import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.event.EventBus;
 import com.lvpb.scorpio.framework.log.aspect.OperationLogAspect;
+import com.lvpb.scorpio.framework.log.context.AuditSnapshots;
 import com.lvpb.scorpio.framework.log.delivery.AsyncBatchDelivery;
 import com.lvpb.scorpio.framework.log.delivery.LogDelivery;
 import com.lvpb.scorpio.framework.log.delivery.LogDeliveryRouter;
@@ -115,6 +116,21 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
     @ConditionalOnMissingBean(ReliableDelivery.class)
     public ReliableDelivery reliableDelivery(EventBus eventBus) {
         return new ReliableDelivery(eventBus);
+    }
+
+    // ==================== 业务辅助 ====================
+
+    /**
+     * 变更前后快照写入 {@link com.lvpb.scorpio.framework.log.context.AuditContext}
+     * （配合 {@code @OperationLog(recordDiff=true)}；不依赖 LogStore）。
+     *
+     * @param properties 配置面（脱敏规则）
+     * @return 快照助手
+     */
+    @Bean
+    @ConditionalOnMissingBean(AuditSnapshots.class)
+    public AuditSnapshots auditSnapshots(ScorpioLogProperties properties) {
+        return new AuditSnapshots(properties);
     }
 
     // ==================== 路由与消费面 ====================

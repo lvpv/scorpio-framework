@@ -23,6 +23,8 @@ public class AuthLoginFailureEvent extends DomainEvent {
     private Long sessionUserId;
     private Long sessionTenantId;
     private String grantType;
+    private String clientId;
+    private String clientType;
     private String ip;
     private String userAgent;
     private String username;
@@ -36,6 +38,8 @@ public class AuthLoginFailureEvent extends DomainEvent {
             @Nullable Long sessionUserId,
             @Nullable Long sessionTenantId,
             @Nullable String grantType,
+            @Nullable String clientId,
+            @Nullable String clientType,
             @Nullable String ip,
             @Nullable String userAgent,
             @Nullable String username,
@@ -44,6 +48,8 @@ public class AuthLoginFailureEvent extends DomainEvent {
         this.sessionUserId = sessionUserId;
         this.sessionTenantId = sessionTenantId;
         this.grantType = grantType;
+        this.clientId = clientId;
+        this.clientType = clientType;
         this.ip = ip;
         this.userAgent = userAgent;
         this.username = username;

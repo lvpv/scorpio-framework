@@ -52,7 +52,9 @@ public class AuthEventListener {
                 true,
                 null,
                 null,
-                event.getGrantType());
+                event.getGrantType(),
+                event.getClientId(),
+                event.getClientType());
     }
 
     @org.springframework.context.event.EventListener
@@ -67,11 +69,17 @@ public class AuthEventListener {
                 false,
                 event.getFailureCode(),
                 event.getFailureReason(),
-                event.getGrantType());
+                event.getGrantType(),
+                event.getClientId(),
+                event.getClientType());
     }
 
     @org.springframework.context.event.EventListener
     public void onLogout(AuthUserLogoutEvent event) {
+        // 登出日志默认关闭；系统配置 audit.login.record-logout=true 时才记录
+        if (!properties.getLogin().isRecordLogout()) {
+            return;
+        }
         record(
                 event.getSessionUserId(),
                 event.getSessionTenantId(),
@@ -82,7 +90,9 @@ public class AuthEventListener {
                 true,
                 null,
                 null,
-                event.getGrantType());
+                event.getGrantType(),
+                event.getClientId(),
+                event.getClientType());
     }
 
     @org.springframework.context.event.EventListener
@@ -97,7 +107,9 @@ public class AuthEventListener {
                 true,
                 null,
                 null,
-                event.getGrantType());
+                event.getGrantType(),
+                event.getClientId(),
+                event.getClientType());
     }
 
     @org.springframework.context.event.EventListener
@@ -112,7 +124,9 @@ public class AuthEventListener {
                 true,
                 null,
                 null,
-                event.getGrantType());
+                event.getGrantType(),
+                event.getClientId(),
+                event.getClientType());
     }
 
     private void record(
@@ -125,7 +139,9 @@ public class AuthEventListener {
             boolean success,
             @Nullable String failureCode,
             @Nullable String failureReason,
-            @Nullable String grantType) {
+            @Nullable String grantType,
+            @Nullable String clientId,
+            @Nullable String clientType) {
         if (!properties.getLogin().isEnabled()) {
             return;
         }
@@ -152,6 +168,9 @@ public class AuthEventListener {
                     parseBrowser(StrUtil.nullToEmpty(resolvedUa)),
                     parseOs(StrUtil.nullToEmpty(resolvedUa)),
                     resolvedUa,
+                    StrUtil.emptyToNull(clientId),
+                    StrUtil.emptyToNull(clientType),
+                    null,
                     StrUtil.emptyToNull(grantType),
                     StrUtil.emptyToNull(TraceContext.getTraceId()),
                     LocalDateTime.now());

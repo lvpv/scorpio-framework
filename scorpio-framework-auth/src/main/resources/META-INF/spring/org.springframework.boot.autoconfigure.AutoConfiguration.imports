@@ -1,1 +1,2 @@
 com.lvpb.scorpio.framework.auth.config.ScorpioAuthAutoConfiguration
+com.lvpb.scorpio.framework.auth.config.AuthRedissonDaoConfiguration

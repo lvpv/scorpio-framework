@@ -21,9 +21,13 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.session.LoginIds;
 import com.lvpb.scorpio.framework.core.action.ActionResult;
+import com.lvpb.scorpio.framework.oauth.client.ClientAssertionAuthenticator;
 import com.lvpb.scorpio.framework.oauth.constant.OauthConstants;
 import com.lvpb.scorpio.framework.oauth.constant.OauthExceptionCode;
+import com.lvpb.scorpio.framework.oauth.constant.OauthGrantTypes;
+import com.lvpb.scorpio.framework.oauth.pkce.OauthPkceService;
 import com.lvpb.scorpio.framework.oauth.spi.OauthUserInfoLoader;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -42,9 +46,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class OauthEndpoints {
 
     private final ObjectProvider<OauthUserInfoLoader> userInfoLoaders;
+    private final ObjectProvider<OauthPkceService> pkceServices;
+    private final ObjectProvider<ClientAssertionAuthenticator> assertionAuthenticators;
 
-    public OauthEndpoints(ObjectProvider<OauthUserInfoLoader> userInfoLoaders) {
+    public OauthEndpoints(
+            ObjectProvider<OauthUserInfoLoader> userInfoLoaders,
+            ObjectProvider<OauthPkceService> pkceServices,
+            ObjectProvider<ClientAssertionAuthenticator> assertionAuthenticators) {
         this.userInfoLoaders = userInfoLoaders;
+        this.pkceServices = pkceServices;
+        this.assertionAuthenticators = assertionAuthenticators;
     }
 
     @RequestMapping(OauthConstants.Path.AUTHORIZE)
@@ -64,6 +75,18 @@ public class OauthEndpoints {
 
     @RequestMapping(OauthConstants.Path.TOKEN)
     public Object token() {
+        SaRequest req = SaHolder.getRequest();
+        ClientAssertionAuthenticator assertion = assertionAuthenticators.getIfAvailable();
+        if (assertion != null) {
+            assertion.authenticateIfPresent(req);
+        }
+        String grantType = StrUtil.trim(req.getParam(OauthConstants.Param.GRANT_TYPE));
+        if (OauthGrantTypes.AUTHORIZATION_CODE.equals(grantType)) {
+            OauthPkceService pkce = pkceServices.getIfAvailable();
+            if (ObjectUtil.isNotNull(pkce)) {
+                pkce.validateBeforeToken(req.getParam(OauthConstants.Param.CODE));
+            }
+        }
         return SaOAuth2ServerProcessor.instance.token();
     }
 
@@ -79,7 +102,46 @@ public class OauthEndpoints {
 
     @RequestMapping(OauthConstants.Path.CLIENT_TOKEN)
     public Object clientToken() {
+        SaRequest req = SaHolder.getRequest();
+        ClientAssertionAuthenticator assertion = assertionAuthenticators.getIfAvailable();
+        if (assertion != null) {
+            assertion.authenticateIfPresent(req);
+        }
         return SaOAuth2ServerProcessor.instance.clientToken();
+    }
+
+    /**
+     * RFC 7662 Token Introspection（access_token）。
+     */
+    @PostMapping(OauthConstants.Path.INTROSPECT)
+    public Map<String, Object> introspect() {
+        String token = StrUtil.trim(SaHolder.getRequest().getParam(OauthConstants.Param.TOKEN));
+        if (StrUtil.isBlank(token)) {
+            token = StrUtil.trim(SaHolder.getRequest().getParam(OauthConstants.Param.ACCESS_TOKEN));
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        if (StrUtil.isBlank(token)) {
+            body.put("active", false);
+            return body;
+        }
+        AccessTokenModel model = SaOAuth2Util.getAccessToken(token);
+        if (ObjectUtil.isNull(model) || model.getExpiresIn() <= 0) {
+            body.put("active", false);
+            return body;
+        }
+        body.put("active", true);
+        body.put("client_id", model.clientId);
+        body.put("token_type", StrUtil.blankToDefault(model.tokenType, OauthConstants.BEARER));
+        body.put("exp", model.expiresTime);
+        body.put("iat", model.createTime > 0 ? model.createTime / 1000 : null);
+        body.put("sub", model.loginId == null ? null : String.valueOf(model.loginId));
+        if (model.scopes != null && !model.scopes.isEmpty()) {
+            body.put("scope", String.join(" ", model.scopes));
+        }
+        if (StrUtil.isNotBlank(model.grantType)) {
+            body.put("grant_type", model.grantType);
+        }
+        return body;
     }
 
     /**
@@ -156,6 +218,7 @@ public class OauthEndpoints {
             }
         }
         result.set(OauthConstants.Claim.LOGIN_ID, userId);
+        result.set("sub", String.valueOf(userId));
         result.set(OauthConstants.Param.CLIENT_ID, token.clientId);
         result.set(OauthConstants.Param.SCOPE, String.join(" ", scopes));
         return result;

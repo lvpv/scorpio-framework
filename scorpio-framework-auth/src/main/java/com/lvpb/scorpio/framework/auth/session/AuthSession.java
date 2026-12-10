@@ -134,7 +134,14 @@ public class AuthSession {
 
         StpUtil.checkDisable(userId);
         StpUtil.login(userId, param);
-        preloadSession(userId, sessionTenantId, request.username(), request.clientId());
+        preloadSession(
+                userId,
+                sessionTenantId,
+                request.username(),
+                request.clientId(),
+                deviceType.name(),
+                request.grantType());
+        writeLoginAuditAttrs(ip, request.grantType());
 
         Long protocolTenantId = tenantSemanticEnabled
                 ? ObjectUtil.defaultIfNull(request.tenantId(), TenantContext.getTenantId())
@@ -157,13 +164,35 @@ public class AuthSession {
             @Nullable String grantType,
             @Nullable String failureCode,
             @Nullable String failureReason) {
+        publishLoginFailure(userId, tenantId, username, grantType, null, null, failureCode, failureReason);
+    }
+
+    /** 登录失败事件（可带 clientId / 端类型）。 */
+    public void publishLoginFailure(
+            @Nullable Long userId,
+            @Nullable Long tenantId,
+            @Nullable String username,
+            @Nullable String grantType,
+            @Nullable String clientId,
+            @Nullable String clientType,
+            @Nullable String failureCode,
+            @Nullable String failureReason) {
         String ip = firstNonBlank(null, RequestContext.getClientIp());
         String ua = firstNonBlank(null, RequestContext.getUserAgent());
         AuthDomainEventPublisher.publish(
                 eventBusProvider,
                 applicationEventPublisher,
                 new AuthLoginFailureEvent(
-                        userId, tenantId, grantType, ip, ua, username, failureCode, failureReason));
+                        userId,
+                        tenantId,
+                        grantType,
+                        clientId,
+                        clientType,
+                        ip,
+                        ua,
+                        username,
+                        failureCode,
+                        failureReason));
     }
 
     /**
@@ -362,7 +391,12 @@ public class AuthSession {
     }
 
     private void preloadSession(
-            Long userId, Long tenantId, @Nullable String username, @Nullable String clientId) {
+            Long userId,
+            Long tenantId,
+            @Nullable String username,
+            @Nullable String clientId,
+            @Nullable String clientType,
+            @Nullable String grantType) {
         var tokenSession = StpUtil.getTokenSession();
         tokenSession.set(SessionKeys.USER_ID, userId);
         tokenSession.set(SessionKeys.TENANT_ID, tenantId);
@@ -372,7 +406,36 @@ public class AuthSession {
         if (StrUtil.isNotBlank(clientId)) {
             tokenSession.set(SessionKeys.CLIENT_ID, clientId.trim());
         }
+        if (StrUtil.isNotBlank(clientType)) {
+            tokenSession.set(LoginExtraKeys.DEVICE, clientType.trim());
+        }
+        if (StrUtil.isNotBlank(grantType)) {
+            tokenSession.set(LoginExtraKeys.GRANT_TYPE, grantType.trim());
+        }
         reloadPermissions(userId);
+    }
+
+    /**
+     * 写入在线用户展示用的登录 IP / 时间（epoch millis）。
+     *
+     * <p>真实登录覆盖写入；{@code refresh_token} 换票用 {@code setByNull}，便于 RT.extra 还原后保留首次值。</p>
+     */
+    private void writeLoginAuditAttrs(@Nullable String ip, @Nullable String grantType) {
+        var tokenSession = StpUtil.getTokenSession();
+        boolean refresh = StrUtil.equals("refresh_token", grantType);
+        long now = System.currentTimeMillis();
+        if (StrUtil.isNotBlank(ip)) {
+            if (refresh) {
+                tokenSession.setByNull(SessionKeys.LOGIN_IP, ip.trim());
+            } else {
+                tokenSession.set(SessionKeys.LOGIN_IP, ip.trim());
+            }
+        }
+        if (refresh) {
+            tokenSession.setByNull(SessionKeys.LOGIN_TIME, now);
+        } else {
+            tokenSession.set(SessionKeys.LOGIN_TIME, now);
+        }
     }
 
     private void reloadPermissions(Long userId) {

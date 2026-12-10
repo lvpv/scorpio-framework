@@ -132,6 +132,15 @@ public class ExceptionTranslationFilter extends OncePerRequestFilter {
             writeActionResult(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
                     ActionResult.error(com.lvpb.scorpio.framework.core.exception.CoreExceptionCode.INTERNAL_ERROR));
         } catch (Exception ex) {
+            String name = ex.getClass().getName();
+            if (name.startsWith("cn.dev33.satoken.oauth2.exception.")
+                    || NOT_LOGIN_EXCEPTION.equals(name)) {
+                String msg = ObjectUtil.defaultIfNull(ex.getMessage(), CoreExceptionCode.UNAUTHORIZED.message());
+                log.warn("[scorpio] Filter 层认证/OAuth 异常: type={}, message={}", name, msg);
+                writeActionResult(response, HttpServletResponse.SC_UNAUTHORIZED,
+                        ActionResult.error(CoreExceptionCode.UNAUTHORIZED.code(), msg));
+                return;
+            }
             log.error("[scorpio] Filter 层未捕获异常（响应已脱敏）", ex);
             writeActionResult(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
                     ActionResult.error(com.lvpb.scorpio.framework.core.exception.CoreExceptionCode.INTERNAL_ERROR));
