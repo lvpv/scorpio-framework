@@ -26,6 +26,12 @@ public final class SessionKeys {
     /** TokenSession：记住我标记（仅前端存储提示；不延长服务端 TTL） */
     public static final String REMEMBER_ME = "rememberMe";
 
+    /** TokenSession：登录 IP（在线用户 / 资料展示；与 LoginExtraKeys.IP 同值） */
+    public static final String LOGIN_IP = "loginIp";
+
+    /** TokenSession：登录时间（epoch millis Long；首次建会话写入，refresh 换票沿用） */
+    public static final String LOGIN_TIME = "loginTime";
+
     private SessionKeys() {
     }
 }

@@ -217,8 +217,29 @@ public class GlobalExceptionHandler {
                     ex.getClass().getSimpleName(), wrapped.getCode(), wrapped.getMessage());
             return handleBusinessException(wrapped);
         }
+        // Sa-Token OAuth / 会话类异常按未登录处理，禁止兑底成「系统内部错误」误导前端
+        ResponseEntity<ActionResult<Object>> authish = mapAuthProtocolException(ex);
+        if (authish != null) {
+            return authish;
+        }
         logServerError("未捕获异常", ex);
         return internalError();
+    }
+
+    /**
+     * 按类名判定 Sa-Token OAuth / NotLogin（web 模块不依赖 sa-token 坐标）。
+     */
+    @Nullable
+    private static ResponseEntity<ActionResult<Object>> mapAuthProtocolException(@NonNull Throwable ex) {
+        String name = ex.getClass().getName();
+        if (name.startsWith("cn.dev33.satoken.oauth2.exception.")
+                || "cn.dev33.satoken.exception.NotLoginException".equals(name)) {
+            String msg = StrUtil.blankToDefault(ex.getMessage(), CoreExceptionCode.UNAUTHORIZED.message());
+            log.warn("[scorpio] 认证/OAuth 协议异常: type={}, message={}", name, msg);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ActionResult.error(CoreExceptionCode.UNAUTHORIZED.code(), msg));
+        }
+        return null;
     }
 
     /**

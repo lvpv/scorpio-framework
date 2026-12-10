@@ -14,7 +14,7 @@
 
     <properties>
         <revision>1.0.0-SNAPSHOT</revision>
-        <spring-boot.version>4.1.2</spring-boot.version>
+        <spring-boot.version>4.2.0</spring-boot.version>
         <hutool.version>5.8.48</hutool.version>
         <ip2region.version>3.3.7</ip2region.version>
         <jspecify.version>1.0.1</jspecify.version>
@@ -196,6 +196,11 @@
                 <groupId>cn.dev33</groupId>
                 <artifactId>sa-token-oauth2</artifactId>
                 <version>${sa-token-oauth2.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.dev33</groupId>
+                <artifactId>sa-token-jwt</artifactId>
+                <version>${sa-token.version}</version>
             </dependency>
             <dependency>
                 <groupId>cn.dev33</groupId>

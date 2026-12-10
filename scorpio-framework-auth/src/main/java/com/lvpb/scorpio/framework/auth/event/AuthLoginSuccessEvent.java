@@ -29,6 +29,10 @@ public class AuthLoginSuccessEvent extends DomainEvent {
     private Long sessionTenantId;
     /** 登录方式标识 */
     private String grantType;
+    /** OAuth/业务 clientId */
+    private String clientId;
+    /** 端类型（ClientType.name） */
+    private String clientType;
     /** 来源 IP */
     private String ip;
     /** 请求 UA */
@@ -46,6 +50,8 @@ public class AuthLoginSuccessEvent extends DomainEvent {
             @Nullable Long sessionUserId,
             @Nullable Long sessionTenantId,
             @Nullable String grantType,
+            @Nullable String clientId,
+            @Nullable String clientType,
             @Nullable String ip,
             @Nullable String userAgent,
             @Nullable String tokenValue,
@@ -53,6 +59,8 @@ public class AuthLoginSuccessEvent extends DomainEvent {
         this.sessionUserId = sessionUserId;
         this.sessionTenantId = sessionTenantId;
         this.grantType = grantType;
+        this.clientId = clientId;
+        this.clientType = clientType;
         this.ip = ip;
         this.userAgent = userAgent;
         this.tokenValue = tokenValue;

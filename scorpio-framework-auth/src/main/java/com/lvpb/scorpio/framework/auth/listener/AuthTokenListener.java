@@ -49,12 +49,14 @@ public class AuthTokenListener implements SaTokenListener {
         String ua = extraText(loginModel, LoginExtraKeys.USER_AGENT);
         String grantType = extraText(loginModel, LoginExtraKeys.GRANT_TYPE);
         String username = extraText(loginModel, LoginExtraKeys.USERNAME);
+        String clientId = extraText(loginModel, LoginExtraKeys.CLIENT_ID);
+        String clientType = extraText(loginModel, LoginExtraKeys.DEVICE);
         // OAuth refresh 换票也会 StpUtil.login 发新 Sa≡AT，不当作一次登录审计
         if (StrUtil.equals("refresh_token", grantType)) {
             return;
         }
         safeFire(() -> publish(new AuthLoginSuccessEvent(
-                userId, tenantId, grantType, ip, ua, tokenValue, username)));
+                userId, tenantId, grantType, clientId, clientType, ip, ua, tokenValue, username)));
         safeFire(() -> authProvider.onLoginSuccess(userId, grantType, ip, ua));
     }
 
@@ -129,7 +131,15 @@ public class AuthTokenListener implements SaTokenListener {
         String ip = StrUtil.emptyToNull(RequestContext.getClientIp());
         String ua = StrUtil.emptyToNull(RequestContext.getUserAgent());
         safeFire(() -> publish(new AuthUserLogoutEvent(
-                userId, snap.tenantId(), snap.username(), snap.grantType(), ip, ua, tokenValue)));
+                userId,
+                snap.tenantId(),
+                snap.username(),
+                snap.grantType(),
+                snap.clientId(),
+                snap.clientType(),
+                ip,
+                ua,
+                tokenValue)));
     }
 
     private void publishKickout(Object loginId, String tokenValue) {
@@ -142,7 +152,15 @@ public class AuthTokenListener implements SaTokenListener {
         String ip = StrUtil.emptyToNull(RequestContext.getClientIp());
         String ua = StrUtil.emptyToNull(RequestContext.getUserAgent());
         safeFire(() -> publish(new AuthUserKickoutEvent(
-                userId, snap.tenantId(), snap.username(), snap.grantType(), ip, ua, tokenValue)));
+                userId,
+                snap.tenantId(),
+                snap.username(),
+                snap.grantType(),
+                snap.clientId(),
+                snap.clientType(),
+                ip,
+                ua,
+                tokenValue)));
     }
 
     private void publishReplaced(Object loginId, String tokenValue) {
@@ -154,7 +172,15 @@ public class AuthTokenListener implements SaTokenListener {
         String ip = StrUtil.emptyToNull(RequestContext.getClientIp());
         String ua = StrUtil.emptyToNull(RequestContext.getUserAgent());
         safeFire(() -> publish(new AuthUserReplacedEvent(
-                userId, snap.tenantId(), snap.username(), snap.grantType(), ip, ua, tokenValue)));
+                userId,
+                snap.tenantId(),
+                snap.username(),
+                snap.grantType(),
+                snap.clientId(),
+                snap.clientType(),
+                ip,
+                ua,
+                tokenValue)));
     }
 
     private void publish(DomainEvent event) {
@@ -168,6 +194,8 @@ public class AuthTokenListener implements SaTokenListener {
         Long tenantId = null;
         String username = null;
         String grantType = null;
+        String clientId = null;
+        String clientType = null;
         try {
             cn.dev33.satoken.session.SaSession session = null;
             if (StrUtil.isNotBlank(tokenValue)) {
@@ -182,6 +210,10 @@ public class AuthTokenListener implements SaTokenListener {
                         ObjectUtil.defaultIfNull(session.get(SessionKeys.USERNAME), "")));
                 grantType = StrUtil.emptyToNull(String.valueOf(
                         ObjectUtil.defaultIfNull(session.get(LoginExtraKeys.GRANT_TYPE), "")));
+                clientId = StrUtil.emptyToNull(String.valueOf(
+                        ObjectUtil.defaultIfNull(session.get(SessionKeys.CLIENT_ID), "")));
+                clientType = StrUtil.emptyToNull(String.valueOf(
+                        ObjectUtil.defaultIfNull(session.get(LoginExtraKeys.DEVICE), "")));
             }
         } catch (Exception ignored) {
             // 会话已失效时降级 AuthProvider
@@ -196,7 +228,7 @@ public class AuthTokenListener implements SaTokenListener {
                 // ignore
             }
         }
-        return new SessionSnapshot(tenantId, username, grantType);
+        return new SessionSnapshot(tenantId, username, grantType, clientId, clientType);
     }
 
     @Nullable
@@ -215,7 +247,11 @@ public class AuthTokenListener implements SaTokenListener {
     }
 
     private record SessionSnapshot(
-            @Nullable Long tenantId, @Nullable String username, @Nullable String grantType) {
+            @Nullable Long tenantId,
+            @Nullable String username,
+            @Nullable String grantType,
+            @Nullable String clientId,
+            @Nullable String clientType) {
     }
 
     @Nullable

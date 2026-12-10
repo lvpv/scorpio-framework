@@ -8,7 +8,8 @@ SaOAuth2DataLoader（库表客户端）
        ├─ qr_code       QrCodeGrantHandler（自定义）
        ├─ social        SocialGrantHandler（优先 SocialLoginService.requireBound）
        ├─ refresh_token RefreshTokenGrantHandler（新 Sa≡AT，旧票宽限）
-       ├─ authorization_code（官方）
+       ├─ device_code   DeviceCodeGrantHandler（RFC 8628；对外 URN，短名内部兼容）
+       ├─ authorization_code（官方 + PKCE）
        └─ /oauth2/client_token（凭证）
 ```
 
@@ -24,6 +25,42 @@ SaOAuth2DataLoader（库表客户端）
 | 刷新 | **新 Sa/AT 值**；旧票保留至自然过期 |
 | 登出/踢人 | 按 refresh_token 整组清理 |
 
+### OIDC / PKCE / Introspection（本模块增强）
+
+| 能力 | 说明 |
+|---|---|
+| id_token | scope 含 `oidc` 时签发；**RS256**（`ScorpioOidcScopeHandler`） |
+| JWKS | `GET /oauth2/jwks` |
+| Discovery | `GET /.well-known/openid-configuration` |
+| PKCE | 授权码绑定 `code_challenge`；换票校验 `code_verifier`（S256/plain） |
+| Introspect | `POST /oauth2/introspect`（RFC 7662，access_token） |
+| Device Code | `POST /oauth2/device_authorization` → 用户 `POST /oauth2/device/confirm` → 换票（Discovery 报 RFC URN；短名亦可） |
+| private_key_jwt | `client_assertion` + 客户端 `clientPublicKeyPem`（`ScorpioClientModel`） |
+| 密钥持久化 | `scorpio.oauth.oidc.key-store-dir` → `oidc-rsa.json` |
+| openid / unionid | 官方 ScopeHandler；openid 算法仍走 `SaOAuth2DataLoader` |
+
+配置：
+
+```yaml
+scorpio:
+  oauth:
+    enabled: true
+    oidc:
+      enabled: true
+      issuer: http://127.0.0.1:19102   # 空则按请求推导
+      id-token-timeout: 600
+      key-store-dir: ${user.home}/.scorpio/oauth-oidc
+    pkce:
+      enabled: true
+      required: false                 # true=强制公开客户端带 challenge
+    device:
+      enabled: true
+      code-timeout: 600
+      interval: 5
+```
+
+客户端签约需含 `openid` / `oidc`（及业务需要的 `profile` 等）；Device 管理端勾「设备码」即可（库内短名，运行时自动兼容 URN）；`private_key_jwt` 需登记公钥 PEM。
+
 ### AT/RT `extraData` 类型（`OauthTokenExtra`）
 
 | 键 | 类型 |
@@ -32,8 +69,6 @@ SaOAuth2DataLoader（库表客户端）
 | `tenantId` / `userId` | `Long` |
 | `rememberMe` | `Boolean` |
 
-写入必须按上表；读取走 `OauthTokenExtra` / `TokenSessionAttrs`（门闩 `AttrValues`）：缺省可空，类型不对直接失败（`Number→Long` 仅兼容反序列化）。
-
 ## 包
 
 | 包 | 职责 |
@@ -41,29 +76,17 @@ SaOAuth2DataLoader（库表客户端）
 | `constant` | 路径/参数、grant 名、授权页业务码 |
 | `grant` | 各 GrantTypeHandler |
 | `session` | `OauthSessionService` / `OauthRefreshContext` / `OauthTokenExtra` |
-| `endpoint` | 协议 HTTP；`getRedirectUri` → ActionResult |
+| `endpoint` | 协议 HTTP；OIDC discovery/JWKS；introspect |
+| `oidc` | RSA 密钥、Discovery、OidcScopeHandler |
+| `pkce` | PKCE 绑定与 DataGenerate 包装 |
 | `strategy` | 互通 + AT TTL 对齐 |
 | `client` | access/refresh 寿命、并发覆盖 |
 | `spi` | 验身、userinfo |
 | `config` | 装配 |
 
-## 授权页业务码（HTTP 200）
-
-| 码 | 前端 |
-|----|------|
-| `10010020001` AUTHORIZE_NEED_LOGIN | 跳统一登录 |
-| `10010020002` AUTHORIZE_NEED_CONFIRM | 确认授权 |
-| `200` + `data.redirectUri` | 跳回调 |
-
 ## 接入
 
 1. `scorpio.oauth.enabled=true`
-2. `SaOAuth2DataLoader` + 客户端 `allowGrantTypes` 含对应 grant
-3. 实现 `OauthUserAuthenticator`（含 `loadActiveUser`；社交绑定真源见下）
-4. 管理端/第三方均 `POST /oauth2/token`；辅助接口 `/auth/login-options`、`/auth/logout`、`/auth/access`
-
-### grant_type=social
-
-- 表单：`platform`、`social_user_id`（先由业务 `/social/*` 换码得到）
-- 已装配 `scorpio-framework-social`：`requireBound` + `loadActiveUser`
-- 未装配：回落 `authenticateSocial`
+2. `SaOAuth2DataLoader` + 客户端 `allowGrantTypes` / `contractScopes`（含 `oidc` 才发 id_token）
+3. 实现 `OauthUserAuthenticator`；可选 `OauthUserInfoLoader`（userinfo + id_token claims）
+4. 管理端/第三方均 `POST /oauth2/token`

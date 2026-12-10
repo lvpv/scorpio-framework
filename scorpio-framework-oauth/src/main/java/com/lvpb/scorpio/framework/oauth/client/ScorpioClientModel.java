@@ -29,6 +29,12 @@ public class ScorpioClientModel extends SaClientModel {
     @Nullable
     private Integer maxLoginCount;
 
+    /**
+     * 客户端公钥 PEM（SPKI，{@code BEGIN PUBLIC KEY}），用于 {@code private_key_jwt}。
+     */
+    @Nullable
+    private String clientPublicKeyPem;
+
     public @Nullable Boolean getConcurrent() {
         return concurrent;
     }
@@ -53,6 +59,15 @@ public class ScorpioClientModel extends SaClientModel {
 
     public ScorpioClientModel setMaxLoginCount(@Nullable Integer maxLoginCount) {
         this.maxLoginCount = maxLoginCount;
+        return this;
+    }
+
+    public @Nullable String getClientPublicKeyPem() {
+        return clientPublicKeyPem;
+    }
+
+    public ScorpioClientModel setClientPublicKeyPem(@Nullable String clientPublicKeyPem) {
+        this.clientPublicKeyPem = clientPublicKeyPem;
         return this;
     }
 }

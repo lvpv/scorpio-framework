@@ -31,6 +31,10 @@ public class AuthUserKickoutEvent extends DomainEvent {
     private String username;
     /** 登录方式标识（可空） */
     private String grantType;
+    /** OAuth/业务 clientId */
+    private String clientId;
+    /** 端类型 */
+    private String clientType;
     /** 来源 IP */
     private String ip;
     /** 请求 UA */
@@ -47,6 +51,8 @@ public class AuthUserKickoutEvent extends DomainEvent {
             @Nullable Long sessionTenantId,
             @Nullable String username,
             @Nullable String grantType,
+            @Nullable String clientId,
+            @Nullable String clientType,
             @Nullable String ip,
             @Nullable String userAgent,
             @Nullable String tokenValue) {
@@ -54,6 +60,8 @@ public class AuthUserKickoutEvent extends DomainEvent {
         this.sessionTenantId = sessionTenantId;
         this.username = username;
         this.grantType = grantType;
+        this.clientId = clientId;
+        this.clientType = clientType;
         this.ip = ip;
         this.userAgent = userAgent;
         this.tokenValue = tokenValue;

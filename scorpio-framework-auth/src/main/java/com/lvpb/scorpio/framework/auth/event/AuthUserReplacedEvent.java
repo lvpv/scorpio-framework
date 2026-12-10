@@ -24,6 +24,8 @@ public class AuthUserReplacedEvent extends DomainEvent {
     private Long sessionTenantId;
     private String username;
     private String grantType;
+    private String clientId;
+    private String clientType;
     private String ip;
     private String userAgent;
     private String tokenValue;
@@ -36,6 +38,8 @@ public class AuthUserReplacedEvent extends DomainEvent {
             @Nullable Long sessionTenantId,
             @Nullable String username,
             @Nullable String grantType,
+            @Nullable String clientId,
+            @Nullable String clientType,
             @Nullable String ip,
             @Nullable String userAgent,
             @Nullable String tokenValue) {
@@ -43,6 +47,8 @@ public class AuthUserReplacedEvent extends DomainEvent {
         this.sessionTenantId = sessionTenantId;
         this.username = username;
         this.grantType = grantType;
+        this.clientId = clientId;
+        this.clientType = clientType;
         this.ip = ip;
         this.userAgent = userAgent;
         this.tokenValue = tokenValue;

@@ -19,6 +19,10 @@ public final class OauthGrantTypes {
     public static final String QR_CODE = "qr_code";
     /** 自定义：社交 */
     public static final String SOCIAL = "social";
+    /** RFC 8628 Device Code（URN） */
+    public static final String DEVICE_CODE = "urn:ietf:params:oauth:grant-type:device_code";
+    /** Device Code 短名兼容 */
+    public static final String DEVICE_CODE_SHORT = "device_code";
 
     private OauthGrantTypes() {
     }

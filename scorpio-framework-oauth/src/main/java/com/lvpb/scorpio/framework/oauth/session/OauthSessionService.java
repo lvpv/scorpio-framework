@@ -13,6 +13,7 @@ import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.enums.ClientType;
 import com.lvpb.scorpio.framework.auth.session.AuthSession;
 import com.lvpb.scorpio.framework.auth.session.LoginIds;
+import com.lvpb.scorpio.framework.auth.session.SessionKeys;
 import com.lvpb.scorpio.framework.auth.session.SessionLoginRequest;
 import com.lvpb.scorpio.framework.auth.session.TokenSessionAttrs;
 import com.lvpb.scorpio.framework.oauth.client.OauthClientPolicy;
@@ -90,6 +91,8 @@ public class OauthSessionService {
         String username = OauthTokenExtra.username(extra);
         Long tenantId = OauthTokenExtra.tenantId(extra);
         boolean rememberMe = OauthTokenExtra.rememberMe(extra);
+        String loginIp = OauthTokenExtra.loginIp(extra);
+        Long loginTime = OauthTokenExtra.loginTime(extra);
         long accessSeconds = OauthClientPolicy.accessSeconds(clientId);
         // concurrent + 不共享 + 不顶号：保留同 refresh 下尚未过期的旧 AT
         authSession.login(new SessionLoginRequest(
@@ -97,7 +100,7 @@ public class OauthSessionService {
                 tenantId,
                 StrUtil.emptyToNull(clientId),
                 ClientType.ADMIN_WEB,
-                null,
+                loginIp,
                 null,
                 username,
                 OauthGrantTypes.REFRESH_TOKEN,
@@ -107,6 +110,7 @@ public class OauthSessionService {
                 accessSeconds,
                 null));
         writeRememberMe(rememberMe);
+        restoreLoginAuditAttrs(loginIp, loginTime);
         String token = StpUtil.getTokenValue();
         if (StrUtil.isBlank(token)) {
             throw new IllegalStateException("刷新建会话失败：无 token");
@@ -238,6 +242,8 @@ public class OauthSessionService {
         OauthTokenExtra.putClientId(extra, TokenSessionAttrs.clientId(session));
         OauthTokenExtra.putUserId(extra, TokenSessionAttrs.userId(session));
         OauthTokenExtra.putRememberMe(extra, TokenSessionAttrs.rememberMe(session));
+        OauthTokenExtra.putLoginIp(extra, readSessionLoginIp(session));
+        OauthTokenExtra.putLoginTime(extra, readSessionLoginTime(session));
         accessToken.extraData = extra;
     }
 
@@ -328,5 +334,44 @@ public class OauthSessionService {
         } catch (RuntimeException ignored) {
             // ignore
         }
+    }
+
+    /** refresh 换票后强制还原首次登录 IP/时间（覆盖 setByNull 回落值）。 */
+    private static void restoreLoginAuditAttrs(@Nullable String loginIp, @Nullable Long loginTime) {
+        try {
+            SaSession session = StpUtil.getTokenSession();
+            if (ObjectUtil.isNull(session)) {
+                return;
+            }
+            if (StrUtil.isNotBlank(loginIp)) {
+                session.set(SessionKeys.LOGIN_IP, loginIp.trim());
+            }
+            if (ObjectUtil.isNotNull(loginTime)) {
+                session.set(SessionKeys.LOGIN_TIME, loginTime);
+            }
+        } catch (RuntimeException ignored) {
+            // ignore
+        }
+    }
+
+    @Nullable
+    private static String readSessionLoginIp(@Nullable SaSession session) {
+        if (ObjectUtil.isNull(session)) {
+            return null;
+        }
+        Object value = session.get(SessionKeys.LOGIN_IP);
+        return ObjectUtil.isNull(value) ? null : StrUtil.trim(String.valueOf(value));
+    }
+
+    @Nullable
+    private static Long readSessionLoginTime(@Nullable SaSession session) {
+        if (ObjectUtil.isNull(session)) {
+            return null;
+        }
+        Object value = session.get(SessionKeys.LOGIN_TIME);
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        return null;
     }
 }
