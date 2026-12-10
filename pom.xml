@@ -35,8 +35,7 @@
         <module>scorpio-framework-trans</module>
         <module>scorpio-framework-social</module>
         <module>scorpio-framework-oauth</module>
-        <!-- auth 重建期暂挂：随 auth 能力回填再启 -->
-        <!-- <module>scorpio-framework-sso</module> -->
+        <module>scorpio-framework-sso</module>
         <module>scorpio-framework-open</module>
         <module>scorpio-framework-outbound</module>
         <module>scorpio-framework-websocket</module>

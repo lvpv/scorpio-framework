@@ -6,7 +6,7 @@ import cn.dev33.satoken.sso.processor.SaSsoClientProcessor;
 import cn.dev33.satoken.sso.template.SaSsoClientUtil;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.StrUtil;
-import com.lvpb.scorpio.framework.auth.config.ScorpioAuthProperties;
+import com.lvpb.scorpio.framework.auth.session.AuthSession;
 import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
@@ -15,7 +15,6 @@ import com.lvpb.scorpio.framework.sso.core.SsoClientTicketLogin;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -34,8 +33,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class SsoClientH5Endpoint {
 
+    private final ObjectProvider<AuthSession> authSessionProvider;
     private final ObjectProvider<AuthProvider> authProviderProvider;
-    private final ObjectProvider<ScorpioAuthProperties> authPropertiesProvider;
 
     @SaIgnore
     @RequestMapping("/sso/isLogin")
@@ -52,7 +51,7 @@ public class SsoClientH5Endpoint {
     @SaIgnore
     @RequestMapping("/sso/getSsoAuthUrl")
     public ActionResult<String> getSsoAuthUrl(
-            @RequestParam(value = "clientLoginUrl", required = false) @Nullable String clientLoginUrl) {
+            @RequestParam(value = "clientLoginUrl", required = false) String clientLoginUrl) {
         if (!StringUtils.hasText(clientLoginUrl)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "clientLoginUrl 不能为空", null);
         }
@@ -70,8 +69,8 @@ public class SsoClientH5Endpoint {
         SaCheckTicketResult ctr = SaSsoClientProcessor.instance.checkTicket(ticket);
         String token = SsoClientTicketLogin.login(
                 ctr,
-                authProviderProvider.getIfAvailable(),
-                authPropertiesProvider.getIfAvailable());
+                authSessionProvider.getIfAvailable(),
+                authProviderProvider.getIfAvailable());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("tokenValue", token);
         data.put("tokenName", StpUtil.getTokenName());

@@ -15,8 +15,9 @@ import java.util.List;
  * 官方注册表查询（getClientNotNull）——SPI 仅启动期消费，热更新属 backlog
  * （重新加载后调 addClient 覆盖即可）。</p>
  *
- * <p><b>必需红线</b>：{@code scorpio.sso.server.enabled=true} 且本 SPI 无实现
- * Bean → 启动失败（SSO_CLIENT_PROVIDER_REQUIRED）。</p>
+ * <p><b>双路线</b>：未实现本 SPI 时回退官方 {@code sa-token.sso-server.clients.*}；
+ * SPI 与 yml <strong>双空</strong> 且 {@code scorpio.sso.server.enabled=true} →
+ * 启动失败（{@code SSO_CLIENT_PROVIDER_REQUIRED}）。</p>
  *
  * @author lvpb
  */
