@@ -1,5 +1,6 @@
 package com.lvpb.scorpio.framework.sso.endpoint;
 
+import cn.dev33.satoken.annotation.SaIgnore;
 import cn.dev33.satoken.sso.processor.SaSsoClientProcessor;
 import cn.dev33.satoken.sso.processor.SaSsoServerProcessor;
 import cn.dev33.satoken.sso.util.SaSsoConsts;
@@ -26,8 +27,13 @@ import org.springframework.web.bind.annotation.RestController;
  * 角色组件（Strategy 桥/SPI 校验）按各自开关装配——见
  * {@code ScorpioSsoAutoConfiguration}。</p>
  *
+ * <p><b>未登录</b>：本端点 {@code @SaIgnore} + auth 内置 {@code /sso/**} 白名单，
+ * 避免全局 checkLogin 抢先吐 HTTP 401；未登录由 Server {@code notLoginView}
+ * （默认 {@link com.lvpb.scorpio.framework.sso.core.SsoNotLoginViews}）处理。</p>
+ *
  * @author lvpb
  */
+@SaIgnore
 @RestController
 public class SsoProtocolEndpoint {
 
