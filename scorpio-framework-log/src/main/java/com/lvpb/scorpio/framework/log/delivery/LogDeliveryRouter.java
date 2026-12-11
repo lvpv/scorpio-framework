@@ -66,7 +66,7 @@ public class LogDeliveryRouter {
      * @return 实际投递器（全空时 null——装配契约违约场景）
      */
     public LogDelivery route(LogDeliveryMode mode) {
-        LogDeliveryMode resolved = mode == LogDeliveryMode.DEFAULT ? defaultOperationMode : mode;
+        LogDeliveryMode resolved = LogDeliveryContract.resolveMode(mode, defaultOperationMode);
         LogDelivery delivery = deliveries.get(resolved);
         if (ObjectUtil.isNotNull(delivery)) {
             return delivery;
@@ -76,11 +76,7 @@ public class LogDeliveryRouter {
             log.warn("[scorpio][log] 投递模式 {} 无可用实现（mq 缺席？），降级 ASYNC——累计降级 {} 次",
                     resolved, count);
         }
-        LogDelivery fallback = deliveries.get(LogDeliveryMode.ASYNC);
-        if (ObjectUtil.isNotNull(fallback)) {
-            return fallback;
-        }
-        return deliveries.values().stream().findFirst().orElse(null);
+        return LogDeliveryContract.selectFallback(deliveries);
     }
 
     /**

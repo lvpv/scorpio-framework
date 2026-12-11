@@ -33,12 +33,11 @@ import java.util.List;
  * ——与三段子开关（operation/login/security）形成两层结构，模块级 opt-out
  * 可达（能力按独立开关分档宪法）。</p>
  *
- * <p><b>Store 缺席防线</b>（S-Degrade 家族）：log 的存在意义是写存储——
- * 核心件（投递器/切面/监听器/LogService）全部 {@code @ConditionalOnBean(LogStore)}
- * 挂防线，Store 缺席时零装配 + WARN（审计是增强非必需，不炸启动——与
- * websocket 认证器缺席同族；编程式调用由调用方感知）。Store Bean 由
- * 业务或 system 官方 mybatis 实现注册（业务 Bean 恒优先——注册于用户
- * 配置期，恒先于 AutoConfiguration 处理，条件判定可靠）。</p>
+ * <p><b>Store 缺席防线</b>（S-Degrade / FD-1）：核心件仍
+ * {@code @ConditionalOnBean(LogStore)}；无业务 Store 时由
+ * {@link Slf4jLogStoreAutoConfiguration} 先装 {@code Slf4jLogStore}
+ * （结构化日志降级 + WARN，不落库、不炸启动）。业务/system 官方
+ * MyBatis Store 用 {@code @ConditionalOnMissingBean} 覆盖降级实现。</p>
  *
  * <p><b>三段条件装配</b>：切面随 operation.enabled / 监听器随 login.enabled
  * + auth 在场（@ConditionalOnClass）/ LogService 随 security.enabled——
