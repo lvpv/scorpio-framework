@@ -10,6 +10,7 @@ import com.lvpb.scorpio.framework.log.constant.LogConstants;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.InaccessibleObjectException;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collection;
@@ -139,7 +140,27 @@ public final class LogMasker {
         if (value instanceof String || value instanceof Number || value instanceof Boolean) {
             return value;
         }
+        if (isOpaquePayload(value)) {
+            return "<" + value.getClass().getSimpleName() + ">";
+        }
         return normalizePojo(value);
+    }
+
+    /**
+     * Multipart/流/文件等不可反射展开——JDK 21 下 setAccessible 会炸模块边界。
+     */
+    private static boolean isOpaquePayload(Object value) {
+        if (value instanceof byte[] || value instanceof java.io.InputStream
+                || value instanceof java.io.OutputStream || value instanceof java.io.Reader
+                || value instanceof java.io.Writer || value instanceof java.io.File
+                || value instanceof java.nio.file.Path) {
+            return true;
+        }
+        String name = value.getClass().getName();
+        return name.startsWith("org.springframework.web.multipart.")
+                || name.startsWith("org.springframework.core.io.")
+                || name.startsWith("jakarta.servlet.")
+                || name.startsWith("javax.servlet.");
     }
 
     private static Object normalizePojo(Object value) {
@@ -166,6 +187,10 @@ public final class LogMasker {
                 try {
                     field.setAccessible(true);
                     Object fieldValue = field.get(value);
+                    if (ObjectUtil.isNotNull(fieldValue) && isOpaquePayload(fieldValue)) {
+                        map.put(field.getName(), "<" + fieldValue.getClass().getSimpleName() + ">");
+                        continue;
+                    }
                     MaskType byFieldName = resolveNameMaskType(field.getName());
                     if (maskFields.containsKey(field.getName()) && fieldValue instanceof String text) {
                         map.put(field.getName(), applyMaskType(maskFields.get(field.getName()), text));
@@ -176,8 +201,8 @@ public final class LogMasker {
                     } else {
                         map.put(field.getName(), normalize(fieldValue));
                     }
-                } catch (IllegalAccessException ignored) {
-                    // 脱敏尽力而为
+                } catch (IllegalAccessException | InaccessibleObjectException ignored) {
+                    // 脱敏尽力而为（含 JDK 模块不可访问字段）
                 }
             }
             current = current.getSuperclass();

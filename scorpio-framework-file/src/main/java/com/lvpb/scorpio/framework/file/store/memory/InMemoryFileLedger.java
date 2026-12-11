@@ -29,7 +29,7 @@ public class InMemoryFileLedger implements StorageConfigStore, FileMetadataStore
     private final AtomicLong ids = new AtomicLong(1);
     private final StorageConfig localDefault = new StorageConfig(
             1L, 0L, "local-default", StorageConfig.TYPE_LOCAL, true, true,
-            null, null, null, "local", null, null, null, false, null, null, 0);
+            null, null, null, "local", null, "./data/file", null, false, null, null, 0);
     private final ConcurrentHashMap<String, FileMetadata> files = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, FileUsage> usages = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, FileUploadSession> sessions = new ConcurrentHashMap<>();
