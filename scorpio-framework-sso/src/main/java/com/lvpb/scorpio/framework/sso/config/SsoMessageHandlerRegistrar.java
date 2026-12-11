@@ -6,7 +6,6 @@ import cn.dev33.satoken.sso.processor.SaSsoClientProcessor;
 import cn.dev33.satoken.sso.processor.SaSsoServerProcessor;
 import cn.dev33.satoken.sso.template.SaSsoTemplate;
 import cn.dev33.satoken.sso.util.SaSsoConsts;
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.sso.constant.SsoConstants;
 import com.lvpb.scorpio.framework.sso.spi.SsoMessageHandler;
@@ -14,13 +13,15 @@ import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.core.Ordered;
 
 /**
  * 将业务 {@link SsoMessageHandler} 注册进官方 messageHolder。
  *
- * <p>官方保留类型（signout / logoutCall / checkTicket）禁止被 SPI 覆盖。</p>
+ * <p>官方保留类型（signout / logoutCall / checkTicket）禁止被 SPI 覆盖。
+ * 在 {@link #afterSingletonsInstantiated()} 再收集 Bean，避免构造期漏掉后装的样例 Handler。</p>
  *
  * @author lvpb
  * @since 2026-12-11
@@ -34,18 +35,21 @@ public class SsoMessageHandlerRegistrar implements SmartInitializingSingleton, O
             SaSsoConsts.MESSAGE_LOGOUT_CALL,
             SaSsoConsts.MESSAGE_CHECK_TICKET);
 
-    private final List<SsoMessageHandler> handlers;
+    private final ObjectProvider<SsoMessageHandler> handlers;
     private final ScorpioSsoProperties properties;
 
     @Override
     public void afterSingletonsInstantiated() {
-        if (CollUtil.isEmpty(handlers)) {
+        List<SsoMessageHandler> list = handlers.orderedStream().toList();
+        if (list.isEmpty()) {
+            log.info("{} 无自定义消息处理器（可实现 SsoMessageHandler 或开启 sample-handlers）",
+                    SsoConstants.LOG_PREFIX);
             return;
         }
         boolean serverOn = properties.getServer().isEnabled();
         boolean clientOn = properties.getClient().isEnabled();
         int registered = 0;
-        for (SsoMessageHandler handler : handlers) {
+        for (SsoMessageHandler handler : list) {
             if (handler == null || StrUtil.isBlank(handler.type())) {
                 continue;
             }
@@ -65,7 +69,7 @@ public class SsoMessageHandlerRegistrar implements SmartInitializingSingleton, O
             }
         }
         log.info("{} 自定义消息处理器已注册: handlers={}, slots={}",
-                SsoConstants.LOG_PREFIX, handlers.size(), registered);
+                SsoConstants.LOG_PREFIX, list.size(), registered);
     }
 
     private static SaSsoMessageHandle adapt(SsoMessageHandler handler, String type) {
