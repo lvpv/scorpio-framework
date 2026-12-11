@@ -14,6 +14,7 @@ import com.lvpb.scorpio.framework.sso.endpoint.SsoClientH5Endpoint;
 import com.lvpb.scorpio.framework.sso.endpoint.SsoProtocolEndpoint;
 import com.lvpb.scorpio.framework.sso.exception.SsoExceptionAdvice;
 import com.lvpb.scorpio.framework.sso.exception.SsoReason;
+import com.lvpb.scorpio.framework.sso.sample.PermRefreshSsoMessageHandler;
 import com.lvpb.scorpio.framework.sso.spi.SsoClientProvider;
 import com.lvpb.scorpio.framework.sso.spi.SsoMessageHandler;
 import java.util.List;
@@ -166,6 +167,19 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
             @NonNull ScorpioSsoProperties properties) {
         List<SsoMessageHandler> list = handlers.orderedStream().toList();
         return new SsoMessageHandlerRegistrar(list, properties);
+    }
+
+    /**
+     * 样例：{@code permRefresh} Client 处理器（可 {@code scorpio.sso.sample-handlers-enabled=false} 关闭）。
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnProperty(prefix = "scorpio.sso", name = "sample-handlers-enabled",
+            havingValue = "true", matchIfMissing = true)
+    @ConditionalOnProperty(prefix = "scorpio.sso.client", name = "enabled", havingValue = "true")
+    public PermRefreshSsoMessageHandler permRefreshSsoMessageHandler(
+            @NonNull ObjectProvider<AuthSession> authSessionProvider) {
+        return new PermRefreshSsoMessageHandler(authSessionProvider);
     }
 
     @Override

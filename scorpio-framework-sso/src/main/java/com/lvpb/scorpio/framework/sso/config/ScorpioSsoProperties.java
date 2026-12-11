@@ -37,6 +37,12 @@ public class ScorpioSsoProperties {
      */
     private boolean h5EndpointEnabled = true;
 
+    /**
+     * 是否装配内置业务消息样例（如 {@code permRefresh} Client 处理器）。
+     * 默认 true；生产可关，或自行实现 {@code SsoMessageHandler}。
+     */
+    private boolean sampleHandlersEnabled = true;
+
     private Server server = new Server();
 
     private Client client = new Client();

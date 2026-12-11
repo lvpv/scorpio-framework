@@ -26,6 +26,12 @@
       "defaultValue": true
     },
     {
+      "name": "scorpio.sso.sample-handlers-enabled",
+      "type": "java.lang.Boolean",
+      "description": "是否装配内置业务消息样例（permRefresh）；client 开启时默认 true。",
+      "defaultValue": true
+    },
+    {
       "name": "scorpio.sso.server.enabled",
       "type": "java.lang.Boolean",
       "description": "认证中心角色。",

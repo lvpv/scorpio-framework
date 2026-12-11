@@ -4,8 +4,8 @@ import cn.dev33.satoken.sso.processor.SaSsoServerProcessor;
 import cn.dev33.satoken.sso.strategy.SaSsoServerStrategy;
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
-import com.lvpb.scorpio.framework.core.util.JsonUtils;
 import com.lvpb.scorpio.framework.sso.constant.SsoConstants;
+import com.lvpb.scorpio.framework.sso.core.SsoNotLoginViews;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -13,7 +13,8 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <p>对齐 oauth：框架<strong>不</strong>验密、不编排登录路径；业务（或合一 IdP 的 OAuth）
  * 先建会话，再走 {@code /sso/auth} 发票。{@code doLoginHandle} /
- * {@code notLoginView} 均为公开字段，业务 {@code @PostConstruct} 可整体覆写。</p>
+ * {@code notLoginView} 均为公开字段，业务 {@code @PostConstruct} 可整体覆写
+ * （例：IdP Cookie 形态改为 302 登录页）。</p>
  *
  * @author lvpb
  */
@@ -28,11 +29,10 @@ public class SaSsoServerStrategyConfigurer {
                 CoreExceptionCode.UNAUTHORIZED.code(),
                 "请先完成业务登录（合一 IdP 走 OAuth /oauth2/token），再访问 /sso/auth");
 
-        // 前后端分离默认 JSON（业务可覆写为 H5 登录页）
-        strategy.notLoginView = () -> JsonUtils.toJson(
-                ActionResult.error(CoreExceptionCode.UNAUTHORIZED));
+        // 前后端分离默认协议 JSON（带 data.ssoNotLogin；业务可覆写为 302）
+        strategy.notLoginView = SsoNotLoginViews::json;
 
-        log.info("{} Server Strategy 已装配（doLoginHandle=需先登录，notLoginView=JSON）",
+        log.info("{} Server Strategy 已装配（doLoginHandle=需先登录，notLoginView=协议 JSON）",
                 SsoConstants.LOG_PREFIX);
     }
 }
