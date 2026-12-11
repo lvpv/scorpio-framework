@@ -41,8 +41,9 @@ import java.util.List;
  *
  * <p><b>对外 SPI 清单</b>：ObjectStorage（S-Default local+业务 s3 Bean）/ FileAccessPolicy
  * （S-Degrade——BUSINESS 态业务注册）/ FileOwnerResolver（S-Degrade——缺省 USER）/
- * FileScanner（S-Degrade——默认 no-op）/ 五 Store（B-5-3 削面——纯 SPI，
- * 实现归能力中心，缺席时启动防线 FILE_STORE_REQUIRED 显式失败）。</p>
+ * FileScanner（S-Degrade——默认 no-op）/ 五 Store（B-5-3 削面——纯 SPI；
+ * 业务未提供时由 {@link InMemoryFileLedger} 进程内兜底；部分提供则启动失败
+ * {@code FILE_STORE_REQUIRED}）。</p>
  *
  * <p><b>启动防线</b>：默认配置的 s3 类型但 AWS SDK 缺席 → 启动失败指引
  * （FILE_S3_SDK_REQUIRED——Q10）；simple-mode 自知明示；清理轻线程四件启动。</p>
@@ -192,29 +193,33 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
     }
 
     /**
-     * 业务未提供五 Store 时的进程内默认。能力中心 JDBC 实现在场则本 Bean 不注册。
+     * 业务未提供任一五 Store 时的进程内默认（FR-2 / X4）。
+     * 五类型均缺席才注册；业务只给部分 → 本 Bean 不注册 → 启动收口
+     * {@code FILE_STORE_REQUIRED}（禁止半套内存+半套 JDBC）。
      *
      * @return 内存台账
      */
     @Bean
-    @ConditionalOnMissingBean(StorageConfigStore.class)
+    @ConditionalOnMissingBean({
+            StorageConfigStore.class,
+            FileMetadataStore.class,
+            FileUsageStore.class,
+            FileDownloadLogStore.class,
+            FileUploadSessionStore.class
+    })
     public InMemoryFileLedger inMemoryFileLedger() {
-        log.warn("[scorpio-file] 未发现业务 StorageConfigStore，使用进程内台账（重启即丢）");
+        log.warn("[scorpio-file] 未发现业务五 Store，使用进程内台账（重启即丢）");
         return new InMemoryFileLedger();
     }
 
     /**
-     * 官方 Mybatis Store 域已整删（B-5-3 削面）。缺省由 {@link InMemoryFileLedger} 兜底，
-     * 五 Store 仍缺任一则启动失败。
-     */
-
-    /**
-     * 启动收口：Store 防线（B-5-3——五 Store 任一缺席 → FILE_STORE_REQUIRED）→ S3 防线
+     * 启动收口：Store 防线（五 Store 任一缺席 → FILE_STORE_REQUIRED；
+     * 缺省由 {@link InMemoryFileLedger} 齐备）→ S3 防线
      * （默认配置 s3 但 SDK 缺席→失败）→ 清理轻线程 → 自知。
      */
     @Override
     public void afterSingletonsInstantiated() {
-        // B-5-3 防线：五 Store 纯 SPI 化后不再有官方实现兜底——任一缺席即显式失败
+        // 五 Store 防线：内存兜底或能力中心全套——缺一即显式失败
         StorageConfigStore configStore = applicationContext.getBeanProvider(StorageConfigStore.class).getIfAvailable();
         FileMetadataStore metadataStore = applicationContext.getBeanProvider(FileMetadataStore.class).getIfAvailable();
         FileUsageStore usageStore = applicationContext.getBeanProvider(FileUsageStore.class).getIfAvailable();
