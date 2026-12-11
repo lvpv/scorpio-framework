@@ -17,7 +17,6 @@ import com.lvpb.scorpio.framework.sso.exception.SsoReason;
 import com.lvpb.scorpio.framework.sso.sample.PermRefreshSsoMessageHandler;
 import com.lvpb.scorpio.framework.sso.spi.SsoClientProvider;
 import com.lvpb.scorpio.framework.sso.spi.SsoMessageHandler;
-import java.util.List;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -165,8 +164,7 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
     public SsoMessageHandlerRegistrar ssoMessageHandlerRegistrar(
             @NonNull ObjectProvider<SsoMessageHandler> handlers,
             @NonNull ScorpioSsoProperties properties) {
-        List<SsoMessageHandler> list = handlers.orderedStream().toList();
-        return new SsoMessageHandlerRegistrar(list, properties);
+        return new SsoMessageHandlerRegistrar(handlers, properties);
     }
 
     /**
