@@ -5,6 +5,7 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.file.constant.FileConstants;
 import com.lvpb.scorpio.framework.file.exception.FileReason;
+import com.lvpb.scorpio.framework.file.security.FilePathContract;
 import com.lvpb.scorpio.framework.file.spi.ObjectStorage;
 import com.lvpb.scorpio.framework.file.store.StorageConfig;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
@@ -168,11 +169,7 @@ public class LocalObjectStorage implements ObjectStorage {
      * 安全路径解析（objectKey 归一化防穿越——系统生成键之外的防御纵深）。
      */
     private Path resolveSecure(String bucket, String objectKey) {
-        Path resolved = basePath.resolve(bucket).resolve(objectKey).normalize();
-        if (!resolved.startsWith(basePath)) {
-            throw new FrameworkException(FileReason.FILE_NAME_INVALID);
-        }
-        return resolved;
+        return FilePathContract.resolveSecure(basePath, bucket, objectKey);
     }
 
     private Path multipartDir(String uploadId) {

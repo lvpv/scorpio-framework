@@ -49,8 +49,9 @@ public class FileValidator {
         }
         // basename 剥离（跨平台分隔符——../、/、\ 全处理）
         String basename = FileUtil.getName(originalName.replace("\\", "/"));
-        // 空文件名（纯路径形态如 "../"）与再包含分隔符的残余——拒
-        if (StrUtil.isBlank(basename) || basename.contains("/") || basename.contains("\\")) {
+        // 空文件名 / `.` / `..` / 再含分隔符残余——拒
+        if (StrUtil.isBlank(basename) || ".".equals(basename) || "..".equals(basename)
+                || basename.contains("/") || basename.contains("\\")) {
             throw new FrameworkException(FileReason.FILE_NAME_INVALID);
         }
         // 控制字符与空字节
