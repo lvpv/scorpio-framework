@@ -149,7 +149,7 @@ public class AuthSession {
         Long protocolTenantId = tenantSemanticEnabled
                 ? ObjectUtil.defaultIfNull(request.tenantId(), TenantContext.getTenantId())
                 : null;
-        return new SessionToken(StpUtil.getTokenValue(), userId, protocolTenantId, request.payload());
+        return buildSessionToken(userId, protocolTenantId, request.payload(), param.getTimeout());
     }
 
     /** 注销当前会话。 */
@@ -278,7 +278,7 @@ public class AuthSession {
         }
 
         Long protocolTenantId = tenantSemanticEnabled ? newTenantId : null;
-        return new SessionToken(StpUtil.getTokenValue(), userId, protocolTenantId, null);
+        return buildSessionToken(userId, protocolTenantId, null, StpUtil.getTokenTimeout());
     }
 
     // ---------- 在线 / 会话查询（官方 StpUtil 薄封装）----------
@@ -450,6 +450,22 @@ public class AuthSession {
                 new HashSet<>(authProvider.findPermissions(userId)));
         saSession.set(StpInterfaceImpl.SESSION_ROLE_KEY,
                 new HashSet<>(authProvider.findRoles(userId)));
+    }
+
+    private SessionToken buildSessionToken(
+            @NonNull Long userId,
+            @Nullable Long tenantId,
+            @Nullable Object payload,
+            long expiresInSeconds) {
+        var cfg = SaManager.getConfig();
+        return new SessionToken(
+                StpUtil.getTokenValue(),
+                cfg.getTokenName(),
+                StrUtil.nullToEmpty(cfg.getTokenPrefix()),
+                expiresInSeconds,
+                userId,
+                tenantId,
+                payload);
     }
 
     @Nullable

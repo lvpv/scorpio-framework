@@ -7,6 +7,7 @@ import cn.dev33.satoken.oauth2.data.resolver.SaOAuth2DataResolver;
 import cn.dev33.satoken.oauth2.granttype.handler.SaOAuth2GrantTypeHandlerInterface;
 import cn.dev33.satoken.oauth2.strategy.SaOAuth2Strategy;
 import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.auth.satoken.SaTokenConfigCustomizer;
 import com.lvpb.scorpio.framework.auth.session.AuthSession;
 import com.lvpb.scorpio.framework.auth.spi.path.ExcludePathContributor;
 import com.lvpb.scorpio.framework.oauth.client.AssertionAwareDataResolver;
@@ -60,6 +61,15 @@ import org.springframework.context.annotation.Bean;
 @ConditionalOnProperty(prefix = "scorpio.oauth", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ScorpioOauthProperties.class)
 public class ScorpioOauthAutoConfiguration {
+
+    /**
+     * 双票：强制 access 绝对寿命语义下 {@code autoRenew=false}（高于 yml）。
+     */
+    @Bean
+    @ConditionalOnMissingBean(OauthAuthSettingsOverlay.class)
+    public SaTokenConfigCustomizer oauthAuthSettingsOverlay() {
+        return new OauthAuthSettingsOverlay();
+    }
 
     @Bean
     @ConditionalOnBean(AuthSession.class)

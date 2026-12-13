@@ -15,6 +15,11 @@ SaOAuth2DataLoader（库表客户端）
 
 一套票：access_token = Sa-Token 会话 token（Strategy 互通）。
 
+### 与 auth 配置面
+
+启用本模块（`scorpio.oauth.enabled=true`）时，`OauthAuthSettingsOverlay` 强制 `autoRenew=false`（高于 yml）。  
+仅 auth 进程不引入本模块则保持官方默认可配。详见 `scorpio-framework-auth` README 使用矩阵。
+
 ### 会话模型（Sa≡AT）
 
 | 概念 | 规则 |

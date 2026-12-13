@@ -4,31 +4,35 @@ import cn.dev33.satoken.config.SaTokenConfig;
 import cn.dev33.satoken.strategy.SaStrategy;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.auth.config.ScorpioAuthProperties;
 import com.lvpb.scorpio.framework.auth.spi.satoken.AuthConfig;
 import com.lvpb.scorpio.framework.auth.spi.satoken.AuthConfigProvider;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationContext;
 
 /**
- * Sa-Token 可运营设置管理器（对齐官方配置模型）。
+ * Sa-Token 可运营设置管理器（官方唯一 Config 上的方式二合并 + DB SPI）。
  *
  * <ul>
- *   <li>静态基线：由 {@code @Bean @Primary SaTokenConfig} 提供（官方方式 2）</li>
- *   <li>DB 动态：{@link SaStrategy#setGetSaTokenConfig} 返回本管理器持有的配置实例
- *       （官方 DB 动态方案）；策略内不调用 {@code SaManager.getConfig()}</li>
- *   <li>热刷只改动态项；tokenName/prefix 仅落库，标 restartRequired</li>
+ *   <li>静态：官方 {@code SaTokenConfig} Bean（{@code sa-token.*} 已绑定）+
+ *       {@link SaTokenConfigCustomizer} 就地改</li>
+ *   <li>DB：{@link SaStrategy#setGetSaTokenConfig} 返回同一实例；策略内不调
+ *       {@code SaManager.getConfig()}</li>
+ *   <li>热刷只改 SPI 动态 5 项；tokenName/prefix 仅 bootstrap；不重放 Customizer、
+ *       不冲掉 oauth 覆盖的 {@code autoRenew}</li>
  * </ul>
  *
  * @author lvpb
  * @since 2026-12-03
  */
 @Slf4j
-@RequiredArgsConstructor
 public class SaTokenSettingsManager {
 
     /** 重启生效字段 */
@@ -37,17 +41,35 @@ public class SaTokenSettingsManager {
     /** 重启生效字段 */
     public static final String FIELD_TOKEN_PREFIX = "tokenPrefix";
 
-    /** 框架基线：请求头名 */
+    /** 产品钉死：请求头名 */
     public static final String BASELINE_TOKEN_NAME = "Authorization";
 
-    /** 框架基线：前缀 */
+    /** 产品钉死：前缀 */
     public static final String BASELINE_TOKEN_PREFIX = "Bearer";
 
-    /** SPI（可空） */
     private final ObjectProvider<AuthConfigProvider> provider;
 
-    /** 当前生效配置（与 @Primary Bean 同一实例；SaStrategy 始终返回它） */
+    private final ObjectProvider<SaTokenConfigCustomizer> customizers;
+
+    private final ApplicationContext applicationContext;
+
+    private final ScorpioAuthProperties authProperties;
+
+    /** 官方唯一配置实例（yml 已绑；Customizer / SPI 就地改） */
     private final SaTokenConfig active;
+
+    public SaTokenSettingsManager(
+            ObjectProvider<AuthConfigProvider> provider,
+            ObjectProvider<SaTokenConfigCustomizer> customizers,
+            ApplicationContext applicationContext,
+            ScorpioAuthProperties authProperties,
+            SaTokenConfig active) {
+        this.provider = provider;
+        this.customizers = customizers;
+        this.applicationContext = applicationContext;
+        this.authProperties = authProperties;
+        this.active = active;
+    }
 
     /**
      * @param field 字段名
@@ -63,42 +85,22 @@ public class SaTokenSettingsManager {
     }
 
     /**
-     * 构建框架基线 {@link SaTokenConfig}（供 {@code @Bean @Primary} 使用）。
-     *
-     * @return 基线配置
-     */
-    public static SaTokenConfig createBaselineConfig() {
-        SaTokenConfig config = new SaTokenConfig();
-        config.setTokenName(BASELINE_TOKEN_NAME);
-        config.setTokenPrefix(BASELINE_TOKEN_PREFIX);
-        config.setIsReadHeader(true);
-        config.setIsReadCookie(false);
-        config.setIsReadBody(false);
-        config.setTimeout(30 * 24 * 60 * 60L);
-        config.setActiveTimeout(-1);
-        config.setDynamicActiveTimeout(true);
-        // 双 Token：access 绝对寿命，禁止访问接口时滑动续期
-        config.setAutoRenew(false);
-        config.setIsConcurrent(false);
-        config.setIsShare(true);
-        config.setTokenStyle("uuid");
-        config.setIsLog(false);
-        return config;
-    }
-
-    /**
-     * 启动安装：SPI bootstrap + 注册官方 {@code getSaTokenConfig} 策略。
+     * 启动安装：断言单实例 → Customizer → 设备 active 兜底 → SPI bootstrap → 策略。
      */
     public void install() {
+        assertSingleSaTokenConfig();
+        runCustomizers();
+        ensureDynamicActiveTimeoutForDeviceMatrix();
         applyBootstrap(loadOrNull());
-        // 官方 DB 动态：每次 getConfig() 走策略；禁止策略内再调 SaManager.getConfig()
         SaStrategy.instance.setGetSaTokenConfig(() -> active);
-        log.info("[scorpio][auth] SaStrategy.getSaTokenConfig 已安装（SPI={}）",
-                ObjectUtil.isNotNull(provider.getIfAvailable()));
+        log.info("[scorpio][auth] SaStrategy.getSaTokenConfig 已安装（SPI={}, customizers={}, autoRenew={}）",
+                ObjectUtil.isNotNull(provider.getIfAvailable()),
+                customizers.stream().count(),
+                active.getAutoRenew());
     }
 
     /**
-     * 热刷新（仅动态项）。
+     * 热刷新（仅 SPI 动态项；不重放 Customizer / 钉死 / oauth 覆盖）。
      *
      * @return 结果
      */
@@ -157,7 +159,7 @@ public class SaTokenSettingsManager {
     }
 
     /**
-     * @return 当前生效快照
+     * @return 当前生效 SPI 快照
      */
     public AuthConfig current() {
         return new AuthConfig(
@@ -168,6 +170,44 @@ public class SaTokenSettingsManager {
                 active.getIsConcurrent(),
                 active.getIsShare(),
                 active.getMaxLoginCount());
+    }
+
+    /** 测试/诊断：当前 Config 实例。 */
+    public SaTokenConfig activeConfig() {
+        return active;
+    }
+
+    private void assertSingleSaTokenConfig() {
+        String[] names = applicationContext.getBeanNamesForType(SaTokenConfig.class);
+        if (names.length != 1) {
+            throw new IllegalStateException(
+                    "[scorpio][auth] 容器内 SaTokenConfig 必须恰好 1 个（官方 properties Bean），实际="
+                            + names.length + " " + String.join(",", names));
+        }
+    }
+
+    private void runCustomizers() {
+        List<SaTokenConfigCustomizer> ordered = new ArrayList<>();
+        customizers.orderedStream()
+                .sorted(Comparator.comparingInt(SaTokenConfigCustomizer::getOrder))
+                .forEach(ordered::add);
+        for (SaTokenConfigCustomizer customizer : ordered) {
+            customizer.customize(active);
+            log.info("[scorpio][auth] SaTokenConfigCustomizer 已应用: {} order={}",
+                    customizer.getClass().getSimpleName(), customizer.getOrder());
+        }
+    }
+
+    private void ensureDynamicActiveTimeoutForDeviceMatrix() {
+        Map<String, ScorpioAuthProperties.DeviceTimeout> matrix = authProperties.getTimeout();
+        if (matrix == null || matrix.isEmpty()) {
+            return;
+        }
+        boolean needDynamic = matrix.values().stream().anyMatch(d -> d != null && d.getActive() > 0);
+        if (needDynamic && !Boolean.TRUE.equals(active.getDynamicActiveTimeout())) {
+            active.setDynamicActiveTimeout(true);
+            log.info("[scorpio][auth] 设备矩阵含 active>0，已强制 dynamicActiveTimeout=true");
+        }
     }
 
     private @Nullable AuthConfig loadOrNull() {
@@ -233,7 +273,7 @@ public class SaTokenSettingsManager {
     private void logApplied(String phase) {
         log.info("[scorpio][auth] Sa-Token 设置已应用({})→SaTokenConfig: tokenName={}, prefix={}, "
                         + "timeout={}, activeTimeout={}, concurrent={}, share={}, maxLoginCount={}, "
-                        + "dynamicActiveTimeout={}",
+                        + "dynamicActiveTimeout={}, autoRenew={}",
                 phase,
                 active.getTokenName(),
                 active.getTokenPrefix(),
@@ -242,6 +282,7 @@ public class SaTokenSettingsManager {
                 active.getIsConcurrent(),
                 active.getIsShare(),
                 active.getMaxLoginCount(),
-                active.getDynamicActiveTimeout());
+                active.getDynamicActiveTimeout(),
+                active.getAutoRenew());
     }
 }

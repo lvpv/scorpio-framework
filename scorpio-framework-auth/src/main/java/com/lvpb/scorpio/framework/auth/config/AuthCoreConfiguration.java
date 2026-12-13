@@ -5,6 +5,8 @@ import cn.dev33.satoken.listener.SaTokenListener;
 import cn.dev33.satoken.stp.StpInterface;
 import com.lvpb.scorpio.framework.auth.apikey.ApiKeyDataConfiguration;
 import com.lvpb.scorpio.framework.auth.listener.AuthTokenListener;
+import com.lvpb.scorpio.framework.auth.satoken.SaTokenConfigCustomizer;
+import com.lvpb.scorpio.framework.auth.satoken.SaTokenProductDefaults;
 import com.lvpb.scorpio.framework.auth.satoken.SaTokenSettingsManager;
 import com.lvpb.scorpio.framework.auth.satoken.StpInterfaceImpl;
 import com.lvpb.scorpio.framework.auth.session.AuthSession;
@@ -16,14 +18,17 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Primary;
 import org.springframework.core.env.Environment;
 
 /**
- * 会话核心：SaTokenConfig / Settings / StpInterface / AuthSession / Listener / ApiKey 桥。
+ * 会话核心：官方 {@link SaTokenConfig} 上的方式二合并 / Settings / StpInterface / AuthSession。
+ *
+ * <p>不再注册第二颗 {@code SaTokenConfig}；产品默认经 {@link SaTokenProductDefaults} 就地改
+ * 官方 properties Bean。</p>
  *
  * @author lvpb
  * @since 2026-12-04
@@ -33,17 +38,21 @@ import org.springframework.core.env.Environment;
 public class AuthCoreConfiguration {
 
     @Bean
-    @Primary
-    public SaTokenConfig scorpioSaTokenConfig() {
-        return SaTokenSettingsManager.createBaselineConfig();
+    @ConditionalOnMissingBean(SaTokenProductDefaults.class)
+    public SaTokenProductDefaults saTokenProductDefaults(Environment environment) {
+        return new SaTokenProductDefaults(environment);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public SaTokenSettingsManager saTokenSettingsManager(
             ObjectProvider<AuthConfigProvider> settingsProvider,
+            ObjectProvider<SaTokenConfigCustomizer> customizers,
+            ApplicationContext applicationContext,
+            ScorpioAuthProperties authProperties,
             SaTokenConfig saTokenConfig) {
-        return new SaTokenSettingsManager(settingsProvider, saTokenConfig);
+        return new SaTokenSettingsManager(
+                settingsProvider, customizers, applicationContext, authProperties, saTokenConfig);
     }
 
     @Bean
