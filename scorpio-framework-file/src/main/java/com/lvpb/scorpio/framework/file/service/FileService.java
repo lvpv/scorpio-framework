@@ -4,350 +4,674 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
+import com.lvpb.scorpio.framework.core.context.TraceContext;
 import com.lvpb.scorpio.framework.core.context.UserContext;
+import com.lvpb.scorpio.framework.core.context.UserInfo;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.crypto.persistence.VersionedPersistentCryptoService;
 import com.lvpb.scorpio.framework.file.config.ScorpioFileProperties;
+import com.lvpb.scorpio.framework.file.constant.FileConstants;
 import com.lvpb.scorpio.framework.file.exception.FileReason;
 import com.lvpb.scorpio.framework.file.security.FileDigests;
-import com.lvpb.scorpio.framework.file.storage.LocalObjectStorage;
-import com.lvpb.scorpio.framework.file.storage.S3ObjectStorage;
 import com.lvpb.scorpio.framework.file.security.FileValidator;
+import com.lvpb.scorpio.framework.file.spi.AttachedAccessCallback;
+import com.lvpb.scorpio.framework.file.spi.CdnPurge;
 import com.lvpb.scorpio.framework.file.spi.FileAccessContext;
-import com.lvpb.scorpio.framework.file.spi.FileAccessPolicy;
-import com.lvpb.scorpio.framework.file.spi.FileOwnerResolver;
+import com.lvpb.scorpio.framework.file.spi.FileAudience;
+import com.lvpb.scorpio.framework.file.spi.FileRole;
 import com.lvpb.scorpio.framework.file.spi.FileScanner;
-import com.lvpb.scorpio.framework.file.spi.FileVisibility;
+import com.lvpb.scorpio.framework.file.spi.ObjectStorage;
+import com.lvpb.scorpio.framework.file.spi.ObjectStorageFactory;
 import com.lvpb.scorpio.framework.file.spi.ReadPurpose;
+import com.lvpb.scorpio.framework.file.store.FileBlob;
+import com.lvpb.scorpio.framework.file.store.FileBlobStore;
 import com.lvpb.scorpio.framework.file.store.FileDownloadLog;
 import com.lvpb.scorpio.framework.file.store.FileDownloadLogStore;
+import com.lvpb.scorpio.framework.file.store.FileGrantStore;
 import com.lvpb.scorpio.framework.file.store.FileMetadata;
 import com.lvpb.scorpio.framework.file.store.FileMetadataStore;
-import com.lvpb.scorpio.framework.file.spi.ObjectStorage;
+import com.lvpb.scorpio.framework.file.store.FileUploadSession;
+import com.lvpb.scorpio.framework.file.store.FileUsageStore;
 import com.lvpb.scorpio.framework.file.store.StorageConfig;
 import com.lvpb.scorpio.framework.file.store.StorageConfigStore;
-import com.lvpb.scorpio.framework.file.store.FileUsageStore;
-import lombok.extern.slf4j.Slf4j;
-import org.jspecify.annotations.Nullable;
-
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
-import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 
 /**
- * 文件服务（31 号 Q1~Q9——机制内核门面，业务唯一依赖面）。
+ * 文件服务（契约 24）。
  *
- * <p><b>上传八步</b>（Q5）：校验→扫描→流式摘要→秒传判定→owner 解析+objectKey
- * 生成→写存储→元数据+usage（失败补偿删对象）→审计。 <b>下载三意图</b>（Q9）：
- * BROWSE 跳审计/DOWNLOAD 审计+attachment/PREVIEW 可配。 <b>配置编排</b>（Q3）：
- * configId 选择序+SDK 客户端缓存+markChanged 失效。 <b>极简档</b>（Q8）：
- * simple-mode PRIVATE 缺省+跳 ACL+跳配额。</p>
+ * <p>path/object/transfer：{@link #put} / {@link #urlOf} / {@link #readByKey}，无台账、不读租户。
+ * library/ops：现行 upload / openContent / 受众；须显式 profile。</p>
  *
  * @author lvpb
  */
 @Slf4j
 public class FileService {
 
-    private final FileMetadataStore metadataStore;
-    private final StorageConfigStore configStore;
-    private final FileUsageStore usageStore;
-    private final FileDownloadLogStore downloadLogStore;
+    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyyMM");
+
+    /** path 档本地桶段为空，磁盘布局为 {@code basePath/objectKey} */
+    private static final String PATH_BUCKET = "";
+
+    private final @Nullable FileMetadataStore metadataStore;
+    private final @Nullable StorageConfigStore configStore;
+    private final @Nullable FileUsageStore usageStore;
+    private final @Nullable FileDownloadLogStore downloadLogStore;
+    private final @Nullable FileBlobStore blobStore;
+    private final @Nullable FileGrantStore grantStore;
     private final FileValidator validator;
     private final FileQuotaService quotaService;
     private final ScorpioFileProperties properties;
     private final @Nullable VersionedPersistentCryptoService fpc1;
-    private final List<FileAccessPolicy> accessPolicies;
-    private final List<FileOwnerResolver> ownerResolvers;
     private final @Nullable FileScanner scanner;
-
-    /**
-     * 预签名令牌工厂（34 号批 2——密钥配置化：配置密钥多实例共享验签；
-     * 缺席进程级随机单实例行为不变；构造内聚合不扩参数面）
-     */
+    private final ObjectStorageFactory storageFactory;
+    private final @Nullable FileTicketService ticketService;
     private final PresignTokenFactory presignTokenFactory;
-
-    /**
-     * SDK 客户端缓存（Q3——按 configId；markChanged 失效）
-     */
+    private List<AttachedAccessCallback> attachedCallbacks = List.of();
+    private @Nullable CdnPurge cdnPurge;
     private final ConcurrentHashMap<Long, ObjectStorage> storageCache = new ConcurrentHashMap<>();
+    private volatile @Nullable ObjectStorage pathLocalStorage;
 
     /**
-     * 构造注入。
-     *
-     * @param metadataStore    元数据 Store
-     * @param configStore      存储配置 Store
-     * @param usageStore       占用 Store
-     * @param downloadLogStore 下载日志 Store
-     * @param validator        校验器
+     * @param metadataStore    元数据
+     * @param configStore      存储配置
+     * @param usageStore       占用（governance 关闭时可以不写）
+     * @param downloadLogStore 审计
+     * @param blobStore        内容块
+     * @param grantStore       授权
+     * @param validator        校验
      * @param quotaService     配额
-     * @param properties       配置面
-     * @param fpc1             FPC1 解密（可空——密文明文形态降级）
-     * @param accessPolicies   访问策略集
-     * @param ownerResolvers   owner 解析器集
-     * @param scanner          扫描器（可空——默认 no-op 语义）
+     * @param properties       配置
+     * @param fpc1             密钥解密，可空
+     * @param scanner          扫描，可空
+     * @param storageFactory   存储工厂
+     * @param ticketService    短票
      */
-    public FileService(@Nullable FileMetadataStore metadataStore, @Nullable StorageConfigStore configStore,
-                       @Nullable FileUsageStore usageStore, @Nullable FileDownloadLogStore downloadLogStore,
-                       FileValidator validator, FileQuotaService quotaService,
+    public FileService(@Nullable FileMetadataStore metadataStore,
+                       @Nullable StorageConfigStore configStore,
+                       @Nullable FileUsageStore usageStore,
+                       @Nullable FileDownloadLogStore downloadLogStore,
+                       @Nullable FileBlobStore blobStore,
+                       @Nullable FileGrantStore grantStore,
+                       FileValidator validator,
+                       FileQuotaService quotaService,
                        ScorpioFileProperties properties,
                        @Nullable VersionedPersistentCryptoService fpc1,
-                       List<FileAccessPolicy> accessPolicies,
-                       List<FileOwnerResolver> ownerResolvers,
-                       @Nullable FileScanner scanner) {
+                       @Nullable FileScanner scanner,
+                       ObjectStorageFactory storageFactory,
+                       @Nullable FileTicketService ticketService) {
         this.metadataStore = metadataStore;
         this.configStore = configStore;
         this.usageStore = usageStore;
         this.downloadLogStore = downloadLogStore;
+        this.blobStore = blobStore;
+        this.grantStore = grantStore;
         this.validator = validator;
         this.quotaService = quotaService;
         this.properties = properties;
         this.fpc1 = fpc1;
-        this.accessPolicies = accessPolicies;
-        this.ownerResolvers = ownerResolvers;
         this.scanner = scanner;
+        this.storageFactory = storageFactory;
+        this.ticketService = ticketService;
         this.presignTokenFactory = PresignTokenFactory.of(properties);
     }
 
-    // ==================== 上传（Q5 八步） ====================
-
     /**
-     * 上传（八步编排——秒传内嵌）。
+     * 打开结果（票内用途已签死）。
      *
-     * @param command 上传命令
-     * @return 元数据（新传或秒传复用记录）
+     * @param metadata 元数据
+     * @param purpose  票内用途
+     * @param body     内容流
      */
-    public FileMetadata upload(FileUploadCommand command) {
-        Long tenantId = requireTenant();
-        // ① 前置校验
-        String basename = validator.validateName(command.originalName());
-        StorageConfig config = resolveStorage(command.storageConfigId());
-        // 配额（simple-mode 内部跳过）
-        quotaService.checkQuota(tenantId, ObjectUtil.defaultIfNull(command.size(), 0L));
-
-        // ②+③ 单趟流：扫描（可选）+SHA-256+size+魔数头
-        FileDigests.DigestResult digestResult;
-        String declaredMime = StrUtil.blankToDefault(command.contentType(), "application/octet-stream");
-        try {
-            if (ObjectUtil.isNotNull(scanner) && !isNoopScanner()) {
-                // 扫描态：流经扫描器消费，摘要同步累积（Q9 单趟契约）
-                var ref = new Object() {
-                    FileScanner.ScanResult scan = FileScanner.ScanResult.CLEAN;
-                };
-                digestResult = FileDigests.digest(command.stream(), (buffer, length) -> {
-                    // 摘要由 DigestInputStream 累积——消费者留空（扫描经魔数头简化）
-                });
-                // 简化扫描形态：魔数头给扫描器（完整流扫描归 ClamAV 实现者经 consumer 桥接）
-                ref.scan = scanner.scan(new ByteArrayInputStream(digestResult.magicHeader()), basename);
-                if (ref.scan == FileScanner.ScanResult.INFECTED) {
-                    throw new FrameworkException(FileReason.FILE_INFECTED);
-                }
-            } else {
-                digestResult = FileDigests.digest(command.stream());
-            }
-        } catch (FrameworkException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IllegalStateException("文件读取失败: " + e.getMessage(), e);
-        }
-        // ① 后半：类型校验（魔数头就绪后）
-        String extension = validator.validateType(basename, declaredMime, digestResult.magicHeader());
-        validator.validateSize(digestResult.size());
-
-        // ④ 秒传判定（同租户同业务 checksum+size——Q5-Ext 硬边界）
-        if (command.instantUploadEnabled() && StrUtil.isNotBlank(command.businessType())) {
-            Optional<FileMetadata> instant = metadataStore.findInstantMatch(tenantId,
-                    command.businessType(), command.businessId(),
-                    digestResult.sha256(), digestResult.size());
-            if (instant.isPresent()) {
-                return reuseInstantMatch(tenantId, command, instant.get(), digestResult.size());
-            }
-        }
-
-        // ⑤ owner 解析 + objectKey 系统生成
-        FileOwnerResolver.FileOwner owner = resolveOwner(tenantId, command.businessType());
-        String objectKey = generateObjectKey(extension);
-        String bucket = StrUtil.blankToDefault(config.bucketName(), "scorpio-file");
-
-        // ⑥ 写入对象存储
-        ObjectStorage storage = storageOf(config);
-        storage.upload(bucket, objectKey, replayStream(command, digestResult),
-                digestResult.size(), declaredMime);
-
-        // ⑦ 元数据+usage（失败补偿删对象）
-        try {
-            FileMetadata metadata = metadataStore.insert(buildMetadata(tenantId, config, bucket,
-                    objectKey, basename, extension, declaredMime, digestResult.size(),
-                    digestResult.sha256(), resolveVisibility(command), owner, command));
-            usageStore.increment(tenantId, owner.ownerType(), owner.ownerId(), digestResult.size());
-            return metadata;
-        } catch (Exception e) {
-            // 写入补偿（Q5——孤儿对象回收）
-            try {
-                storage.delete(bucket, objectKey);
-            } catch (Exception suppressed) {
-                log.error("[scorpio][file] 元数据失败补偿删对象也失败（孤儿对象待清理任务兜底: {}/{}）: {}",
-                        bucket, objectKey, suppressed.getMessage());
-            }
-            throw e;
-        }
+    public record OpenedFile(FileMetadata metadata, ReadPurpose purpose, InputStream body) {
     }
 
-    // ==================== 下载（Q9 三意图） ====================
+    /**
+     * path 档写入：落盘并返回可重启访问的完整 URL。不读租户、不写台账。
+     *
+     * @param command 流与文件名；禁止带 audience/role/business*
+     * @return 结果（业务表默认存 url）
+     */
+    public FilePutResult put(FileUploadCommand command) {
+        requirePathApi();
+        if (command == null) {
+            throw new FrameworkException(FileReason.FILE_NAME_INVALID);
+        }
+        if (command.audience() != null || command.role() != null
+                || StrUtil.isNotBlank(command.businessType()) || StrUtil.isNotBlank(command.businessId())) {
+            throw new FrameworkException(FileReason.FILE_PROFILE_UNSUPPORTED);
+        }
+        if (StrUtil.isBlank(properties.resolvedDomain())) {
+            throw new FrameworkException(FileReason.FILE_DOMAIN_REQUIRED);
+        }
+        String basename = validator.validateName(command.originalName());
+        FileDigests.DigestResult digest = digestAndScan(command, basename);
+        String extension = validator.validateType(basename, declaredMime(command), digest.magicHeader());
+        validator.validateSize(digest.size());
+        String mime = declaredMime(command);
+        String objectKey = generateObjectKey(extension);
+        pathStorage().upload(PATH_BUCKET, objectKey, new ByteArrayInputStream(digest.content()), digest.size(), mime);
+        return new FilePutResult(urlOf(objectKey), objectKey, StorageConfig.TYPE_LOCAL, digest.size(), mime, basename);
+    }
 
     /**
-     * 读内容（三意图分流——审计判据=内容离站）。
+     * 按当前 domain + public-path-prefix 重拼完整 URL。
      *
-     * @param fileId  文件 ID
-     * @param purpose 读取意图
+     * @param objectKey 相对键
+     * @return 完整 URL
+     */
+    public String urlOf(String objectKey) {
+        requirePathApi();
+        assertSafeObjectKey(objectKey);
+        if (StrUtil.isBlank(properties.resolvedDomain())) {
+            throw new FrameworkException(FileReason.FILE_DOMAIN_REQUIRED);
+        }
+        return properties.resolvedDomain() + properties.resolvedPublicPathPrefix() + "/" + objectKey;
+    }
+
+    /**
+     * 按 objectKey 读流（path 档）。
+     *
+     * @param objectKey 相对键
      * @return 内容流
      */
-    public InputStream readContent(String fileId, ReadPurpose purpose) {
-        Long tenantId = requireTenant();
-        FileMetadata metadata = requireFile(tenantId, fileId);
-        assertReadable(metadata, purpose);
-        if (purpose == ReadPurpose.DOWNLOAD) {
-            metadataStore.incrementDownloadCount(tenantId, fileId);
-        }
-        appendAuditIfRequired(metadata, purpose);
-        return storageOf(metadata).download(metadata.bucket(), metadata.objectKey());
+    public InputStream readByKey(String objectKey) {
+        requirePathApi();
+        assertSafeObjectKey(objectKey);
+        return pathStorage().download(PATH_BUCKET, objectKey);
     }
 
     /**
-     * 预签名 URL（S3 原生；local HMAC 回落——对上层统一"短时可分享"）。
+     * 按 objectKey 删除（path 档）。
+     *
+     * @param objectKey 相对键
+     */
+    public void deleteByKey(String objectKey) {
+        requirePathApi();
+        assertSafeObjectKey(objectKey);
+        pathStorage().delete(PATH_BUCKET, objectKey);
+    }
+
+    /**
+     * 上传。同租户同摘要同大小复用 Blob，新 fileId；调用方看不到 instant 标志。
+     *
+     * @param command 命令
+     * @return 新文件行
+     */
+    public FileMetadata upload(FileUploadCommand command) {
+        requireLibraryApi();
+        Long tenantId = requireTenant();
+        requireStores();
+        String basename = validator.validateName(command.originalName());
+        StorageConfig config = resolveStorage(command.storageConfigId());
+        FileDigests.DigestResult digest = digestAndScan(command, basename);
+        String extension = validator.validateType(basename, declaredMime(command), digest.magicHeader());
+        validator.validateSize(digest.size());
+        quotaService.checkQuota(tenantId, digest.size());
+
+        FileAudience audience = command.audience() == null ? FileAudience.PRIVATE : command.audience();
+        FileRole role = command.role() == null ? FileRole.LIBRARY : command.role();
+        Owner owner = resolveOwner(command);
+        String mime = declaredMime(command);
+
+        Optional<FileBlob> hit = blobStore.findByDigest(tenantId, digest.sha256(), digest.size());
+        if (hit.isPresent()) {
+            return attachExisting(tenantId, command, hit.get(), basename, extension, mime, digest, audience, role, owner);
+        }
+        String bucket = StrUtil.blankToDefault(config.bucketName(), "scorpio-file");
+        String objectKey = generateObjectKey(extension);
+        ObjectStorage storage = storageOf(config);
+        storage.upload(bucket, objectKey, new ByteArrayInputStream(digest.content()), digest.size(), mime);
+        FileBlob blob = blobStore.insert(new FileBlob(
+                null, tenantId, digest.sha256(), digest.size(), config.id(), config.storageType(),
+                bucket, objectKey, 1, LocalDateTime.now()));
+        try {
+            FileMetadata metadata = metadataStore.insert(newMetadata(
+                    tenantId, config, bucket, objectKey, basename, extension, mime, digest, audience, role,
+                    blob.id(), owner, command));
+            addUsage(tenantId, owner, digest.size());
+            appendUploadLog(metadata);
+            return metadata;
+        } catch (RuntimeException ex) {
+            blobStore.delete(blob.id());
+            try {
+                storage.delete(bucket, objectKey);
+            } catch (RuntimeException suppressed) {
+                log.error("[scorpio][file] 元数据失败后删对象也失败: {}/{} {}", bucket, objectKey, suppressed.getMessage());
+            }
+            throw ex;
+        }
+    }
+
+    /**
+     * 分片合并完成后登记：读已合并对象、摘要、配额、内容块去重，并写占用双行。
+     *
+     * @param session      已完成的会话（对象已在存储中）
+     * @param audience     受众，空则 PRIVATE
+     * @param role         角色，空则 LIBRARY
+     * @param businessType 挂接，不参与鉴权
+     * @param businessId   挂接，不参与鉴权
+     * @return 新文件行
+     */
+    public FileMetadata registerCompletedObject(FileUploadSession session, @Nullable FileAudience audience,
+                                                @Nullable FileRole role, @Nullable String businessType,
+                                                @Nullable String businessId) {
+        requireLibraryApi();
+        Long tenantId = requireTenant();
+        requireStores();
+        if (session == null || !tenantId.equals(session.tenantId())) {
+            throw new FrameworkException(FileReason.FILE_TENANT_REQUIRED);
+        }
+        StorageConfig config = configStore.findById(session.storageConfigId())
+                .orElseThrow(() -> new FrameworkException(FileReason.FILE_STORAGE_CONFIG_REQUIRED));
+        ObjectStorage storage = storageOf(config);
+        byte[] content;
+        try (InputStream in = storage.download(session.bucket(), session.objectKey())) {
+            content = in.readAllBytes();
+        } catch (IOException ex) {
+            throw new IllegalStateException("读取已合并对象失败: " + ex.getMessage(), ex);
+        }
+        FileUploadCommand command = FileUploadCommand.builder()
+                .stream(new ByteArrayInputStream(content))
+                .originalName(session.originalName())
+                .contentType(session.contentType())
+                .size((long) content.length)
+                .audience(audience)
+                .role(role)
+                .businessType(businessType)
+                .businessId(businessId)
+                .storageConfigId(session.storageConfigId())
+                .build();
+        String basename = validator.validateName(command.originalName());
+        FileDigests.DigestResult digest = digestAndScan(command, basename);
+        String extension = validator.validateType(basename, declaredMime(command), digest.magicHeader());
+        validator.validateSize(digest.size());
+        quotaService.checkQuota(tenantId, digest.size());
+        FileAudience effectiveAudience = audience == null ? FileAudience.PRIVATE : audience;
+        FileRole effectiveRole = role == null ? FileRole.LIBRARY : role;
+        Owner owner = resolveOwner(command);
+        String mime = declaredMime(command);
+        Optional<FileBlob> hit = blobStore.findByDigest(tenantId, digest.sha256(), digest.size());
+        if (hit.isPresent()) {
+            FileBlob existing = hit.get();
+            if (!existing.objectKey().equals(session.objectKey())) {
+                try {
+                    storage.delete(session.bucket(), session.objectKey());
+                } catch (RuntimeException ex) {
+                    log.error("[scorpio][file] 分片去重后删新对象失败: {}", ex.getMessage());
+                }
+            }
+            return attachExisting(tenantId, command, existing, basename, extension, mime, digest,
+                    effectiveAudience, effectiveRole, owner);
+        }
+        FileBlob blob = blobStore.insert(new FileBlob(
+                null, tenantId, digest.sha256(), digest.size(), config.id(), config.storageType(),
+                session.bucket(), session.objectKey(), 1, LocalDateTime.now()));
+        try {
+            FileMetadata metadata = metadataStore.insert(newMetadata(
+                    tenantId, config, session.bucket(), session.objectKey(), basename, extension, mime, digest,
+                    effectiveAudience, effectiveRole, blob.id(), owner, command));
+            addUsage(tenantId, owner, digest.size());
+            appendUploadLog(metadata);
+            return metadata;
+        } catch (RuntimeException ex) {
+            blobStore.delete(blob.id());
+            throw ex;
+        }
+    }
+
+    /**
+     * 按当前受众读内容。
+     *
+     * @param fileId  文件 ID
+     * @param purpose 用途
+     * @return 流
+     */
+    public InputStream readContent(String fileId, ReadPurpose purpose) {
+        requireLibraryApi();
+        return readContentInTenant(requireTenant(), fileId, purpose);
+    }
+
+    /**
+     * 显式租户读（管理端预览）。上下文没有租户时用参数租户做 TENANT 比对。
+     *
+     * @param tenantId 租户
+     * @param fileId   文件 ID
+     * @param purpose  用途
+     * @return 流
+     */
+    public InputStream readContentInTenant(Long tenantId, String fileId, ReadPurpose purpose) {
+        requireLibraryApi();
+        if (tenantId == null) {
+            throw new FrameworkException(FileReason.FILE_TENANT_REQUIRED);
+        }
+        FileMetadata metadata = requireFile(tenantId, fileId);
+        FileAccessContext context = currentContext();
+        if (context.tenantId() == null || !tenantId.equals(context.tenantId())) {
+            throw new FrameworkException(FileReason.FILE_TENANT_REQUIRED);
+        }
+        assertCanRead(metadata, context);
+        return openStream(metadata, purpose);
+    }
+
+    /**
+     * 验票后按票内用途给流，并再查 audienceVersion。
+     *
+     * @param token 短票
+     * @return 打开结果
+     */
+    public OpenedFile openByTicket(String token) {
+        requireLibraryApi();
+        FileTicketService.FileTicket ticket = ticketService.verify(token)
+                .orElseThrow(() -> new FrameworkException(FileReason.FILE_PRESIGN_INVALID));
+        FileMetadata metadata = metadataStore.findByFileId(ticket.tenantId(), ticket.fileId())
+                .filter(row -> !row.deleted())
+                .orElseThrow(() -> new FrameworkException(FileReason.FILE_NOT_FOUND));
+        if (metadata.audienceVersion() != ticket.audienceVersion()) {
+            throw new FrameworkException(FileReason.FILE_PRESIGN_INVALID);
+        }
+        return new OpenedFile(metadata, ticket.purpose(), openStream(metadata, ticket.purpose()));
+    }
+
+    /**
+     * 公开读。非 PUBLIC 表现为不存在。
      *
      * @param fileId 文件 ID
-     * @param ttl    有效期（钳制 ≤1h）
-     * @return URL
+     * @return 流
      */
-    public String presign(String fileId, Duration ttl) {
-        Long tenantId = requireTenant();
-        FileMetadata metadata = requireFile(tenantId, fileId);
-        assertReadable(metadata, ReadPurpose.DOWNLOAD);
-        Duration effective = ObjectUtil.isNull(ttl) ? properties.getPresignedUrlTtl()
-                : (ttl.toMillis() > Duration.ofHours(1).toMillis() ? Duration.ofHours(1) : ttl);
-        ObjectStorage storage = storageOf(metadata);
-        if (storage.supportsPresign()) {
-            appendAudit(metadata, FileDownloadLog.SOURCE_PRESIGNED, ReadPurpose.DOWNLOAD);
-            return storage.presign(metadata.bucket(), metadata.objectKey(), effective);
-        }
-        // local 回落：HMAC 短时代理 URL（Q6——FileService 内部签名，端点验签）
-        appendAudit(metadata, FileDownloadLog.SOURCE_PRESIGNED, ReadPurpose.DOWNLOAD);
-        return presignTokenFactory.sign(fileId, effective);
+    public InputStream openPublic(String fileId) {
+        return openPublicFile(fileId).body();
     }
 
     /**
-     * 删除（三段式段 1——逻辑删；宽限清理归轻线程）。
+     * 公开读（带元数据，供平台 HTTP 层写 Content-Type）。
+     *
+     * @param fileId 文件 ID
+     * @return 打开结果
+     */
+    public OpenedFile openPublicFile(String fileId) {
+        requireLibraryApi();
+        FileMetadata metadata = metadataStore.findByFileIdGlobal(fileId)
+                .filter(row -> !row.deleted()
+                        && row.role() == FileRole.LIBRARY
+                        && row.audience() == FileAudience.PUBLIC)
+                .orElseThrow(() -> new FrameworkException(FileReason.FILE_NOT_FOUND));
+        return new OpenedFile(metadata, ReadPurpose.BROWSE, openStream(metadata, ReadPurpose.BROWSE));
+    }
+
+    /**
+     * PUBLIC 稳定 URL；否则 null。
+     *
+     * @param metadata 元数据
+     * @return URL
+     */
+    public @Nullable String publicUrl(FileMetadata metadata) {
+        requireLibraryApi();
+        return ticketService.publicUrl(metadata);
+    }
+
+    /**
+     * 稳定鉴权打开。附着文件额外走父数据回调。
+     *
+     * @param fileId  文件 ID
+     * @param purpose 用途，空则 BROWSE
+     * @return 元数据与流
+     */
+    public OpenedFile openContent(String fileId, ReadPurpose purpose) {
+        requireLibraryApi();
+        Long tenantId = requireTenant();
+        FileMetadata metadata = requireFile(tenantId, fileId);
+        assertCanRead(metadata, currentContext());
+        ReadPurpose effective = purpose == null ? ReadPurpose.BROWSE : purpose;
+        return new OpenedFile(metadata, effective, openStream(metadata, effective));
+    }
+
+    /**
+     * 列表附带的稳定地址（非过期票）。
+     *
+     * @param metadata 元数据
+     * @return URL
+     */
+    public String stableContentUrl(FileMetadata metadata) {
+        requireLibraryApi();
+        if (metadata.role() == FileRole.LIBRARY && metadata.audience() == FileAudience.PUBLIC) {
+            return properties.resolvedPublicPrefix() + "/" + metadata.fileId() + "/content";
+        }
+        return "/file/" + metadata.fileId() + "/content";
+    }
+
+    /**
+     * 按当前租户解析稳定地址。
+     *
+     * @param fileId 文件 ID
+     * @return URL
+     */
+    public String stableContentUrl(String fileId) {
+        return stableContentUrl(requireFile(requireTenant(), fileId));
+    }
+
+    /**
+     * 装配附着回调与 CDN 失效。
+     *
+     * @param callbacks 父数据回调
+     * @param purge     CDN，可空
+     */
+    public void bindExtensions(List<AttachedAccessCallback> callbacks, @Nullable CdnPurge purge) {
+        this.attachedCallbacks = callbacks == null ? List.of() : List.copyOf(callbacks);
+        this.cdnPurge = purge;
+    }
+
+    /**
+     * 库文件浏览票（验受众；附着文件不签）。
+     *
+     * @param fileIds 文件 ID
+     * @return fileId → URL
+     */
+    public Map<String, String> issueLibraryTickets(Collection<String> fileIds) {
+        requireLibraryApi();
+        return ticketService.issueBrowseTickets(fileIds);
+    }
+
+    /**
+     * @param fileIds   文件 ID
+     * @param urlPrefix 短票前缀
+     * @return fileId → URL
+     */
+    public Map<String, String> issueLibraryTickets(Collection<String> fileIds, String urlPrefix) {
+        requireLibraryApi();
+        return ticketService.issueBrowseTickets(fileIds, urlPrefix);
+    }
+
+    /**
+     * 委托签发。调用方声明父数据已授权。
+     *
+     * @param fileIds 文件 ID
+     * @param purpose 用途
+     * @return fileId → URL
+     */
+    public Map<String, String> issueDelegatedTickets(Collection<String> fileIds, ReadPurpose purpose) {
+        requireLibraryApi();
+        return ticketService.issueDelegatedTickets(fileIds, purpose);
+    }
+
+    /**
+     * @param fileIds   文件 ID
+     * @param purpose   用途
+     * @param urlPrefix 短票前缀
+     * @return fileId → URL
+     */
+    public Map<String, String> issueDelegatedTickets(Collection<String> fileIds, ReadPurpose purpose, String urlPrefix) {
+        requireLibraryApi();
+        return ticketService.issueDelegatedTickets(fileIds, purpose, urlPrefix);
+    }
+
+    /**
+     * 改受众并抬高版本，已发出的短票和公开前缀立即失效。
+     *
+     * @param fileId   文件 ID
+     * @param audience 新受众
+     */
+    public void changeAudience(String fileId, FileAudience audience) {
+        requireLibraryApi();
+        Long tenantId = requireTenant();
+        FileMetadata metadata = requireFile(tenantId, fileId);
+        assertCanWrite(metadata, currentContext());
+        String previousPublic = metadata.audience() == FileAudience.PUBLIC ? stableContentUrl(metadata) : null;
+        metadataStore.updateAudience(tenantId, fileId, audience, metadata.audienceVersion() + 1);
+        if (previousPublic != null && audience != FileAudience.PUBLIC && cdnPurge != null) {
+            cdnPurge.purge(previousPublic);
+        }
+    }
+
+    /**
+     * 预签名（S3 原生；local 回落旧 HMAC）。敏感场景优先用短票。
+     *
+     * @param fileId 文件 ID
+     * @param ttl    有效期
+     * @return URL 或令牌
+     */
+    public String presign(String fileId, Duration ttl) {
+        requireLibraryApi();
+        Long tenantId = requireTenant();
+        FileMetadata metadata = requireFile(tenantId, fileId);
+        assertCanRead(metadata, currentContext());
+        Duration effective = ttl == null ? properties.getPresignedUrlTtl() : ttl;
+        if (effective == null || effective.compareTo(Duration.ofHours(1)) > 0) {
+            effective = Duration.ofHours(1);
+        }
+        ObjectStorage storage = storageOf(metadata);
+        appendAudit(metadata, FileDownloadLog.SOURCE_PRESIGNED, ReadPurpose.DOWNLOAD.name());
+        if (storage.supportsPresign()) {
+            return storage.presign(metadata.bucket(), metadata.objectKey(), effective);
+        }
+        return ticketService.issueRaw(metadata, ReadPurpose.DOWNLOAD);
+    }
+
+    /**
+     * 逻辑删：立刻扣 owner 与 TENANT/0 两行占用，并减少 Blob 引用。
      *
      * @param fileId 文件 ID
      */
     public void delete(String fileId) {
+        requireLibraryApi();
         Long tenantId = requireTenant();
         FileMetadata metadata = requireFile(tenantId, fileId);
-        assertWritable(metadata);
+        assertCanWrite(metadata, currentContext());
         metadataStore.markDeleted(tenantId, fileId);
-    }
-
-    // ==================== 内部 ====================
-
-    private FileMetadata reuseInstantMatch(Long tenantId, FileUploadCommand command,
-                                           FileMetadata matched, long size) {
-        // 秒传=元数据级复用（Q5）：新 fileId 同 objectKey 独立可见性/owner
-        FileOwnerResolver.FileOwner owner = resolveOwner(tenantId, command.businessType());
-        FileMetadata created = metadataStore.insert(new FileMetadata(null, tenantId,
-                IdUtil.fastSimpleUUID(), matched.storageConfigId(), matched.storageType(),
-                matched.bucket(), matched.objectKey(), matched.originalName(),
-                matched.extension(), matched.contentType(), size, matched.checksum(),
-                resolveVisibility(command), owner.ownerType(), owner.ownerId(),
-                command.businessType(), command.businessId(), currentUserId(), command.groupId(),
-                null, 0, null, false, null, null, null));
-        usageStore.increment(tenantId, owner.ownerType(), owner.ownerId(), size);
-        log.info("[scorpio][file] 秒传复用（fileId: {} | checksum 前 16: {}）",
-                created.fileId(), matched.checksum().substring(0, 16));
-        return created;
-    }
-
-    private FileMetadata buildMetadata(Long tenantId, StorageConfig config, String bucket,
-                                       String objectKey, String basename, String extension,
-                                       String contentType, long size, String checksum,
-                                       FileVisibility visibility,
-                                       FileOwnerResolver.FileOwner owner,
-                                       FileUploadCommand command) {
-        return new FileMetadata(null, tenantId, IdUtil.fastSimpleUUID(), config.id(),
-                config.storageType(), bucket, objectKey, basename, extension, contentType,
-                size, checksum, visibility, owner.ownerType(), owner.ownerId(),
-                command.businessType(), command.businessId(), currentUserId(),
-                command.groupId(), null, 0, null, false, null, null, null);
-    }
-
-    private void assertReadable(FileMetadata metadata, ReadPurpose purpose) {
-        if (properties.isSimpleMode()) {
-            return;  // 极简档跳 ACL（PRIVATE 缺省语义直通——上传者/管理员由默认策略兜）
+        if (metadata.blobId() != null && blobStore != null) {
+            blobStore.decrementRef(metadata.blobId());
         }
-        FileAccessContext context = currentContext();
-        // 管理员兜底横切
-        if (context.admin()) {
-            return;
-        }
-        switch (metadata.visibility()) {
-            case PUBLIC -> { /* 匿名可读 */ }
-            case TENANT -> {
-                if (ObjectUtil.notEqual(context.tenantId(), metadata.tenantId())) {
-                    throw new FrameworkException(FileReason.FILE_ACCESS_DENIED);
-                }
-            }
-            case PRIVATE -> {
-                if (ObjectUtil.notEqual(context.userId(), metadata.uploaderId())) {
-                    throw new FrameworkException(FileReason.FILE_ACCESS_DENIED);
-                }
-            }
-            case BUSINESS -> {
-                // fail-closed：无策略默认拒（Q4）
-                boolean allowed = StrUtil.isNotBlank(metadata.businessType())
-                        && accessPolicies.stream()
-                        .filter(p -> p.businessType().equals(metadata.businessType()))
-                        .findFirst()
-                        .map(p -> p.canRead(context, metadata))
-                        .orElse(false);
-                if (!allowed) {
-                    throw new FrameworkException(FileReason.FILE_ACCESS_DENIED);
-                }
-            }
-        }
-    }
-
-    private void assertWritable(FileMetadata metadata) {
-        if (properties.isSimpleMode()) {
-            return;
-        }
-        FileAccessContext context = currentContext();
-        if (context.admin()) {
-            return;
-        }
-        boolean allowed = switch (metadata.visibility()) {
-            case PUBLIC, TENANT -> true;
-            case PRIVATE -> ObjectUtil.equals(context.userId(), metadata.uploaderId());
-            case BUSINESS -> StrUtil.isNotBlank(metadata.businessType())
-                    && accessPolicies.stream()
-                    .filter(p -> p.businessType().equals(metadata.businessType()))
-                    .findFirst()
-                    .map(p -> p.canWrite(context, metadata))
-                    .orElse(false);
-        };
-        if (!allowed) {
-            throw new FrameworkException(FileReason.FILE_ACCESS_DENIED);
-        }
+        subtractUsage(tenantId, metadata.ownerType(), metadata.ownerId(), metadata.size());
     }
 
     /**
-     * 审计裁决（Q9——意图×类型双列：DOWNLOAD 记/免名单优先/preview 可开）。
+     * 按配置取存储客户端（分片服务复用缓存）。
+     *
+     * @param config 配置
+     * @return 存储
      */
+    public ObjectStorage storageOfById(StorageConfig config) {
+        return storageOf(config);
+    }
+
+    /**
+     * 清空存储客户端缓存。
+     */
+    public void invalidateStorageCache() {
+        storageCache.clear();
+    }
+
+    private FileMetadata attachExisting(Long tenantId, FileUploadCommand command, FileBlob blob,
+                                        String basename, String extension, String mime,
+                                        FileDigests.DigestResult digest, FileAudience audience, FileRole role,
+                                        Owner owner) {
+        blobStore.incrementRef(blob.id());
+        try {
+            StorageConfig config = configStore.findById(blob.storageConfigId()).orElseThrow(
+                    () -> new FrameworkException(FileReason.FILE_STORAGE_CONFIG_REQUIRED));
+            FileMetadata metadata = metadataStore.insert(newMetadata(
+                    tenantId, config, blob.bucket(), blob.objectKey(), basename, extension, mime, digest,
+                    audience, role, blob.id(), owner, command));
+            addUsage(tenantId, owner, digest.size());
+            appendUploadLog(metadata);
+            return metadata;
+        } catch (RuntimeException ex) {
+            blobStore.decrementRef(blob.id());
+            throw ex;
+        }
+    }
+
+    private FileMetadata newMetadata(Long tenantId, StorageConfig config, String bucket, String objectKey,
+                                     String basename, String extension, String mime, FileDigests.DigestResult digest,
+                                     FileAudience audience, FileRole role, Long blobId, Owner owner,
+                                     FileUploadCommand command) {
+        LocalDateTime now = LocalDateTime.now();
+        return new FileMetadata(
+                null, tenantId, IdUtil.fastSimpleUUID(), config.id(), config.storageType(), bucket, objectKey,
+                basename, extension, mime, digest.size(), digest.sha256(), audience, role, blobId, 1,
+                owner.type(), owner.id(), command.businessType(), command.businessId(), currentUserId(),
+                command.groupId(), null, 0, null, false, null, now, now);
+    }
+
+    private InputStream openStream(FileMetadata metadata, ReadPurpose purpose) {
+        ReadPurpose effective = purpose == null ? ReadPurpose.DOWNLOAD : purpose;
+        if (effective == ReadPurpose.DOWNLOAD) {
+            metadataStore.incrementDownloadCount(metadata.tenantId(), metadata.fileId());
+        }
+        appendAuditIfRequired(metadata, effective);
+        return storageOf(metadata).download(metadata.bucket(), metadata.objectKey());
+    }
+
+    private FileDigests.DigestResult digestAndScan(FileUploadCommand command, String basename) {
+        try {
+            FileDigests.DigestResult digest = FileDigests.digest(command.stream());
+            if (scanner != null) {
+                FileScanner.ScanResult scan = scanner.scan(new ByteArrayInputStream(digest.content()), basename);
+                if (scan == FileScanner.ScanResult.INFECTED) {
+                    throw new FrameworkException(FileReason.FILE_INFECTED);
+                }
+            }
+            return digest;
+        } catch (FrameworkException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("文件读取失败: " + ex.getMessage(), ex);
+        }
+    }
+
+    private void addUsage(Long tenantId, Owner owner, long bytes) {
+        if (!properties.isGovernance() || usageStore == null) {
+            return;
+        }
+        usageStore.increment(tenantId, owner.type(), owner.id(), bytes);
+        if (!(FileMetadata.OWNER_TENANT.equals(owner.type()) && Objects.equals(owner.id(), FileConstants.TENANT_OWNER_ID))) {
+            usageStore.increment(tenantId, FileMetadata.OWNER_TENANT, FileConstants.TENANT_OWNER_ID, bytes);
+        }
+    }
+
+    private void subtractUsage(Long tenantId, String ownerType, Long ownerId, long bytes) {
+        if (!properties.isGovernance() || usageStore == null) {
+            return;
+        }
+        usageStore.decrement(tenantId, ownerType, ownerId, bytes);
+        if (!(FileMetadata.OWNER_TENANT.equals(ownerType) && Objects.equals(ownerId, FileConstants.TENANT_OWNER_ID))) {
+            usageStore.decrement(tenantId, FileMetadata.OWNER_TENANT, FileConstants.TENANT_OWNER_ID, bytes);
+        }
+    }
+
     private void appendAuditIfRequired(FileMetadata metadata, ReadPurpose purpose) {
         if (purpose == ReadPurpose.BROWSE) {
             return;
@@ -355,62 +679,50 @@ public class FileService {
         if (purpose == ReadPurpose.PREVIEW && !properties.getAudit().isPreviewAuditEnabled()) {
             return;
         }
-        // 类型双列（免名单优先）
         String extension = StrUtil.nullToEmpty(metadata.extension());
         if (properties.getAudit().getAuditExemptTypes().contains(extension)) {
             return;
         }
-        List<String> auditTypes = properties.getAudit().getAuditTypes();
-        if (!auditTypes.isEmpty() && !auditTypes.contains(extension)) {
-            return;
-        }
-        appendAudit(metadata, purpose == ReadPurpose.DOWNLOAD
-                ? FileDownloadLog.SOURCE_FILE : FileDownloadLog.SOURCE_PREVIEW, purpose);
+        String source = purpose == ReadPurpose.DOWNLOAD ? FileDownloadLog.SOURCE_FILE : FileDownloadLog.SOURCE_PREVIEW;
+        appendAudit(metadata, source, purpose.name());
     }
 
-    private void appendAudit(FileMetadata metadata, String source, ReadPurpose purpose) {
-        if (!properties.getAudit().isEnabled()) {
+    private void appendUploadLog(FileMetadata metadata) {
+        if (!properties.getAudit().isEnabled() || properties.getAudit().getAuditExemptTypes()
+                .contains(StrUtil.nullToEmpty(metadata.extension()))) {
+            return;
+        }
+        appendAudit(metadata, FileDownloadLog.SOURCE_FILE, "UPLOAD");
+    }
+
+    private void appendAudit(FileMetadata metadata, String source, String purpose) {
+        if (downloadLogStore == null || !properties.getAudit().isEnabled()) {
             return;
         }
         try {
-            downloadLogStore.append(new FileDownloadLog(null, metadata.tenantId(),
-                    UserContext.getUserId(), null, metadata.fileId(), metadata.originalName(),
-                    metadata.size(), source, purpose.name(), null, null,
-                    null, null, com.lvpb.scorpio.framework.core.context.TraceContext.getTraceId(),
-                    LocalDateTime.now()));
-        } catch (Exception e) {
-            log.warn("[scorpio][file] 下载审计记录失败（不阻断下载）: {}", e.getMessage());
+            downloadLogStore.append(new FileDownloadLog(
+                    null, metadata.tenantId(), UserContext.getUserId(), UserContext.getUsername(),
+                    metadata.fileId(), metadata.originalName(), metadata.size(), source, purpose,
+                    null, null, null, null, TraceContext.getTraceId(), LocalDateTime.now()));
+        } catch (RuntimeException ex) {
+            log.warn("[scorpio][file] 审计记录失败（不阻断）: {}", ex.getMessage());
         }
     }
 
-    // ==================== 配置编排（Q3） ====================
-
     private StorageConfig resolveStorage(@Nullable Long configId) {
-        if (ObjectUtil.isNotNull(configId)) {
-            return configStore.findById(configId)
-                    .filter(StorageConfig::enabled)
+        if (configStore == null) {
+            throw new FrameworkException(FileReason.FILE_STORE_REQUIRED);
+        }
+        if (configId != null) {
+            return configStore.findById(configId).filter(StorageConfig::enabled)
                     .orElseThrow(() -> new FrameworkException(FileReason.FILE_STORAGE_CONFIG_REQUIRED));
         }
-        return configStore.findDefault()
-                .filter(StorageConfig::enabled)
+        return configStore.findDefault().filter(StorageConfig::enabled)
                 .orElseThrow(() -> new FrameworkException(FileReason.FILE_STORAGE_CONFIG_REQUIRED));
     }
 
-    /**
-     * SDK 客户端缓存（configId 键——markChanged 失效链）。
-     */
     private ObjectStorage storageOf(StorageConfig config) {
         return storageCache.computeIfAbsent(config.id(), id -> createStorage(config));
-    }
-
-    /**
-     * 按配置 ID 取 SDK 客户端（分片服务消费——缓存同链）。
-     *
-     * @param config 存储配置
-     * @return 存储实现
-     */
-    public ObjectStorage storageOfById(StorageConfig config) {
-        return storageOf(config);
     }
 
     private ObjectStorage storageOf(FileMetadata metadata) {
@@ -420,89 +732,132 @@ public class FileService {
     }
 
     private ObjectStorage createStorage(StorageConfig config) {
-        // local 无密钥直构；s3 密钥 FPC1 解密（明文仅存在 SDK 构造瞬间）
-        if (StorageConfig.TYPE_LOCAL.equals(config.storageType())) {
-            LocalObjectStorage local = new LocalObjectStorage();
-            local.init(config);
-            return local;
+        return storageFactory.create(decryptSecret(config));
+    }
+
+    private void assertCanRead(FileMetadata metadata, FileAccessContext context) {
+        if (metadata.role() == FileRole.ATTACHED) {
+            assertAttached(metadata, context, true);
+            return;
         }
-        if (StorageConfig.TYPE_S3.equals(config.storageType())) {
-            S3ObjectStorage s3 = new S3ObjectStorage();
-            s3.init(decryptSecret(config));
-            return s3;
+        FileAccessGuard.assertReadable(metadata, context, grantStore);
+    }
+
+    private void assertCanWrite(FileMetadata metadata, FileAccessContext context) {
+        if (metadata.role() == FileRole.ATTACHED) {
+            assertAttached(metadata, context, false);
+            return;
         }
-        throw new FrameworkException(FileReason.FILE_STORAGE_CONFIG_REQUIRED);
+        FileAccessGuard.assertWritable(metadata, context, grantStore);
+    }
+
+    private void assertAttached(FileMetadata metadata, FileAccessContext context, boolean read) {
+        if (FileAccessGuard.isAdmin(context)) {
+            return;
+        }
+        if (context.userId() == null || !Objects.equals(context.tenantId(), metadata.tenantId())) {
+            throw new FrameworkException(FileReason.FILE_ACCESS_DENIED);
+        }
+        for (AttachedAccessCallback callback : attachedCallbacks) {
+            if (!callback.supports(metadata)) {
+                continue;
+            }
+            boolean allowed = read ? callback.canRead(context, metadata) : callback.canWrite(context, metadata);
+            if (allowed) {
+                return;
+            }
+        }
+        throw new FrameworkException(FileReason.FILE_ACCESS_DENIED);
     }
 
     private StorageConfig decryptSecret(StorageConfig config) {
-        if (StrUtil.isBlank(config.secretKeyCipher()) || ObjectUtil.isNull(fpc1)) {
-            return config;  // 明文形态（开发）或无密钥 S3（IAM 形态）
+        if (StrUtil.isBlank(config.secretKeyCipher()) || fpc1 == null) {
+            return config;
         }
         String plain = fpc1.decrypt(config.secretKeyCipher());
-        return new StorageConfig(config.id(), config.tenantId(), config.configName(),
-                config.storageType(), config.isDefault(), config.enabled(), config.endpoint(),
-                config.accessKey(), plain, config.bucketName(), config.region(),
-                config.basePath(), config.domain(), config.useHttps(),
+        return new StorageConfig(config.id(), config.tenantId(), config.configName(), config.storageType(),
+                config.isDefault(), config.enabled(), config.endpoint(), config.accessKey(), plain,
+                config.bucketName(), config.region(), config.basePath(), config.domain(), config.useHttps(),
                 config.maxFileSize(), config.allowedTypes(), config.orderNum());
     }
 
-    /**
-     * 配置变更失效（StorageConfigStore.markChanged 转发——Q3）。
-     */
-    public void invalidateStorageCache() {
-        storageCache.clear();
-    }
-
-    // ==================== 工具 ====================
-
-    private FileOwnerResolver.FileOwner resolveOwner(Long tenantId, @Nullable String businessType) {
-        if (StrUtil.isNotBlank(businessType)) {
-            Optional<FileOwnerResolver> resolver = ownerResolvers.stream()
-                    .filter(r -> r.businessType().equals(businessType))
-                    .findFirst();
-            if (resolver.isPresent()) {
-                return resolver.get().resolve(currentContext());
-            }
+    private Owner resolveOwner(FileUploadCommand command) {
+        if (StrUtil.isNotBlank(command.ownerType()) && command.ownerId() != null) {
+            return new Owner(command.ownerType(), command.ownerId());
         }
-        // 缺省 USER+上传者（最保守归责——Q4-Ext）
-        return new FileOwnerResolver.FileOwner(FileMetadata.OWNER_USER,
-                ObjectUtil.defaultIfNull(currentUserId(), 0L));
-    }
-
-    private FileVisibility resolveVisibility(FileUploadCommand command) {
-        if (ObjectUtil.isNotNull(command.visibility())) {
-            return command.visibility();
-        }
-        // 档位缺省（Q8）：simple=PRIVATE / 平台=BUSINESS
-        return properties.isSimpleMode() ? FileVisibility.PRIVATE : FileVisibility.BUSINESS;
+        return new Owner(FileMetadata.OWNER_USER, ObjectUtil.defaultIfNull(currentUserId(), 0L));
     }
 
     private String generateObjectKey(String extension) {
-        // 系统生成：{yyyyMM}/{uuid}.{ext}——原始文件名永不入路径（Q5 ⑤）
-        String month = LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMM"));
-        return month + "/" + IdUtil.fastSimpleUUID()
-                + (StrUtil.isBlank(extension) ? "" : "." + extension);
-    }
-
-    private InputStream replayStream(FileUploadCommand command, FileDigests.DigestResult digest) {
-        // 单趟结果即上传载荷（P1 修——原直传 command.stream 已被摘要消费耗尽 → 0 字节对象）
-        return new ByteArrayInputStream(digest.content());
-    }
-
-    private boolean isNoopScanner() {
-        return false;
+        String month = LocalDateTime.now().format(MONTH);
+        return month + "/" + IdUtil.fastSimpleUUID() + (StrUtil.isBlank(extension) ? "" : "." + extension);
     }
 
     private FileMetadata requireFile(Long tenantId, String fileId) {
+        if (metadataStore == null) {
+            throw new FrameworkException(FileReason.FILE_STORE_REQUIRED);
+        }
         return metadataStore.findByFileId(tenantId, fileId)
-                .filter(metadata -> !metadata.deleted())
+                .filter(row -> !row.deleted())
                 .orElseThrow(() -> new FrameworkException(FileReason.FILE_NOT_FOUND));
     }
 
+    private void requireStores() {
+        if (metadataStore == null || configStore == null || blobStore == null) {
+            throw new FrameworkException(FileReason.FILE_STORE_REQUIRED);
+        }
+    }
+
+    private void requirePathApi() {
+        if (properties.isLibraryLike()) {
+            throw new FrameworkException(FileReason.FILE_PROFILE_UNSUPPORTED);
+        }
+        if (properties.normalizedProfile().isEmpty() && metadataStore != null) {
+            throw new FrameworkException(FileReason.FILE_PROFILE_UNSUPPORTED);
+        }
+    }
+
+    private void requireLibraryApi() {
+        if (properties.isPathLike()) {
+            throw new FrameworkException(FileReason.FILE_PROFILE_UNSUPPORTED);
+        }
+        if (properties.normalizedProfile().isEmpty() && metadataStore == null) {
+            throw new FrameworkException(FileReason.FILE_PROFILE_UNSUPPORTED);
+        }
+    }
+
+    private ObjectStorage pathStorage() {
+        ObjectStorage existing = pathLocalStorage;
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (this) {
+            if (pathLocalStorage == null) {
+                StorageConfig config = new StorageConfig(
+                        1L, 0L, "path-local", StorageConfig.TYPE_LOCAL, true, true,
+                        null, null, null, "local", null, properties.resolvedBasePath(),
+                        null, false, null, null, 0);
+                pathLocalStorage = storageFactory.create(config);
+            }
+            return pathLocalStorage;
+        }
+    }
+
+    private static void assertSafeObjectKey(String objectKey) {
+        if (StrUtil.isBlank(objectKey) || objectKey.contains("..") || objectKey.startsWith("/")
+                || objectKey.contains("\\")) {
+            throw new FrameworkException(FileReason.FILE_NAME_INVALID);
+        }
+    }
+
     private Long requireTenant() {
+        if (!properties.isRequireTenant()) {
+            Long tenantId = TenantContext.getTenantId();
+            return tenantId == null ? 0L : tenantId;
+        }
         Long tenantId = TenantContext.getTenantId();
-        if (ObjectUtil.isNull(tenantId)) {
-            return 1L;  // 平台级调用（无租户上下文的程序化上传——归平台租户）
+        if (tenantId == null) {
+            throw new FrameworkException(FileReason.FILE_TENANT_REQUIRED);
         }
         return tenantId;
     }
@@ -512,7 +867,20 @@ public class FileService {
     }
 
     private FileAccessContext currentContext() {
-        return new FileAccessContext(TenantContext.getTenantId(), UserContext.getUserId(),
-                false, null);
+        Set<String> permissions = UserContext.getPermissions();
+        List<String> list = permissions == null ? List.of() : List.copyOf(permissions);
+        Set<String> roles = UserContext.getRoleKeys();
+        boolean admin = list.contains("file:admin")
+                || list.contains("*")
+                || list.contains(UserInfo.PERMISSION_ALL)
+                || (roles != null && (roles.contains(UserInfo.ROLE_SUPER_ADMIN) || roles.contains("admin")));
+        return new FileAccessContext(TenantContext.getTenantId(), UserContext.getUserId(), admin, null, list);
+    }
+
+    private static String declaredMime(FileUploadCommand command) {
+        return StrUtil.blankToDefault(command.contentType(), "application/octet-stream");
+    }
+
+    private record Owner(String type, Long id) {
     }
 }

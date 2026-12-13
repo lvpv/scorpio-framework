@@ -1,17 +1,18 @@
 package com.lvpb.scorpio.framework.file.service;
 
-import com.lvpb.scorpio.framework.file.spi.FileVisibility;
+import com.lvpb.scorpio.framework.file.spi.FileAudience;
+import com.lvpb.scorpio.framework.file.spi.FileRole;
 import lombok.Builder;
 import org.jspecify.annotations.Nullable;
 
 import java.io.InputStream;
 
 /**
- * 上传命令（31 号 Q5——FileService 的上传入参，双形态来源）。
+ * 上传命令。
  *
- * <p><b>双来源</b>：MultipartFile（Web 端点适配）或直接 stream（程序化生成——
- * excel 导出产物[G4 衔接预检]）。visibility 缺省按档位：simple=PRIVATE /
- * 平台=BUSINESS（Q8）。</p>
+ * <p>受众缺省 {@link FileAudience#PRIVATE}，角色缺省 {@link FileRole#LIBRARY}。
+ * {@code businessType}/{@code businessId} 只作挂接，不参与鉴权与秒传键。
+ * {@code instantUploadEnabled=false} 时跳过内容块去重（如必须独立物理对象的场景）。</p>
  *
  * @author lvpb
  */
@@ -21,7 +22,10 @@ public record FileUploadCommand(
         String originalName,
         String contentType,
         @Nullable Long size,
-        @Nullable FileVisibility visibility,
+        @Nullable FileAudience audience,
+        @Nullable FileRole role,
+        @Nullable String ownerType,
+        @Nullable Long ownerId,
         @Nullable String businessType,
         @Nullable String businessId,
         @Nullable Long groupId,
@@ -30,16 +34,16 @@ public record FileUploadCommand(
         boolean instantUploadEnabled) {
 
     /**
-     * 便捷构造（stream 形态——程序化上传）。
-     *
      * @param stream       内容流
-     * @param originalName 原始名（含扩展名）
+     * @param originalName 原始名
      * @param contentType  MIME
-     * @return 命令
+     * @return 命令（默认允许内容块去重）
      */
     public static FileUploadCommand of(InputStream stream, String originalName, String contentType) {
         return FileUploadCommand.builder()
-                .stream(stream).originalName(originalName).contentType(contentType)
+                .stream(stream)
+                .originalName(originalName)
+                .contentType(contentType)
                 .instantUploadEnabled(true)
                 .build();
     }

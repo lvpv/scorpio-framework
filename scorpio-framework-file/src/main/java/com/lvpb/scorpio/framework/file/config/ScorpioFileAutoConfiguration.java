@@ -8,12 +8,18 @@ import com.lvpb.scorpio.framework.file.security.FileValidator;
 import com.lvpb.scorpio.framework.file.service.FileMultipartService;
 import com.lvpb.scorpio.framework.file.service.FileQuotaService;
 import com.lvpb.scorpio.framework.file.service.FileService;
+import com.lvpb.scorpio.framework.file.service.FileTicketService;
 import com.lvpb.scorpio.framework.file.service.FileUsageQueryService;
-import com.lvpb.scorpio.framework.file.spi.FileAccessPolicy;
-import com.lvpb.scorpio.framework.file.spi.FileOwnerResolver;
+import com.lvpb.scorpio.framework.file.spi.AttachedAccessCallback;
+import com.lvpb.scorpio.framework.file.spi.CdnPurge;
 import com.lvpb.scorpio.framework.file.spi.FileScanner;
-import com.lvpb.scorpio.framework.file.spi.ObjectStorage;
+import com.lvpb.scorpio.framework.file.spi.ObjectStorageFactory;
+import com.lvpb.scorpio.framework.file.storage.DelegatingObjectStorageFactory;
+import com.lvpb.scorpio.framework.file.storage.LocalObjectStorageFactory;
+import com.lvpb.scorpio.framework.file.storage.S3ObjectStorageFactory;
+import com.lvpb.scorpio.framework.file.store.FileBlobStore;
 import com.lvpb.scorpio.framework.file.store.FileDownloadLogStore;
+import com.lvpb.scorpio.framework.file.store.FileGrantStore;
 import com.lvpb.scorpio.framework.file.store.FileMetadataStore;
 import com.lvpb.scorpio.framework.file.store.FileUploadSessionStore;
 import com.lvpb.scorpio.framework.file.store.FileUsageStore;
@@ -26,6 +32,7 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -33,20 +40,15 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.SmartLifecycle;
+import org.springframework.core.env.Environment;
 
 import java.util.List;
 
 /**
- * file 模块自动装配（31 号规格——批 7 装配收口）。
+ * file 模块自动装配（契约 24）。
  *
- * <p><b>对外 SPI 清单</b>：ObjectStorage（S-Default local+业务 s3 Bean）/ FileAccessPolicy
- * （S-Degrade——BUSINESS 态业务注册）/ FileOwnerResolver（S-Degrade——缺省 USER）/
- * FileScanner（S-Degrade——默认 no-op）/ 五 Store（B-5-3 削面——纯 SPI；
- * 业务未提供时由 {@link InMemoryFileLedger} 进程内兜底；部分提供则启动失败
- * {@code FILE_STORE_REQUIRED}）。</p>
- *
- * <p><b>启动防线</b>：默认配置的 s3 类型但 AWS SDK 缺席 → 启动失败指引
- * （FILE_S3_SDK_REQUIRED——Q10）；simple-mode 自知明示；清理轻线程四件启动。</p>
+ * <p>零 {@code @RestController}。path 档无台账；library/ops 才要 Store（缺省 InMemory 仅当显式 profile=library）。
+ * path 档可选 embedded 静态映射（非 Controller）。</p>
  *
  * @author lvpb
  */
@@ -91,7 +93,7 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
     }
 
     /**
-     * 配额（simple-mode 跳过语义内置）。
+     * 配额（governance 关闭则跳过汇总；单文件上限仍在）。
      *
      * @param usageStoreProvider 占用 Store Provider（B-5-3——缺席防线在启动收口）
      * @return 配额
@@ -103,18 +105,56 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
     }
 
     /**
-     * 文件服务（机制内核门面）。
+     * 存储工厂（local + s3）。
      *
-     * @param metadataStoreProvider 元数据 Store Provider（B-5-3——缺席防线在启动收口）
-     * @param configStoreProvider   存储配置 Store Provider
-     * @param usageStoreProvider    占用 Store Provider
-     * @param downloadLogStoreProvider 下载日志 Store Provider
-     * @param validator             校验器
-     * @param quotaService          配额
-     * @param fpc1Provider          FPC1 Provider（可空——明文形态降级）
-     * @param policiesProvider      访问策略集
-     * @param resolversProvider     owner 解析器集
-     * @param scannerProvider       扫描器（可空——no-op 语义）
+     * @return 工厂
+     */
+    @Bean
+    @ConditionalOnMissingBean(DelegatingObjectStorageFactory.class)
+    public DelegatingObjectStorageFactory objectStorageFactory(ObjectProvider<S3ObjectStorageFactory> s3Provider) {
+        List<ObjectStorageFactory> factories = new java.util.ArrayList<>();
+        factories.add(new LocalObjectStorageFactory());
+        s3Provider.ifAvailable(factories::add);
+        return new DelegatingObjectStorageFactory(factories);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public CdnPurge cdnPurge() {
+        return url -> {
+        };
+    }
+
+    /**
+     * 短票。
+     *
+     * @param metadataStoreProvider 元数据
+     * @param grantStoreProvider    授权
+     * @return 短票服务
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public FileTicketService fileTicketService(ObjectProvider<FileMetadataStore> metadataStoreProvider,
+                                               ObjectProvider<FileGrantStore> grantStoreProvider) {
+        return new FileTicketService(metadataStoreProvider.getIfAvailable(),
+                grantStoreProvider.getIfAvailable(), properties);
+    }
+
+    /**
+     * 文件服务。
+     *
+     * @param metadataStoreProvider    元数据
+     * @param configStoreProvider      存储配置
+     * @param usageStoreProvider       占用
+     * @param downloadLogStoreProvider 审计
+     * @param blobStoreProvider        内容块
+     * @param grantStoreProvider       授权
+     * @param validator                校验器
+     * @param quotaService             配额
+     * @param fpc1Provider             FPC1
+     * @param scannerProvider          扫描器
+     * @param storageFactory           存储工厂
+     * @param ticketService            短票
      * @return 文件服务
      */
     @Bean
@@ -123,17 +163,22 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
                                     ObjectProvider<StorageConfigStore> configStoreProvider,
                                     ObjectProvider<FileUsageStore> usageStoreProvider,
                                     ObjectProvider<FileDownloadLogStore> downloadLogStoreProvider,
+                                    ObjectProvider<FileBlobStore> blobStoreProvider,
+                                    ObjectProvider<FileGrantStore> grantStoreProvider,
                                     FileValidator validator, FileQuotaService quotaService,
                                     ObjectProvider<VersionedPersistentCryptoService> fpc1Provider,
-                                    ObjectProvider<FileAccessPolicy> policiesProvider,
-                                    ObjectProvider<FileOwnerResolver> resolversProvider,
-                                    ObjectProvider<FileScanner> scannerProvider) {
-        return new FileService(metadataStoreProvider.getIfAvailable(), configStoreProvider.getIfAvailable(),
+                                    ObjectProvider<FileScanner> scannerProvider,
+                                    DelegatingObjectStorageFactory storageFactory,
+                                    FileTicketService ticketService,
+                                    ObjectProvider<AttachedAccessCallback> attachedProvider,
+                                    ObjectProvider<CdnPurge> cdnProvider) {
+        FileService service = new FileService(metadataStoreProvider.getIfAvailable(), configStoreProvider.getIfAvailable(),
                 usageStoreProvider.getIfAvailable(), downloadLogStoreProvider.getIfAvailable(),
+                blobStoreProvider.getIfAvailable(), grantStoreProvider.getIfAvailable(),
                 validator, quotaService, properties, fpc1Provider.getIfAvailable(),
-                policiesProvider.orderedStream().toList(),
-                resolversProvider.orderedStream().toList(),
-                scannerProvider.getIfAvailable());
+                scannerProvider.getIfAvailable(), storageFactory, ticketService);
+        service.bindExtensions(attachedProvider.orderedStream().toList(), cdnProvider.getIfAvailable());
+        return service;
     }
 
     /**
@@ -190,64 +235,96 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
         public com.lvpb.scorpio.framework.file.storage.S3ObjectStorage s3ObjectStorage() {
             return new com.lvpb.scorpio.framework.file.storage.S3ObjectStorage();
         }
+
+        @Bean
+        @ConditionalOnMissingBean
+        public S3ObjectStorageFactory s3ObjectStorageFactory() {
+            return new S3ObjectStorageFactory();
+        }
     }
 
     /**
-     * 业务未提供任一五 Store 时的进程内默认（FR-2 / X4）。
-     * 五类型均缺席才注册；业务只给部分 → 本 Bean 不注册 → 启动收口
-     * {@code FILE_STORE_REQUIRED}（禁止半套内存+半套 JDBC）。
+     * 仅显式 {@code profile=library} 且无业务 Store 时提供进程内台账（测试 / 演示）。
+     * path 档不注册。ops 后置刀再开独立条件。
      *
      * @return 内存台账
      */
     @Bean
+    @ConditionalOnProperty(prefix = FileConstants.CONFIG_PREFIX, name = "profile", havingValue = "library")
     @ConditionalOnMissingBean({
             StorageConfigStore.class,
             FileMetadataStore.class,
             FileUsageStore.class,
             FileDownloadLogStore.class,
-            FileUploadSessionStore.class
+            FileUploadSessionStore.class,
+            FileGrantStore.class,
+            FileBlobStore.class
     })
     public InMemoryFileLedger inMemoryFileLedger() {
-        log.warn("[scorpio-file] 未发现业务五 Store，使用进程内台账（重启即丢）");
-        return new InMemoryFileLedger();
+        log.warn("[scorpio-file] profile=library 且无 JDBC Store，使用进程内台账（重启即丢）");
+        return new InMemoryFileLedger(properties.resolvedBasePath());
     }
 
     /**
-     * 启动收口：Store 防线（五 Store 任一缺席 → FILE_STORE_REQUIRED；
-     * 缺省由 {@link InMemoryFileLedger} 齐备）→ S3 防线
-     * （默认配置 s3 但 SDK 缺席→失败）→ 清理轻线程 → 自知。
+     * 启动收口：旧键 → profile 解析 → path 跳过 Store；library 齐备 Store → 清理线程。
      */
     @Override
     public void afterSingletonsInstantiated() {
-        // 五 Store 防线：内存兜底或能力中心全套——缺一即显式失败
+        Environment env = applicationContext.getEnvironment();
+        FileProfileSupport.rejectLegacyKeys(env);
+
         StorageConfigStore configStore = applicationContext.getBeanProvider(StorageConfigStore.class).getIfAvailable();
         FileMetadataStore metadataStore = applicationContext.getBeanProvider(FileMetadataStore.class).getIfAvailable();
         FileUsageStore usageStore = applicationContext.getBeanProvider(FileUsageStore.class).getIfAvailable();
         FileDownloadLogStore downloadLogStore = applicationContext.getBeanProvider(FileDownloadLogStore.class).getIfAvailable();
         FileUploadSessionStore sessionStore = applicationContext.getBeanProvider(FileUploadSessionStore.class).getIfAvailable();
+        FileBlobStore blobStore = applicationContext.getBeanProvider(FileBlobStore.class).getIfAvailable();
+        FileGrantStore grantStore = applicationContext.getBeanProvider(FileGrantStore.class).getIfAvailable();
+
+        boolean hasLedger = ObjectUtil.isNotNull(configStore) || ObjectUtil.isNotNull(metadataStore)
+                || ObjectUtil.isNotNull(usageStore) || ObjectUtil.isNotNull(downloadLogStore)
+                || ObjectUtil.isNotNull(sessionStore) || ObjectUtil.isNotNull(blobStore)
+                || ObjectUtil.isNotNull(grantStore);
+
+        String profile = FileProfileSupport.resolveAndApply(properties, hasLedger);
+
+        if (properties.isPathLike()) {
+            Object s3Sdk = applicationContext.getBeanProvider(
+                    com.lvpb.scorpio.framework.file.storage.S3ObjectStorage.class).getIfAvailable();
+            log.info("[scorpio] file 已装配（profile: {} | base: {} | domain: {} | prefix: {} | exposure: {} | S3 SDK: {}）",
+                    profile,
+                    properties.resolvedBasePath(),
+                    properties.resolvedDomain(),
+                    properties.resolvedPublicPathPrefix(),
+                    properties.getExposure(),
+                    ObjectUtil.isNotNull(s3Sdk) ? "在场" : "缺席");
+            return;
+        }
+
         if (ObjectUtil.isNull(configStore) || ObjectUtil.isNull(metadataStore) || ObjectUtil.isNull(usageStore)
-                || ObjectUtil.isNull(downloadLogStore) || ObjectUtil.isNull(sessionStore)) {
+                || ObjectUtil.isNull(downloadLogStore) || ObjectUtil.isNull(sessionStore)
+                || ObjectUtil.isNull(blobStore) || ObjectUtil.isNull(grantStore)) {
             throw new FrameworkException(FileReason.FILE_STORE_REQUIRED);
         }
-        // Q10 防线：默认/启用配置为 s3 且 SDK 缺席
+        if (properties.isDurablePersistence()
+                && !applicationContext.getBeansOfType(InMemoryFileLedger.class).isEmpty()) {
+            log.warn("[scorpio-file] persistence=durable 但当前仍是进程内台账，重启即丢；请注册 JDBC Store");
+        }
         boolean s3Configured = configStore.listEnabled().stream()
                 .anyMatch(config -> StorageConfig.TYPE_S3.equals(config.storageType()));
         if (s3Configured && ObjectUtil.isNull(applicationContext.getBeanProvider(
                 com.lvpb.scorpio.framework.file.storage.S3ObjectStorage.class).getIfAvailable())) {
             throw new FrameworkException(FileReason.FILE_S3_SDK_REQUIRED);
         }
-        // 清理轻线程四件（Q8——每小时宽限+过期，5 分钟分片，每天日志）
         startCleanerThread(metadataStore, downloadLogStore);
-        // 自知
         Object s3Sdk = applicationContext.getBeanProvider(
                 com.lvpb.scorpio.framework.file.storage.S3ObjectStorage.class).getIfAvailable();
-        log.info("[scorpio] file 已装配（档位: {} | 端点: {} | Store: SPI 五件齐备 | S3 SDK: {} | "
-                        + "审计: 类型双列[免名单优先]·preview {} | 秒传: {} | 清理: 宽限{}/分片{}/日志{}）",
-                properties.isSimpleMode() ? "极简[PRIVATE 缺省·跳 ACL·跳配额]" : "平台[四态+ACL+配额]",
-                properties.isEndpointEnabled() ? "启用 /file/**" : "关闭（业务调 FileService）",
+        log.info("[scorpio] file 已装配（profile: {} | persistence: {} | governance: {} | HTTP: 无 | S3 SDK: {} | "
+                        + "清理: 宽限{}/分片{}/日志{}）",
+                profile,
+                properties.getPersistence(),
+                properties.isGovernance(),
                 ObjectUtil.isNotNull(s3Sdk) ? "在场" : "缺席（local-only）",
-                properties.getAudit().isPreviewAuditEnabled() ? "记" : "不记",
-                true,
                 properties.getDeleteGracePeriod().toDays() + "d",
                 properties.getMultipart().getActiveTimeout().toMinutes() + "min/",
                 properties.getAudit().getRetention().toDays() + "d");
@@ -330,13 +407,20 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
                     applicationContext.getBean(FileService.class)
                             .storageOfById(findConfig(metadata))
                             .delete(metadata.bucket(), metadata.objectKey());
+                    FileBlobStore blobs = applicationContext.getBeanProvider(FileBlobStore.class).getIfAvailable();
+                    if (blobs != null && metadata.blobId() != null) {
+                        blobs.findBlobById(metadata.blobId()).ifPresent(blob -> {
+                            if (blob.refCount() <= 0) {
+                                blobs.delete(blob.id());
+                            }
+                        });
+                    }
                     metadataStore.deletePhysical(metadata.tenantId(), metadata.fileId());
                     physicalDeleted++;
                 } catch (Exception e) {
                     // 单条失败不阻断批次
                 }
             } else {
-                // 引用>0——只删这条元数据行（物理对象留着给其他引用）
                 metadataStore.deletePhysical(metadata.tenantId(), metadata.fileId());
             }
         }

@@ -37,6 +37,7 @@
         <aviator.version>5.4.4</aviator.version>
         <rocketmq-client.version>5.5.1</rocketmq-client.version>
         <aws-s3.version>2.57.12</aws-s3.version>
+        <tika.version>3.2.3</tika.version>
         <fesod.version>2.1.0-incubating</fesod.version>
     </properties>
 
@@ -162,6 +163,11 @@
                 <version>${revision}</version>
             </dependency>
 
+            <dependency>
+                <groupId>org.apache.tika</groupId>
+                <artifactId>tika-core</artifactId>
+                <version>${tika.version}</version>
+            </dependency>
             <dependency>
                 <groupId>cn.hutool</groupId>
                 <artifactId>hutool-crypto</artifactId>

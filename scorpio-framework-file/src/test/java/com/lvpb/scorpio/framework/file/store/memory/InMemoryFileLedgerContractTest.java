@@ -4,7 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.lvpb.scorpio.framework.file.spi.FileVisibility;
+import com.lvpb.scorpio.framework.file.spi.FileAudience;
+import com.lvpb.scorpio.framework.file.spi.FileRole;
 import com.lvpb.scorpio.framework.file.store.FileDownloadLog;
 import com.lvpb.scorpio.framework.file.store.FileMetadata;
 import com.lvpb.scorpio.framework.file.store.FileUploadSession;
@@ -45,8 +46,9 @@ class InMemoryFileLedgerContractTest {
         FileMetadata inserted = ledger.insert(sampleMeta("f-1", "chk-a", 10));
         assertEquals("f-1", inserted.fileId());
         assertTrue(ledger.findByFileId(1L, "f-1").isPresent());
-        assertTrue(ledger.findInstantMatch(1L, "order", "O1", "chk-a", 10).isPresent());
-        assertTrue(ledger.findInstantMatch(1L, "order", "O1", "chk-b", 10).isEmpty());
+        ledger.insert(sampleMeta("f-2", "chk-a", 10, "other", "X"));
+        assertTrue(ledger.findInstantMatch(1L, "chk-a", 10).isPresent());
+        assertTrue(ledger.findInstantMatch(1L, "chk-b", 10).isEmpty());
 
         ledger.incrementDownloadCount(1L, "f-1");
         assertEquals(1, ledger.findByFileId(1L, "f-1").orElseThrow().downloadCount());
@@ -105,10 +107,15 @@ class InMemoryFileLedgerContractTest {
     }
 
     private FileMetadata sampleMeta(String fileId, String checksum, long size) {
+        return sampleMeta(fileId, checksum, size, "order", "O1");
+    }
+
+    private FileMetadata sampleMeta(String fileId, String checksum, long size, String businessType, String businessId) {
         return new FileMetadata(
                 null, 1L, fileId, 1L, StorageConfig.TYPE_LOCAL, "local", "202612/" + fileId,
                 fileId + ".bin", "bin", "application/octet-stream", size, checksum,
-                FileVisibility.PRIVATE, FileMetadata.OWNER_USER, 9L, "order", "O1",
+                FileAudience.PRIVATE, FileRole.LIBRARY, null, 1,
+                FileMetadata.OWNER_USER, 9L, businessType, businessId,
                 9L, null, null, 0, null, false, null, now, now);
     }
 }

@@ -2,18 +2,69 @@ package com.lvpb.scorpio.framework.file.spi;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.Collection;
+import java.util.Set;
+
 /**
- * 文件访问裁决上下文（31 号 Q4——当前请求侧的裁决输入）。
+ * 文件访问裁决上下文（当前请求侧）。
  *
- * @param tenantId  当前租户
- * @param userId    当前用户（匿名为 null）
- * @param admin     是否管理员
- * @param requestId 请求标识（审计联动）
+ * <p>管理员 = 权限码 {@code file:admin} 或 {@code *}，不是死布尔。</p>
+ *
+ * @param tenantId    当前租户（无租户则拒绝受保护操作）
+ * @param userId      当前用户（匿名为 null）
+ * @param fileAdmin   是否持有 file:admin / *
+ * @param requestId   请求标识
+ * @param roleKeys    角色标识
+ * @param roleIds     角色 ID 的字符串形式（Grant ROLE 可写数字或标识）
+ * @param orgIds      组织 / 部门 ID
+ * @param permissions 权限码
  * @author lvpb
  */
 public record FileAccessContext(
-        Long tenantId,
+        @Nullable Long tenantId,
         @Nullable Long userId,
-        boolean admin,
-        @Nullable String requestId) {
+        boolean fileAdmin,
+        @Nullable String requestId,
+        Set<String> roleKeys,
+        Set<String> roleIds,
+        Set<Long> orgIds,
+        Set<String> permissions) {
+
+    public FileAccessContext {
+        roleKeys = roleKeys == null ? Set.of() : Set.copyOf(roleKeys);
+        roleIds = roleIds == null ? Set.of() : Set.copyOf(roleIds);
+        orgIds = orgIds == null ? Set.of() : Set.copyOf(orgIds);
+        permissions = permissions == null ? Set.of() : Set.copyOf(permissions);
+    }
+
+    /**
+     * 仅租户与用户（无 Grant 主体）。
+     */
+    public static FileAccessContext of(@Nullable Long tenantId, @Nullable Long userId, boolean fileAdmin) {
+        return new FileAccessContext(tenantId, userId, fileAdmin, null, Set.of(), Set.of(), Set.of(), Set.of());
+    }
+
+    /**
+     * 兼容五参构造（权限码列表；角色与部门为空）。
+     *
+     * @param tenantId    租户
+     * @param userId      用户
+     * @param admin       是否 file:admin
+     * @param requestId   请求标识
+     * @param permissions 权限码
+     */
+    public FileAccessContext(@Nullable Long tenantId, @Nullable Long userId, boolean admin,
+                             @Nullable String requestId, @Nullable Collection<String> permissions) {
+        this(tenantId, userId, admin, requestId, Set.of(), Set.of(), Set.of(),
+                permissions == null ? Set.of() : Set.copyOf(permissions));
+    }
+
+    /**
+     * 管理员位（权限码 {@code file:admin} / {@code *}）。
+     *
+     * @return true 放行横切
+     */
+    public boolean admin() {
+        return fileAdmin;
+    }
 }

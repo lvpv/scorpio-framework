@@ -1,44 +1,64 @@
 package com.lvpb.scorpio.framework.file.store;
 
-import org.jspecify.annotations.Nullable;
-
+import com.lvpb.scorpio.framework.file.spi.FileAudience;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * 文件元数据 Store SPI（31 号 Q1——框架写框架读台账；B-5-3 削面：纯 SPI，实现归能力中心/业务）。
+ * 文件元数据 Store SPI（框架写框架读；实现在进程内台账或平台 JDBC）。
  *
  * @author lvpb
  */
 public interface FileMetadataStore {
 
     /**
-     * 新建元数据（上传链⑦——秒传复用也走此：新 fileId 同 objectKey）。
+     * 新建元数据（新 fileId；秒传复用同一 blob）。
      *
-     * @param metadata 元数据（id 生成回填）
-     * @return 落库后（含 id）
+     * @param metadata 元数据（id 由实现回填）
+     * @return 落库后
      */
     FileMetadata insert(FileMetadata metadata);
 
     /**
-     * 按 fileId 查（租户硬边界——跨租户查不到，"不存在"防探测）。
+     * 按 fileId 查（租户硬边界——跨租户表现为不存在）。
      *
      * @param tenantId 租户
      * @param fileId   文件 ID
-     * @return 元数据（含已删——回收站场景）
+     * @return 元数据（含已删）
      */
     Optional<FileMetadata> findByFileId(Long tenantId, String fileId);
 
     /**
-     * 秒传判定（Q5-Ext——同租户同业务同 checksum+size 的未删记录）。
+     * 全局按 fileId 查（公开 URL 用；fileId 为不可猜测 UUID）。
      *
-     * @return 命中的任一记录（复用其 objectKey/bucket/storageConfig）
+     * @param fileId 文件 ID
+     * @return 元数据
      */
-    Optional<FileMetadata> findInstantMatch(Long tenantId, String businessType,
-                                            String businessId, String checksum, long size);
+    Optional<FileMetadata> findByFileIdGlobal(String fileId);
 
     /**
-     * 逻辑删（三段式段 1——记录删除时间）。
+     * 同租户同摘要同大小的未删记录（秒传键不含 business）。
+     *
+     * @param tenantId 租户
+     * @param checksum sha256
+     * @param size     字节
+     * @return 命中的任一记录
+     */
+    Optional<FileMetadata> findInstantMatch(Long tenantId, String checksum, long size);
+
+    /**
+     * 更新受众并写入新版本（旧票失效）。
+     *
+     * @param tenantId        租户
+     * @param fileId          文件 ID
+     * @param audience        新受众
+     * @param audienceVersion 新版本
+     */
+    void updateAudience(Long tenantId, String fileId, FileAudience audience, int audienceVersion);
+
+    /**
+     * 逻辑删。
      *
      * @param tenantId 租户
      * @param fileId   文件 ID
@@ -46,7 +66,7 @@ public interface FileMetadataStore {
     void markDeleted(Long tenantId, String fileId);
 
     /**
-     * 递增下载计数（只计 DOWNLOAD——Q9）。
+     * 递增下载计数（只计 DOWNLOAD）。
      *
      * @param tenantId 租户
      * @param fileId   文件 ID
@@ -54,50 +74,54 @@ public interface FileMetadataStore {
     void incrementDownloadCount(Long tenantId, String fileId);
 
     /**
-     * 宽限到期候选（清理任务——段 3：deleted=1 且删除时间早于锚点的）。
+     * 宽限到期候选。
      *
      * @param before 删除时间早于此
      * @param limit  批上限
-     * @return 候选集（逐条查引用后定物理删）
+     * @return 候选
      */
-    List<FileMetadata> listGraceExpired(java.time.LocalDateTime before, int limit);
+    List<FileMetadata> listGraceExpired(LocalDateTime before, int limit);
 
     /**
-     * 同租户同 objectKey 的未删引用计数（段 3——=0 才删物理对象）。
+     * 同租户同 objectKey 的未删引用数（0 才删物理对象）。
      *
+     * @param tenantId  租户
+     * @param objectKey 对象键
      * @return 未删引用数
      */
     long countActiveReferences(Long tenantId, String objectKey);
 
     /**
-     * 物理删元数据行（引用计数=0 时——与对象删除同事务语义由调用方编排）。
-     */
-    /**
-     * 物理删除行（三段式清理第三段——容量回收；区别于 markDeleted 逻辑删）。
+     * 物理删除行。
      *
-     * <p>按租户+fileId 锚定（不暴露物理行主键——B-1b 契约语义化）。</p>
+     * @param tenantId 租户
+     * @param fileId   文件 ID
      */
     void deletePhysical(Long tenantId, String fileId);
 
     /**
-     * expireAt 到期候选（临时/导出文件清理——Q8）。
+     * expireAt 到期候选。
      *
-     * @param now 当前时刻
+     * @param now   当前时刻
      * @param limit 批上限
-     * @return 候选集
+     * @return 候选
      */
-    List<FileMetadata> listExpired(java.time.LocalDateTime now, int limit);
+    List<FileMetadata> listExpired(LocalDateTime now, int limit);
 
     /**
-     * 按 owner 维度分页（Q4-Ext——多维查文件列表主路径）。
+     * 按 owner 分页。
      *
-     * @return 分页结果（offset/limit 简化形态——管理端封装分页对象）
+     * @param tenantId  租户
+     * @param ownerType 归属类型
+     * @param ownerId   归属 ID
+     * @param offset    偏移
+     * @param limit     条数
+     * @return 行
      */
-    List<FileMetadata> pageByOwner(Long tenantId, String ownerType, Long ownerId,
-                                   int offset, int limit);
+    List<FileMetadata> pageByOwner(Long tenantId, String ownerType, Long ownerId, int offset, int limit);
 
     /**
-     * 变更回调（配置变更失效类缓存——SDK 客户端缓存同链）。
+     * 变更回调。
      */
     default void markChanged() {
     }

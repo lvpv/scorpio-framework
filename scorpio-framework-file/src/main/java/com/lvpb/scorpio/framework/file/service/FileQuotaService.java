@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.util.unit.DataSize;
 
 /**
- * 配额服务（31 号 Q8——simple-mode 跳过；单文件上限恒有效）。
+ * 配额服务（governance 关闭时跳过；单文件上限仍由校验器执行，与受众无关）。
  *
  * <p>并发微超限接受（治理线非硬墙——偏差=并发数×单文件，上传链⑦同步收敛；
  * 分布式预扣 backlog）。</p>
@@ -34,13 +34,13 @@ public class FileQuotaService {
     }
 
     /**
-     * 配额校验（上传链①——simple-mode 直接返回）。
+     * 配额校验（governance 关闭直接返回）。
      *
      * @param tenantId 租户
      * @param incomingBytes 本次上传字节数
      */
     public void checkQuota(Long tenantId, long incomingBytes) {
-        if (properties.isSimpleMode()) {
+        if (!properties.isGovernance()) {
             return;
         }
         long quota = resolveQuota(tenantId);

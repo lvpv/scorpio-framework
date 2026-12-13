@@ -28,11 +28,16 @@ public final class FileDigests {
      *
      * @param sha256     十六进制摘要
      * @param size       总字节数
-     * @param magicHeader 前 64 字节（魔数嗅探头——Validator 消费）
+     * @param magicHeader 前 {@link #MAGIC_HEADER_SIZE} 字节（Tika 魔数嗅探头——Validator 消费）
      * @param content    全量内容缓存（上传写存储用——摘要消费后流不可重读，单趟结果即上传载荷）
      */
     public record DigestResult(String sha256, long size, byte[] magicHeader, byte[] content) {
     }
+
+    /**
+     * 魔数嗅探头长度（Tika 对部分格式需要超过 64B；与内容全量缓存并存，仅多拷一段头）。
+     */
+    static final int MAGIC_HEADER_SIZE = 8192;
 
     /**
      * 消费流并计算 SHA-256+size+魔数头（单趟——回调式消费）。
@@ -46,7 +51,7 @@ public final class FileDigests {
         MessageDigest digest = newSha256();
         DigestInputStream digestStream = new DigestInputStream(stream, digest);
         long size = 0;
-        byte[] header = new byte[64];
+        byte[] header = new byte[MAGIC_HEADER_SIZE];
         int headerFilled = 0;
         java.io.ByteArrayOutputStream content = new java.io.ByteArrayOutputStream();
         byte[] buffer = new byte[8192];

@@ -1,42 +1,45 @@
 package com.lvpb.scorpio.framework.file.store;
 
-import com.lvpb.scorpio.framework.file.spi.FileVisibility;
+import com.lvpb.scorpio.framework.file.spi.FileAudience;
+import com.lvpb.scorpio.framework.file.spi.FileRole;
+import java.time.LocalDateTime;
 import org.jspecify.annotations.Nullable;
 
-import java.time.LocalDateTime;
-
 /**
- * 文件元数据（31 号 Q1/Q4-Ext/Q5-Ext——Store SPI 行契约，框架写框架读的台账）。
+ * 文件元数据（一个 fileId 对应一行；字节在 {@link FileBlob}）。
  *
- * <p><b>owner 与 business 双轨正交</b>：business=挂哪个业务记录（ACL 裁决用）；
- * owner=空间算谁头上（统计计费用）——工单附件挂工单[business]、空间算部门[owner]。</p>
+ * <p>{@code businessType}/{@code businessId} 只是可选挂接元数据，<b>不参与鉴权</b>。
+ * 鉴权看 {@code role} + {@code audience} + Grant。缺省受众为 {@link FileAudience#PRIVATE}。</p>
  *
- * @param id              主键
- * @param tenantId        租户（秒传硬边界——跨租户绝不复用）
- * @param fileId          不可猜测文件 ID（对外标识）
- * @param storageConfigId 存储配置 ID（定位到具体配置非仅类型——修 forge 问题 3）
- * @param storageType     local / s3
- * @param bucket          桶
- * @param objectKey       系统生成对象键（原始文件名永不入路径——同 objectKey 可多行引用[秒传]）
- * @param originalName    原始文件名（basename 已剥离）
- * @param extension      扩展名小写
- * @param contentType    MIME
- * @param size            字节
- * @param checksum        内容校验和（秒传键之一）
- * @param visibility      可见性四态
- * @param ownerType       归属类型（USER/DEPT/ORG/IM_GROUP/...开放枚举——Q4-Ext）
- * @param ownerId         归属 ID（owner_type=TENANT 恒 0——租户总量行）
- * @param businessType    业务类型（ACL 路由键）
- * @param businessId      业务 ID
- * @param uploaderId      上传者
- * @param groupId         分组
- * @param expireAt        过期时间（临时/导出文件——清理锚）
- * @param downloadCount   下载次数（只计 DOWNLOAD——浏览不刷[Q9]）
- * @param thumbnailObjectKey 缩略图键（列预留——功能 backlog）
- * @param deleted         逻辑删（三段式段 1）
- * @param deletedTime     删除时间（宽限期锚——段 2/3）
- * @param createTime      创建时间
- * @param updateTime      更新时间
+ * @param id                 主键
+ * @param tenantId           租户（跨租户不复用块）
+ * @param fileId             对外文件 ID
+ * @param storageConfigId    存储配置
+ * @param storageType        local / s3
+ * @param bucket             桶
+ * @param objectKey          对象键
+ * @param originalName       原始文件名
+ * @param extension          扩展名
+ * @param contentType        MIME
+ * @param size               字节
+ * @param checksum           sha256
+ * @param audience           受众
+ * @param role               附着或库文件
+ * @param blobId             内容块
+ * @param audienceVersion    受众版本（变更后旧票失效）
+ * @param ownerType          占用归责类型
+ * @param ownerId            占用归责 ID
+ * @param businessType       可选挂接，不参与鉴权
+ * @param businessId         可选挂接，不参与鉴权
+ * @param uploaderId         上传者
+ * @param groupId            分组
+ * @param expireAt           过期时间
+ * @param downloadCount      下载次数（只计 DOWNLOAD）
+ * @param thumbnailObjectKey 缩略图键
+ * @param deleted            逻辑删
+ * @param deletedTime        删除时间
+ * @param createTime         创建时间
+ * @param updateTime         更新时间
  * @author lvpb
  */
 public record FileMetadata(
@@ -52,7 +55,10 @@ public record FileMetadata(
         String contentType,
         long size,
         String checksum,
-        FileVisibility visibility,
+        FileAudience audience,
+        FileRole role,
+        @Nullable Long blobId,
+        int audienceVersion,
         String ownerType,
         Long ownerId,
         @Nullable String businessType,

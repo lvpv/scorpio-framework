@@ -12,7 +12,7 @@ import com.lvpb.scorpio.framework.file.store.memory.InMemoryFileLedger;
 import org.junit.jupiter.api.Test;
 
 /**
- * 配额契约：simple-mode 跳过；平台档超额失败。
+ * 配额契约：governance 关闭则跳过；开启时超额失败。受众不在这里跳。
  *
  * @author lvpb
  * @since 2026-12-12
@@ -20,9 +20,9 @@ import org.junit.jupiter.api.Test;
 class FileQuotaContractTest {
 
     @Test
-    void simpleMode_skipsQuota() {
+    void governanceOff_skipsQuota() {
         ScorpioFileProperties properties = new ScorpioFileProperties();
-        properties.setSimpleMode(true);
+        properties.setGovernance(false);
         properties.setMaxTenantBytes("1B");
         InMemoryFileLedger ledger = new InMemoryFileLedger();
         ledger.increment(1L, FileMetadata.OWNER_TENANT, 0L, 100);
@@ -31,9 +31,9 @@ class FileQuotaContractTest {
     }
 
     @Test
-    void platformMode_rejectsWhenExceeded() {
+    void governanceOn_rejectsWhenExceeded() {
         ScorpioFileProperties properties = new ScorpioFileProperties();
-        properties.setSimpleMode(false);
+        properties.setGovernance(true);
         properties.setMaxTenantBytes("100B");
         InMemoryFileLedger ledger = new InMemoryFileLedger();
         ledger.increment(1L, FileMetadata.OWNER_TENANT, 0L, 80);

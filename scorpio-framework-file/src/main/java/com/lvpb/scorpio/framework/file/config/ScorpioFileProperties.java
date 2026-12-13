@@ -1,14 +1,17 @@
 package com.lvpb.scorpio.framework.file.config;
 
-import lombok.Data;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import lombok.Data;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.util.StringUtils;
 
 /**
- * file 配置面（31 号 Q1/Q6/Q7/Q8/Q9——全键有消费点纪律）。
+ * file 配置面（契约 24）。
+ *
+ * <p>主开关 {@code profile}：path / object / transfer / library / ops。默认未写时由装配解析为 path（无 Store）或失败（有 Store）。</p>
  *
  * @author lvpb
  */
@@ -16,126 +19,189 @@ import java.util.List;
 @ConfigurationProperties(prefix = "scorpio.file")
 public class ScorpioFileProperties {
 
-    /**
-     * 模块总开关
-     */
+    public static final String PROFILE_PATH = "path";
+    public static final String PROFILE_OBJECT = "object";
+    public static final String PROFILE_TRANSFER = "transfer";
+    public static final String PROFILE_LIBRARY = "library";
+    public static final String PROFILE_OPS = "ops";
+
+    public static final String PERSISTENCE_EPHEMERAL = "ephemeral";
+    public static final String PERSISTENCE_DURABLE = "durable";
+
+    public static final String EXPOSURE_EMBEDDED = "embedded";
+    public static final String EXPOSURE_EXTERNAL = "external";
+
+    public static final String ACCESS_NONE = "none";
+    public static final String ACCESS_LOGIN = "login";
+
+    /** 模块总开关 */
     private boolean enabled = true;
 
     /**
-     * 极简档（Q8——true：PRIVATE 缺省/跳 ACL/跳配额[单文件上限保留]/秒传分片统计底座照常；
-     * false 缺省：平台形态四态+ACL+配额完整。砍治理门槛不砍能力——升级路径连续数据零迁移）
+     * 能力档位。空=由装配按 Store 是否在场解析（无 Store→path；有 Store→启动失败，须显式 library/ops）。
      */
-    private boolean simpleMode = false;
+    private String profile = "";
+
+    /** 台账：ephemeral（进程内）或 durable（JDBC）；仅 library/ops 有意义 */
+    private String persistence = PERSISTENCE_EPHEMERAL;
+
+    /** false：跳过配额与占用汇总；library 下单文件上限与受众仍在 */
+    private boolean governance = true;
+
+    /** library/ops：无租户上下文是否拒绝（默认 true） */
+    private boolean requireTenant = true;
+
+    /** true：放开扩展名白名单（危险黑名单仍生效） */
+    private boolean allowAllTypes = false;
 
     /**
-     * 传输端点开关（Q1——默认 false：FileEndpoint 不注册；true 开箱即得 /file/** 通用端点）
+     * path 档对外域名：{@code scheme://host[:port]}，无路径、无尾斜杠。path 档必填。
      */
-    private boolean endpointEnabled = false;
+    private String domain = "";
+
     /**
-     * 单文件大小上限（防呆线——simple-mode 仍有效；缺省 100MB）
+     * path 档 URL 路径前缀（默认 {@code /files}），与 {@link #publicContentPathPrefix} 分开。
      */
+    private String publicPathPrefix = "/files";
+
+    /** library PUBLIC 稳定 URL 前缀，打开路径为 {@code {prefix}/{fileId}/content} */
+    private String publicContentPathPrefix = "/file/public";
+
+    /** path 暴露方式：embedded（应用内静态映射）或 external（Nginx/CDN） */
+    private String exposure = EXPOSURE_EMBEDDED;
+
+    /** path 访问阶：none（URL 即能力）或 login（须由业务 HTTP 门验登录后再 readByKey） */
+    private String access = ACCESS_NONE;
+
+    /** 单文件大小上限 */
     private String maxFileSize = "100MB";
 
-    /**
-     * 租户总容量缺省（Q8 配额层级第二档——租户级 Store 配置行优先）
-     */
+    /** 租户总容量缺省（仅 governance 开启时） */
     private String maxTenantBytes = "10GB";
 
-    /**
-     * 扩展名白名单（逗号分隔小写——空=不限制[危险黑名单仍生效]）
-     */
-    private List<String> allowedTypes = new ArrayList<>();
+    /** 扩展名白名单（小写）；allow-all=false 时生效 */
+    private List<String> allowedTypes = new ArrayList<>(List.of(
+            "jpg", "jpeg", "png", "gif", "webp", "pdf",
+            "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+            "txt", "csv", "zip", "dmg"));
 
-    /**
-     * 危险扩展名黑名单（内容嗅探兜底——黑名单恒生效不可配置关闭）
-     */
+    /** 危险扩展名黑名单（不可关） */
     private List<String> dangerousTypes = new ArrayList<>(List.of(
             "jsp", "jspx", "php", "asp", "aspx", "exe", "bat", "cmd", "sh",
             "html", "htm", "js", "vue", "svg", "jar", "war", "dll", "so"));
 
-    /**
-     * 预签名 TTL 缺省（Q6——5 分钟；上限 1 小时钳制）
-     */
+    /** 短票 / 预签名 TTL 缺省 */
     private Duration presignedUrlTtl = Duration.ofMinutes(5);
 
-    /**
-     * local 预签名 HMAC 密钥（34 号批 2——多实例共享验签：集群部署各实例
-     * 配同值，A 实例签的链接 B 实例验得过；缺省空=进程级随机[单实例行为
-     * 不变]。配置后 31 号记录项"多实例密钥不一致"边界消除）
-     */
+    /** HMAC 密钥；空=进程级随机 */
     private String presignHmacSecret = "";
 
-    /**
-     * 删除宽限期（Q5-Ext 三段式段 2——7 天回收站语义）
-     */
+    /** 上一把 HMAC 密钥（轮换重叠一个 TTL） */
+    private String presignHmacSecretPrevious = "";
+
+    /** 删除宽限期 */
     private Duration deleteGracePeriod = Duration.ofDays(7);
 
-    /**
-     * 分片会话段（Q7）
-     */
     private Multipart multipart = new Multipart();
 
-    /**
-     * 审计段（Q9）
-     */
     private Audit audit = new Audit();
 
-    /**
-     * 本地存储根路径（StorageConfig 缺省时的 local basePath）
-     */
+    /** 本地存储根路径（与 base-path 同义；优先 basePath） */
     private String localStoragePath = "./data/file";
 
+    /** 本地存储根（契约 24 名）；空则回落 {@link #localStoragePath} */
+    private String basePath = "";
+
     /**
-     * 分片段。
+     * @return 规范化后的 profile，空串表示未写
      */
-    @Data
-    public static class Multipart {
-
-        /**
-         * ACTIVE 会话失联回收窗（Q7——30 分钟无 uploadPart）
-         */
-        private Duration activeTimeout = Duration.ofMinutes(30);
-
-        /**
-         * PAUSED 会话保留期（Q7——用户显式暂停的 7 天保留）
-         */
-        private Duration pausedRetention = Duration.ofDays(7);
-
-        /**
-         * 分片上限（单文件最多片数）
-         */
-        private int maxParts = 10000;
+    public String normalizedProfile() {
+        return profile == null ? "" : profile.trim().toLowerCase(Locale.ROOT);
     }
 
     /**
-     * 审计段。
+     * @return 是否 path / object / transfer（无台账档）
      */
+    public boolean isPathLike() {
+        String p = normalizedProfile();
+        return PROFILE_PATH.equals(p) || PROFILE_OBJECT.equals(p) || PROFILE_TRANSFER.equals(p);
+    }
+
+    /**
+     * @return 是否 library / ops
+     */
+    public boolean isLibraryLike() {
+        String p = normalizedProfile();
+        return PROFILE_LIBRARY.equals(p) || PROFILE_OPS.equals(p);
+    }
+
+    /**
+     * @return persistence=durable
+     */
+    public boolean isDurablePersistence() {
+        return PERSISTENCE_DURABLE.equalsIgnoreCase(persistence);
+    }
+
+    /**
+     * @return 磁盘根
+     */
+    public String resolvedBasePath() {
+        if (StringUtils.hasText(basePath)) {
+            return basePath.trim();
+        }
+        return localStoragePath == null || localStoragePath.isBlank() ? "./data/file" : localStoragePath.trim();
+    }
+
+    /**
+     * @return 去掉尾部斜杠的 path URL 前缀
+     */
+    public String resolvedPublicPathPrefix() {
+        String prefix = publicPathPrefix == null || publicPathPrefix.isBlank() ? "/files" : publicPathPrefix.trim();
+        while (prefix.endsWith("/")) {
+            prefix = prefix.substring(0, prefix.length() - 1);
+        }
+        if (!prefix.startsWith("/")) {
+            prefix = "/" + prefix;
+        }
+        return prefix;
+    }
+
+    /**
+     * @return 去掉尾部斜杠的 library PUBLIC 前缀
+     */
+    public String resolvedPublicPrefix() {
+        String prefix = publicContentPathPrefix == null || publicContentPathPrefix.isBlank()
+                ? "/file/public" : publicContentPathPrefix.trim();
+        while (prefix.endsWith("/")) {
+            prefix = prefix.substring(0, prefix.length() - 1);
+        }
+        return prefix;
+    }
+
+    /**
+     * @return 去掉尾斜杠的 domain
+     */
+    public String resolvedDomain() {
+        String value = domain == null ? "" : domain.trim();
+        while (value.endsWith("/")) {
+            value = value.substring(0, value.length() - 1);
+        }
+        return value;
+    }
+
+    @Data
+    public static class Multipart {
+        private Duration activeTimeout = Duration.ofMinutes(30);
+        private Duration pausedRetention = Duration.ofDays(7);
+        private int maxParts = 10000;
+    }
+
     @Data
     public static class Audit {
-
-        /**
-         * 审计总开关（false=全部跳过——Q8 极简档也可关）
-         */
         private boolean enabled = true;
-
-        /**
-         * 记审计的文件类型集（Q9——空=非命中全记[缺省行为]）
-         */
-        private List<String> auditTypes = new ArrayList<>();
-
-        /**
-         * 免审计的文件类型集（Q9——免名单优先于记名单：免审计是显式信任声明）
-         */
+        /** 免审计扩展名 */
         private List<String> auditExemptTypes = new ArrayList<>();
-
-        /**
-         * PREVIEW 意图审计（Q9——默认关，强合规场景开）
-         */
         private boolean previewAuditEnabled = false;
-
-        /**
-         * 下载日志留存期（物理清理）
-         */
         private Duration retention = Duration.ofDays(180);
     }
 }

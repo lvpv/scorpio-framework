@@ -34,6 +34,11 @@ public final class AuthExcludePaths {
     private static final String[] SSO_PATHS = {"/sso/**"};
 
     /**
+     * 文件公开前缀与短票旁路（稳定 {@code /file/{fileId}/content} 仍要登录）。
+     */
+    private static final String[] FILE_PUBLIC_PATHS = {"/file/public/**", "/file/content"};
+
+    /**
      * 容器与错误页（Spring 错误转发 + 浏览器默认请求）
      */
     private static final String[] CONTAINER_PATHS = {"/error", "/favicon.ico"};
@@ -59,6 +64,7 @@ public final class AuthExcludePaths {
         List<String> paths = new ArrayList<>();
         paths.addAll(List.of(OAUTH2_PATHS));
         paths.addAll(List.of(SSO_PATHS));
+        paths.addAll(List.of(FILE_PUBLIC_PATHS));
         paths.addAll(List.of(CONTAINER_PATHS));
         paths.addAll(List.of(ACTUATOR_PATHS));
         return paths;

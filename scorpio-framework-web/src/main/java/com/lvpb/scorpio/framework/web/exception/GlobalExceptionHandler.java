@@ -20,6 +20,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
@@ -30,9 +32,11 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  *   <tr><th>异常</th><th>HTTP</th><th>body</th></tr>
  *   <tr><td>MethodArgumentNotValidException</td><td>400</td><td>DATA_VALIDATION_FAILED + data=字段级错误 Map</td></tr>
  *   <tr><td>HttpMessageNotReadableException</td><td>400</td><td>BODY_NOT_READABLE（cause 链含请求体超限标记时改判 413）</td></tr>
+ *   <tr><td>MaxUploadSizeExceededException / Multipart 超限</td><td>413</td><td>REQUEST_BODY_TOO_LARGE</td></tr>
  *   <tr><td>MethodArgumentTypeMismatchException</td><td>400</td><td>PARAM_TYPE_MISMATCH</td></tr>
  *   <tr><td>NoResourceFoundException</td><td>404</td><td>API_NOT_FOUND</td></tr>
  *   <tr><td>BusinessException</td><td><b>200</b></td><td>11 位码 + data（200 方案核心）</td></tr>
+ *   <tr><td>FrameworkException</td><td>400/403/404/413</td><td>INVALID_PARAM + reason 文案（禁止兑 INTERNAL_ERROR）</td></tr>
  *   <tr><td>ServerException / Exception 兑底</td><td>500</td><td>INTERNAL_ERROR 固定文案（脱敏）</td></tr>
  * </table>
  *
@@ -125,6 +129,57 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * 413：multipart 单文件/整请求超过 spring.servlet.multipart 上限。
+     *
+     * @param ex 上传体积超限
+     * @return 413 + REQUEST_BODY_TOO_LARGE
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ActionResult<Object>> handleMaxUploadSizeExceeded(
+            @NonNull MaxUploadSizeExceededException ex) {
+        return uploadTooLarge(ex);
+    }
+
+    /**
+     * multipart 解析失败：若 cause 为体积超限，改判 413；其余仍 400。
+     *
+     * @param ex multipart 异常
+     * @return 413 或 400
+     */
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ActionResult<Object>> handleMultipartException(@NonNull MultipartException ex) {
+        if (ex instanceof MaxUploadSizeExceededException max) {
+            return uploadTooLarge(max);
+        }
+        Throwable cause = ex.getCause();
+        int depth = 0;
+        while (ObjectUtil.isNotNull(cause) && depth < 8) {
+            if (cause instanceof MaxUploadSizeExceededException max) {
+                return uploadTooLarge(max);
+            }
+            String name = cause.getClass().getName();
+            if (name.contains("SizeLimitExceededException")
+                    || name.contains("FileSizeLimitExceededException")) {
+                return uploadTooLarge(ex);
+            }
+            cause = cause.getCause();
+            depth++;
+        }
+        log.warn("[scorpio] multipart 解析失败: {}", ex.getMessage());
+        return ResponseEntity.badRequest()
+                .body(ActionResult.error(CoreExceptionCode.INVALID_PARAM.code(), "上传请求解析失败"));
+    }
+
+    @NonNull
+    private static ResponseEntity<ActionResult<Object>> uploadTooLarge(@NonNull Throwable ex) {
+        log.warn("[scorpio] 上传体积超限: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(ActionResult.error(
+                        CoreExceptionCode.REQUEST_BODY_TOO_LARGE.code(),
+                        "上传文件过大（当前上限约 20MB，大文件请用分片上传或缩小文件）"));
+    }
+
+    /**
      * 400：参数类型不匹配（@PathVariable/@RequestParam 绑定失败）。
      *
      * @param ex 类型不匹配异常
@@ -189,13 +244,23 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * 500：机制失败（无 11 位码；原因只入日志）。
+     * 机制失败（无 11 位码）：请求期一律对客透出 reason 文案，禁止兑「系统内部错误」。
+     *
+     * @param ex 机制异常
+     * @return 400/403/404/413 + INVALID_PARAM + reason 文案
      */
     @ExceptionHandler(FrameworkException.class)
     public ResponseEntity<ActionResult<Object>> handleFrameworkException(@NonNull FrameworkException ex) {
-        log.error("[scorpio] 机制异常: module={}, reason={}",
-                ex.getReason().module(), ex.getReason().reason(), ex);
-        return internalError();
+        int status = WebExceptionRendering.httpStatusOfFramework(ex);
+        String message = StrUtil.blankToDefault(ex.getMessage(), ex.getReason().message());
+        if (status >= 500) {
+            log.error("[scorpio] 机制异常: module={}, reason={}",
+                    ex.getReason().module(), ex.getReason().reason(), ex);
+        } else {
+            log.warn("[scorpio] 机制异常(对客): module={}, reason={}, message={}",
+                    ex.getReason().module(), ex.getReason().reason(), message);
+        }
+        return ResponseEntity.status(status).body(WebExceptionRendering.renderFramework(ex));
     }
 
     /**
@@ -211,19 +276,50 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ActionResult<Object>> handleException(@NonNull Exception ex) {
-        BusinessException wrapped = WebExceptionRendering.findBusinessException(ex);
-        if (ObjectUtil.isNotNull(wrapped) && wrapped != ex) {
+        BusinessException wrappedBiz = WebExceptionRendering.findBusinessException(ex);
+        if (ObjectUtil.isNotNull(wrappedBiz) && wrappedBiz != ex) {
             log.warn("[scorpio] 包装透传的业务异常（{} 包装）: code={}, message={}",
-                    ex.getClass().getSimpleName(), wrapped.getCode(), wrapped.getMessage());
-            return handleBusinessException(wrapped);
+                    ex.getClass().getSimpleName(), wrappedBiz.getCode(), wrappedBiz.getMessage());
+            return handleBusinessException(wrappedBiz);
+        }
+        FrameworkException wrappedFw = WebExceptionRendering.findFrameworkException(ex);
+        if (ObjectUtil.isNotNull(wrappedFw) && wrappedFw != ex) {
+            log.warn("[scorpio] 包装透传的机制异常（{} 包装）: module={}, reason={}",
+                    ex.getClass().getSimpleName(),
+                    wrappedFw.getReason().module(),
+                    wrappedFw.getReason().reason());
+            return handleFrameworkException(wrappedFw);
         }
         // Sa-Token OAuth / 会话类异常按未登录处理，禁止兑底成「系统内部错误」误导前端
         ResponseEntity<ActionResult<Object>> authish = mapAuthProtocolException(ex);
         if (authish != null) {
             return authish;
         }
+        // Tomcat/容器偶发把体积超限包进非 Spring 类型——按类名再嗅探一次
+        if (isUploadSizeExceeded(ex)) {
+            return uploadTooLarge(ex);
+        }
         logServerError("未捕获异常", ex);
         return internalError();
+    }
+
+    private static boolean isUploadSizeExceeded(@NonNull Throwable ex) {
+        Throwable current = ex;
+        int depth = 0;
+        while (ObjectUtil.isNotNull(current) && depth < 8) {
+            if (current instanceof MaxUploadSizeExceededException) {
+                return true;
+            }
+            String name = current.getClass().getName();
+            if (name.contains("SizeLimitExceededException")
+                    || name.contains("FileSizeLimitExceededException")
+                    || name.contains("MaxUploadSizeExceededException")) {
+                return true;
+            }
+            current = current.getCause();
+            depth++;
+        }
+        return false;
     }
 
     /**

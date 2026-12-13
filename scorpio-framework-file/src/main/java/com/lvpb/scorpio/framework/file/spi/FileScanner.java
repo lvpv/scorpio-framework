@@ -1,6 +1,9 @@
 package com.lvpb.scorpio.framework.file.spi;
 
+import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 /**
  * 文件扫描 SPI（31 号 Q9——病毒扫描，默认 no-op；生产接 ClamAV 业务注册 Bean）。
@@ -20,6 +23,24 @@ public interface FileScanner {
      * @return 扫描结果
      */
     ScanResult scan(InputStream stream, String fileName);
+
+    /**
+     * 按路径扫描（默认把文件打开成流再交给 {@link #scan(InputStream, String)}）。
+     *
+     * @param path 已落盘的文件
+     * @return 扫描结果；读失败为 {@link ScanResult#UNKNOWN}
+     */
+    default ScanResult scan(Path path) {
+        if (path == null) {
+            return ScanResult.UNKNOWN;
+        }
+        String fileName = path.getFileName() == null ? "file" : path.getFileName().toString();
+        try (InputStream in = Files.newInputStream(path)) {
+            return scan(in, fileName);
+        } catch (IOException ex) {
+            return ScanResult.UNKNOWN;
+        }
+    }
 
     /**
      * 扫描结果。

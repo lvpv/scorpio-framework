@@ -1,15 +1,18 @@
 package com.lvpb.scorpio.framework.web.exception;
 
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 
 /**
- * 业务异常 → HTTP 响应的共享渲染工具（13 号规格 v1.5 修订，2026-10-31）
+ * 业务/机制异常 → HTTP 响应的共享渲染工具（13 号规格 v1.5 修订，2026-10-31；
+ * FrameworkException 对客通道 2026-12-12 回填）。
  *
  * <p><b>抽取动因（example-tenant 实测双缺陷回填）：</b></p>
  * <ul>
@@ -20,7 +23,11 @@ import org.springframework.http.HttpStatus;
  *       （200 方案 + 协议级码段 401/403/429 同值同义）——本类即唯一事实源；</li>
  *   <li><b>MyBatis 包装透传</b>——SQL 改写期（TenantLineInnerInterceptor）
  *       抛的业务异常被 MyBatisSystemException 包装，兜底处理器需沿 cause 链
- *       解包（{@link #findBusinessException}）。</li>
+ *       解包（{@link #findBusinessException}）；</li>
+ *   <li><b>机制异常误兑底</b>——file 校验（类型不符/超限/越权）等抛
+ *       {@link FrameworkException} 时若一律兑成「系统内部错误」，前端无法纠错
+ *       （file-lab 实测两轮）。请求期机制失败一律对客透出 reason 文案，
+ *       禁止再兑底成 {@link CoreExceptionCode#INTERNAL_ERROR}。</li>
  * </ul>
  *
  * <p>traceId 依赖 core 的 ActionResult 工厂自动填充（Filter 场景由
@@ -47,6 +54,17 @@ public final class WebExceptionRendering {
     public static ActionResult<Object> render(@NonNull BusinessException ex) {
         String message = ObjectUtil.defaultIfNull(ex.getMessage(), ex.getExceptionCode().message());
         return ActionResult.build(ex.getCode(), message, ex.getData());
+    }
+
+    /**
+     * 机制异常对客渲染：body 使用 INVALID_PARAM + reason 文案（永不兑成「系统内部错误」）。
+     *
+     * @param ex 机制异常（非 null）
+     * @return ActionResult
+     */
+    public static ActionResult<Object> renderFramework(@NonNull FrameworkException ex) {
+        String message = StrUtil.blankToDefault(ex.getMessage(), ex.getReason().message());
+        return ActionResult.error(CoreExceptionCode.INVALID_PARAM.code(), message);
     }
 
     /**
@@ -81,6 +99,28 @@ public final class WebExceptionRendering {
     }
 
     /**
+     * 机制异常 HTTP 状态（与 {@link #renderFramework} 配套——禁止再兑 500「系统内部错误」）。
+     *
+     * <p>file 域细分：越权 403 / 不存在 404 / 超限 413；其余机制失败统一 400。</p>
+     *
+     * @param ex 机制异常（非 null）
+     * @return HTTP 状态码（Servlet 语义整数）
+     */
+    public static int httpStatusOfFramework(@NonNull FrameworkException ex) {
+        String module = ex.getReason().module();
+        String reason = ex.getReason().reason();
+        if ("file".equals(module)) {
+            return switch (reason) {
+                case "FILE_ACCESS_DENIED" -> HttpStatus.FORBIDDEN.value();
+                case "FILE_NOT_FOUND" -> HttpStatus.NOT_FOUND.value();
+                case "FILE_TOO_LARGE", "FILE_QUOTA_EXCEEDED" -> HttpStatus.PAYLOAD_TOO_LARGE.value();
+                default -> HttpStatus.BAD_REQUEST.value();
+            };
+        }
+        return HttpStatus.BAD_REQUEST.value();
+    }
+
+    /**
      * 沿 cause 链解包业务异常（MyBatis/Spring DAO 体系包装透传通道）：
      * SQL 改写期（租户拦截器/乐观锁等）抛的 BusinessException 会被
      * PersistenceException → MyBatisSystemException 逐层包装——本方法
@@ -95,6 +135,25 @@ public final class WebExceptionRendering {
         while (ObjectUtil.isNotNull(current) && depth < CAUSE_CHAIN_MAX_DEPTH) {
             if (current instanceof BusinessException business) {
                 return business;
+            }
+            current = current.getCause();
+            depth++;
+        }
+        return null;
+    }
+
+    /**
+     * 沿 cause 链解包机制异常（Filter/包装透传与 {@link #findBusinessException} 对称）。
+     *
+     * @param ex 顶层异常（可 null）
+     * @return cause 链上的机制异常；无则 null
+     */
+    public static @Nullable FrameworkException findFrameworkException(@Nullable Throwable ex) {
+        Throwable current = ex;
+        int depth = 0;
+        while (ObjectUtil.isNotNull(current) && depth < CAUSE_CHAIN_MAX_DEPTH) {
+            if (current instanceof FrameworkException framework) {
+                return framework;
             }
             current = current.getCause();
             depth++;

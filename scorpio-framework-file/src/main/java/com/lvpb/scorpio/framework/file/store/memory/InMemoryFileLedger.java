@@ -1,7 +1,13 @@
 package com.lvpb.scorpio.framework.file.store.memory;
 
+import com.lvpb.scorpio.framework.file.spi.FileAccessContext;
+import com.lvpb.scorpio.framework.file.spi.FileAudience;
+import com.lvpb.scorpio.framework.file.store.FileBlob;
+import com.lvpb.scorpio.framework.file.store.FileBlobStore;
 import com.lvpb.scorpio.framework.file.store.FileDownloadLog;
 import com.lvpb.scorpio.framework.file.store.FileDownloadLogStore;
+import com.lvpb.scorpio.framework.file.store.FileGrant;
+import com.lvpb.scorpio.framework.file.store.FileGrantStore;
 import com.lvpb.scorpio.framework.file.store.FileMetadata;
 import com.lvpb.scorpio.framework.file.store.FileMetadataStore;
 import com.lvpb.scorpio.framework.file.store.FileUploadSession;
@@ -10,30 +16,45 @@ import com.lvpb.scorpio.framework.file.store.FileUsage;
 import com.lvpb.scorpio.framework.file.store.FileUsageStore;
 import com.lvpb.scorpio.framework.file.store.StorageConfig;
 import com.lvpb.scorpio.framework.file.store.StorageConfigStore;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * 文件五 Store 的进程内实现。业务未提供 JDBC 台账时作为合理默认，重启即丢。
+ * 进程内台账（ephemeral）。含 Blob 与 Grant。重启即丢。
  *
  * @author lvpb
  */
 public class InMemoryFileLedger implements StorageConfigStore, FileMetadataStore, FileUsageStore,
-        FileDownloadLogStore, FileUploadSessionStore {
+        FileDownloadLogStore, FileUploadSessionStore, FileBlobStore, FileGrantStore {
+
+    private final BlobBooks blobBooks = new BlobBooks();
 
     private final AtomicLong ids = new AtomicLong(1);
-    private final StorageConfig localDefault = new StorageConfig(
-            1L, 0L, "local-default", StorageConfig.TYPE_LOCAL, true, true,
-            null, null, null, "local", null, "./data/file", null, false, null, null, 0);
+    private final StorageConfig localDefault;
     private final ConcurrentHashMap<String, FileMetadata> files = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, FileBlob> blobs = new ConcurrentHashMap<>();
+    private final CopyOnWriteArrayList<FileGrant> grants = new CopyOnWriteArrayList<>();
     private final ConcurrentHashMap<String, FileUsage> usages = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, FileUploadSession> sessions = new ConcurrentHashMap<>();
     private final List<FileDownloadLog> downloads = new ArrayList<>();
+
+    public InMemoryFileLedger() {
+        this("./data/file");
+    }
+
+    /**
+     * @param basePath 本地盘根
+     */
+    public InMemoryFileLedger(String basePath) {
+        this.localDefault = new StorageConfig(
+                1L, 0L, "local-default", StorageConfig.TYPE_LOCAL, true, true,
+                null, null, null, "local", null, basePath, null, false, null, null, 0);
+    }
 
     @Override
     public Optional<StorageConfig> findById(Long id) {
@@ -55,16 +76,98 @@ public class InMemoryFileLedger implements StorageConfigStore, FileMetadataStore
     }
 
     @Override
+    public Optional<FileBlob> findByDigest(Long tenantId, String sha256, long size) {
+        return blobBooks.findByDigest(tenantId, sha256, size);
+    }
+
+    @Override
+    public Optional<FileBlob> findBlobById(Long id) {
+        return blobBooks.findBlobById(id);
+    }
+
+    @Override
+    public FileBlob insert(FileBlob blob) {
+        return blobBooks.insert(blob);
+    }
+
+    @Override
+    public void adjustRefCount(Long id, int delta) {
+        blobBooks.adjustRefCount(id, delta);
+    }
+
+    @Override
+    public void deleteById(Long id) {
+        blobBooks.deleteById(id);
+    }
+
+    @Override
+    public FileGrant insert(FileGrant grant) {
+        long id = grant.id() == null ? ids.getAndIncrement() : grant.id();
+        FileGrant stored = new FileGrant(
+                id, grant.tenantId(), grant.fileId(), grant.subjectType(), grant.subjectId(),
+                grant.action(), grant.expiresAt());
+        grants.add(stored);
+        return stored;
+    }
+
+    @Override
+    public boolean hasAction(Long tenantId, String fileId, String subjectType, String subjectId, String action) {
+        LocalDateTime now = LocalDateTime.now();
+        return grants.stream().anyMatch(row -> tenantId.equals(row.tenantId())
+                && eq(fileId, row.fileId())
+                && eq(subjectType, row.subjectType())
+                && eq(subjectId, row.subjectId())
+                && eq(action, row.action())
+                && (row.expiresAt() == null || row.expiresAt().isAfter(now)));
+    }
+
+    @Override
+    public boolean allows(Long tenantId, String fileId, String action, FileAccessContext context, LocalDateTime now) {
+        if (context == null) {
+            return false;
+        }
+        if (context.userId() != null && hasAction(tenantId, fileId, FileGrant.SUBJECT_USER,
+                String.valueOf(context.userId()), action)) {
+            return true;
+        }
+        for (String role : context.roleKeys()) {
+            if (hasAction(tenantId, fileId, FileGrant.SUBJECT_ROLE, role, action)) {
+                return true;
+            }
+        }
+        for (String roleId : context.roleIds()) {
+            if (hasAction(tenantId, fileId, FileGrant.SUBJECT_ROLE, roleId, action)) {
+                return true;
+            }
+        }
+        for (Long orgId : context.orgIds()) {
+            if (hasAction(tenantId, fileId, FileGrant.SUBJECT_DEPT, String.valueOf(orgId), action)) {
+                return true;
+            }
+        }
+        for (String permission : context.permissions()) {
+            if (hasAction(tenantId, fileId, FileGrant.SUBJECT_PERMISSION, permission, action)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
     public FileMetadata insert(FileMetadata metadata) {
         long id = metadata.id() == null ? ids.getAndIncrement() : metadata.id();
+        LocalDateTime now = LocalDateTime.now();
         FileMetadata stored = new FileMetadata(
-                id, metadata.tenantId(), metadata.fileId(), metadata.storageConfigId(),
-                metadata.storageType(), metadata.bucket(), metadata.objectKey(), metadata.originalName(),
-                metadata.extension(), metadata.contentType(), metadata.size(), metadata.checksum(),
-                metadata.visibility(), metadata.ownerType(), metadata.ownerId(), metadata.businessType(),
-                metadata.businessId(), metadata.uploaderId(), metadata.groupId(), metadata.expireAt(),
-                metadata.downloadCount(), metadata.thumbnailObjectKey(), metadata.deleted(),
-                metadata.deletedTime(), metadata.createTime(), metadata.updateTime());
+                id, metadata.tenantId(), metadata.fileId(), metadata.storageConfigId(), metadata.storageType(),
+                metadata.bucket(), metadata.objectKey(), metadata.originalName(), metadata.extension(),
+                metadata.contentType(), metadata.size(), metadata.checksum(),
+                metadata.audience() == null ? FileAudience.PRIVATE : metadata.audience(),
+                metadata.role(), metadata.blobId(), metadata.audienceVersion(),
+                metadata.ownerType(), metadata.ownerId(), metadata.businessType(), metadata.businessId(),
+                metadata.uploaderId(), metadata.groupId(), metadata.expireAt(), metadata.downloadCount(),
+                metadata.thumbnailObjectKey(), metadata.deleted(), metadata.deletedTime(),
+                metadata.createTime() == null ? now : metadata.createTime(),
+                metadata.updateTime() == null ? now : metadata.updateTime());
         files.put(key(stored.tenantId(), stored.fileId()), stored);
         return stored;
     }
@@ -75,24 +178,35 @@ public class InMemoryFileLedger implements StorageConfigStore, FileMetadataStore
     }
 
     @Override
-    public Optional<FileMetadata> findInstantMatch(Long tenantId, String businessType,
-                                                   String businessId, String checksum, long size) {
+    public Optional<FileMetadata> findByFileIdGlobal(String fileId) {
+        return files.values().stream().filter(row -> eq(fileId, row.fileId())).findFirst();
+    }
+
+    @Override
+    public Optional<FileMetadata> findInstantMatch(Long tenantId, String checksum, long size) {
         return files.values().stream()
                 .filter(row -> tenantId.equals(row.tenantId()) && !row.deleted()
-                        && eq(businessType, row.businessType()) && eq(businessId, row.businessId())
                         && eq(checksum, row.checksum()) && row.size() == size)
                 .findFirst();
     }
 
     @Override
+    public void updateAudience(Long tenantId, String fileId, FileAudience audience, int audienceVersion) {
+        files.computeIfPresent(key(tenantId, fileId),
+                (k, row) -> copy(row, audience, audienceVersion, row.downloadCount(), row.deleted(), row.deletedTime()));
+    }
+
+    @Override
     public void markDeleted(Long tenantId, String fileId) {
-        files.computeIfPresent(key(tenantId, fileId), (k, row) -> copy(row, row.downloadCount(), true, LocalDateTime.now()));
+        files.computeIfPresent(key(tenantId, fileId),
+                (k, row) -> copy(row, row.audience(), row.audienceVersion(), row.downloadCount(), true, LocalDateTime.now()));
     }
 
     @Override
     public void incrementDownloadCount(Long tenantId, String fileId) {
         files.computeIfPresent(key(tenantId, fileId),
-                (k, row) -> copy(row, row.downloadCount() + 1, row.deleted(), row.deletedTime()));
+                (k, row) -> copy(row, row.audience(), row.audienceVersion(), row.downloadCount() + 1,
+                        row.deleted(), row.deletedTime()));
     }
 
     @Override
@@ -118,7 +232,7 @@ public class InMemoryFileLedger implements StorageConfigStore, FileMetadataStore
     @Override
     public List<FileMetadata> listExpired(LocalDateTime now, int limit) {
         return files.values().stream()
-                .filter(row -> row.expireAt() != null && !row.expireAt().isAfter(now))
+                .filter(row -> !row.deleted() && row.expireAt() != null && !row.expireAt().isAfter(now))
                 .limit(limit)
                 .toList();
     }
@@ -126,8 +240,8 @@ public class InMemoryFileLedger implements StorageConfigStore, FileMetadataStore
     @Override
     public List<FileMetadata> pageByOwner(Long tenantId, String ownerType, Long ownerId, int offset, int limit) {
         return files.values().stream()
-                .filter(row -> tenantId.equals(row.tenantId()) && eq(ownerType, row.ownerType())
-                        && ownerId.equals(row.ownerId()))
+                .filter(row -> tenantId.equals(row.tenantId()) && !row.deleted()
+                        && eq(ownerType, row.ownerType()) && ownerId.equals(row.ownerId()))
                 .skip(Math.max(offset, 0))
                 .limit(limit)
                 .toList();
@@ -235,12 +349,13 @@ public class InMemoryFileLedger implements StorageConfigStore, FileMetadataStore
                 .toList();
     }
 
-    private static FileMetadata copy(FileMetadata row, long downloads, boolean deleted, LocalDateTime deletedTime) {
+    private static FileMetadata copy(FileMetadata row, FileAudience audience, int version, long downloads,
+                                     boolean deleted, LocalDateTime deletedTime) {
         return new FileMetadata(
                 row.id(), row.tenantId(), row.fileId(), row.storageConfigId(), row.storageType(), row.bucket(),
                 row.objectKey(), row.originalName(), row.extension(), row.contentType(), row.size(), row.checksum(),
-                row.visibility(), row.ownerType(), row.ownerId(), row.businessType(), row.businessId(),
-                row.uploaderId(), row.groupId(), row.expireAt(), downloads, row.thumbnailObjectKey(),
+                audience, row.role(), row.blobId(), version, row.ownerType(), row.ownerId(), row.businessType(),
+                row.businessId(), row.uploaderId(), row.groupId(), row.expireAt(), downloads, row.thumbnailObjectKey(),
                 deleted, deletedTime, row.createTime(), LocalDateTime.now());
     }
 
@@ -262,5 +377,52 @@ public class InMemoryFileLedger implements StorageConfigStore, FileMetadataStore
 
     private static boolean eq(String left, String right) {
         return left == null ? right == null : left.equals(right);
+    }
+
+    /**
+     * 内容块实现。与配置台账拆开，两边都可以叫 findById。
+     */
+    public final class BlobBooks {
+
+        public Optional<FileBlob> findByDigest(Long tenantId, String sha256, long size) {
+            return blobs.values().stream()
+                    .filter(row -> tenantId.equals(row.tenantId())
+                            && eq(sha256, row.sha256())
+                            && row.size() == size)
+                    .findFirst();
+        }
+
+        public Optional<FileBlob> findBlobById(Long id) {
+            return Optional.ofNullable(blobs.get(id));
+        }
+
+        public FileBlob insert(FileBlob blob) {
+            long id = blob.id() == null ? ids.getAndIncrement() : blob.id();
+            FileBlob stored = new FileBlob(
+                    id, blob.tenantId(), blob.sha256(), blob.size(), blob.storageConfigId(), blob.storageType(),
+                    blob.bucket(), blob.objectKey(), blob.refCount(),
+                    blob.createTime() == null ? LocalDateTime.now() : blob.createTime());
+            blobs.put(id, stored);
+            return stored;
+        }
+
+        public void adjustRefCount(Long id, int delta) {
+            blobs.computeIfPresent(id, (k, row) -> new FileBlob(
+                    row.id(), row.tenantId(), row.sha256(), row.size(), row.storageConfigId(), row.storageType(),
+                    row.bucket(), row.objectKey(), Math.max(0, row.refCount() + delta), row.createTime()));
+        }
+
+        public void deleteById(Long id) {
+            blobs.remove(id);
+        }
+    }
+
+    @Override
+    public List<FileGrant> listByFileId(Long tenantId, String fileId) {
+        LocalDateTime now = LocalDateTime.now();
+        return grants.stream()
+                .filter(row -> tenantId.equals(row.tenantId()) && eq(fileId, row.fileId())
+                        && (row.expiresAt() == null || row.expiresAt().isAfter(now)))
+                .toList();
     }
 }

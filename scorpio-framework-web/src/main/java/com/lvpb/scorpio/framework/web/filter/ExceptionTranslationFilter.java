@@ -98,10 +98,16 @@ public class ExceptionTranslationFilter extends OncePerRequestFilter {
             writeActionResult(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
                     ActionResult.error(CoreExceptionCode.INTERNAL_ERROR));
         } catch (FrameworkException ex) {
-            log.error("[scorpio] Filter 层机制异常: module={}, reason={}",
-                    ex.getReason().module(), ex.getReason().reason(), ex);
-            writeActionResult(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
-                    ActionResult.error(CoreExceptionCode.INTERNAL_ERROR));
+            ActionResult<Object> body = WebExceptionRendering.renderFramework(ex);
+            int status = WebExceptionRendering.httpStatusOfFramework(ex);
+            if (status >= 500) {
+                log.error("[scorpio] Filter 层机制异常: module={}, reason={}",
+                        ex.getReason().module(), ex.getReason().reason(), ex);
+            } else {
+                log.warn("[scorpio] Filter 层机制异常(对客): module={}, reason={}, message={}",
+                        ex.getReason().module(), ex.getReason().reason(), ex.getMessage());
+            }
+            writeActionResult(response, status, body);
         } catch (ServletException ex) {
             Throwable root = ex;
             while (ObjectUtil.isNotNull(root.getCause()) && root.getCause() != root) {

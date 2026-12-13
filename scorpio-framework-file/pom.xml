@@ -13,7 +13,7 @@
     <artifactId>scorpio-framework-file</artifactId>
     <packaging>jar</packaging>
     <name>Scorpio Framework File</name>
-    <description>文件基础设施（013 段——对象存储抽象/元数据治理/秒传分片/多维统计/极简档）</description>
+    <description>文件基础设施（机制 + SPI；零 HTTP、零 JDBC）</description>
 
     <dependencies>
         <!-- core（上下文/异常/事件基建） -->
@@ -28,13 +28,6 @@
             <artifactId>scorpio-framework-crypto</artifactId>
         </dependency>
 
-        <!-- web optional（31 号 Q1——endpoint 门控形态的传输端点） -->
-        <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
-            <artifactId>scorpio-framework-web</artifactId>
-            <optional>true</optional>
-        </dependency>
-
         <!-- AWS SDK v2 s3 单件（31 号 Q10——S3 兼容三协议；optional：local-only 部署零 AWS 依赖） -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
@@ -42,10 +35,23 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- 内容魔数嗅探（替换 hutool FileTypeUtil——MIME 判型 + 扩展名一致性） -->
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-core</artifactId>
+        </dependency>
+
         <!-- Spring Boot 基础 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- path 档 embedded 静态映射（非 Controller；缺席则仅程序 API） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <!-- Lombok（编译期注解处理器——模块级决策必须显式声明） -->
@@ -64,6 +70,11 @@
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
