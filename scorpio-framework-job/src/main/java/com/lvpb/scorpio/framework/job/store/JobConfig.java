@@ -3,7 +3,6 @@ package com.lvpb.scorpio.framework.job.store;
 import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 任务配置（30 号 Q1/Q5——Store SPI 的配置行契约；管理端 CRUD 的数据面）。
@@ -24,6 +23,8 @@ import java.util.List;
  * @param misfirePolicy    错过策略（FIRE_ONCE_NOW / DO_NOTHING——Q4）
  * @param idempotentFlag   幂等声明（业务承诺书——开启重试的前提[Q7]）
  * @param retryCount       重试次数（0-5；idempotentFlag=true 才可配）
+ * @param retryIntervalMs  重试间隔毫秒（空或 0=走全局退避表）
+ * @param monitorTimeoutMs 悬挂判定超时毫秒（空或 0=走全局 recoveryTimeout）
  * @param alarmTargets     告警目标地址簿（JSON 列表 [{channel,target}]——Q9）
  * @param logRetentionDays 任务级留存天数（Q10 三层第一档；null=回落）
  * @param createTime       创建时间（审计）
@@ -47,6 +48,8 @@ public record JobConfig(
         String misfirePolicy,
         boolean idempotentFlag,
         int retryCount,
+        @Nullable Integer retryIntervalMs,
+        @Nullable Integer monitorTimeoutMs,
         @Nullable String alarmTargets,
         @Nullable Integer logRetentionDays,
         LocalDateTime createTime,

@@ -2,15 +2,19 @@ package com.lvpb.scorpio.framework.job.execute;
 
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.lvpb.scorpio.framework.job.constant.JobIds;
 import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.core.context.ActorType;
 import com.lvpb.scorpio.framework.core.context.ExecutionIdentity;
 import com.lvpb.scorpio.framework.core.context.ExecutionIdentityContext;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.context.TraceContext;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
+import com.lvpb.scorpio.framework.job.config.ScorpioJobProperties;
 import com.lvpb.scorpio.framework.job.constant.JobConstants;
 import com.lvpb.scorpio.framework.job.exception.JobReason;
 import com.lvpb.scorpio.framework.job.registry.JobHandlerRegistry;
+import com.lvpb.scorpio.framework.job.schedule.SchedulerManager;
 import com.lvpb.scorpio.framework.job.spi.JobContext;
 import com.lvpb.scorpio.framework.job.spi.JobHandler;
 import com.lvpb.scorpio.framework.job.spi.JobResult;
@@ -20,50 +24,34 @@ import com.lvpb.scorpio.framework.job.store.JobLogRecord;
 import com.lvpb.scorpio.framework.job.store.JobLogStore;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
-import org.quartz.DisallowConcurrentExecution;
 import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobExecutionException;
-import org.quartz.PersistJobDataAfterExecution;
 import org.springframework.context.ApplicationContext;
 import org.springframework.scheduling.quartz.QuartzJobBean;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Date;
 import java.util.List;
 
 /**
- * 任务执行入口（30 号 Q1/Q3/Q6/Q7——Quartz Job 唯一实现，yudao Invoker 骨架 scorpio 化）。
- *
- * <p><b>执行序</b>：</p>
- * <ol>
- *   <li>JobDataMap 快照读取（Q2——触发时锁定配置版本）</li>
- *   <li>上下文六步建立（Q3：TenantContext→SERVICE 身份→traceId[执行边界签发]）</li>
- *   <li>执行记录 append（ACCEPTED→RUNNING+心跳 touch）</li>
- *   <li>并发第二防线（Q6：SKIP_IF_RUNNING 经 protection tryLock(0)——注解是第一道）</li>
- *   <li>执行 handler（分发 JobResult）</li>
- *   <li>终态标记 + 告警分发（Q9——最终失败）+ finally 三上下文清理</li>
- *   <li>失败退避重投（Q7：reschedule 延迟零 sleep；NonRetriable 直败）</li>
- * </ol>
+ * 任务执行入口。ALLOW 可重叠；SKIP 由 {@link JobSkipTriggerListener} veto。
  *
  * @author lvpb
  */
 @Slf4j
-@DisallowConcurrentExecution
-@PersistJobDataAfterExecution
 public class JobHandlerInvoker extends QuartzJobBean {
 
     private final JobHandlerRegistry handlerRegistry;
     private final JobLogStore logStore;
     private final ApplicationContext applicationContext;
     private final com.lvpb.scorpio.framework.job.alarm.JobAlarmDispatcher alarmDispatcher;
-    private final com.lvpb.scorpio.framework.job.execute.JobConcurrentGuard concurrentGuard;
-    private final com.lvpb.scorpio.framework.job.config.ScorpioJobProperties properties;
+    private final ScorpioJobProperties properties;
 
     /**
-     * 构造注入（Spring Bean——Quartz SpringBeanJobFactory 自动装配）。
-     *
-     * @param applicationContext 应用上下文（Bean 解析）
+     * @param applicationContext Spring
      */
     public JobHandlerInvoker(ApplicationContext applicationContext) {
         this.applicationContext = applicationContext;
@@ -71,109 +59,83 @@ public class JobHandlerInvoker extends QuartzJobBean {
         this.logStore = applicationContext.getBean(JobLogStore.class);
         this.alarmDispatcher = applicationContext.getBeanProvider(
                 com.lvpb.scorpio.framework.job.alarm.JobAlarmDispatcher.class).getIfAvailable();
-        this.concurrentGuard = applicationContext.getBeanProvider(
-                com.lvpb.scorpio.framework.job.execute.JobConcurrentGuard.class).getIfAvailable();
-        this.properties = applicationContext.getBean(com.lvpb.scorpio.framework.job.config.ScorpioJobProperties.class);
+        this.properties = applicationContext.getBean(ScorpioJobProperties.class);
     }
 
     @Override
     protected void executeInternal(JobExecutionContext executionContext) throws JobExecutionException {
         JobDataMap data = executionContext.getMergedJobDataMap();
-        Long jobConfigId = data.getLong("jobConfigId");
-        Long tenantId = data.getLong("tenantId");
+        Long jobConfigId = number(data, "jobConfigId");
+        Long tenantId = number(data, "tenantId");
         String jobName = data.getString("jobName");
+        String jobGroup = data.getString("jobGroup");
         String handlerCode = data.getString("handlerCode");
         String params = data.getString("params");
-        String concurrentPolicy = data.getString("concurrentPolicy");
-        int retryCount = data.getInt("retryCount");
-        String triggerType = StrUtil.blankToDefault(data.getString("triggerType"), "SCHEDULED");
+        int retryCount = data.containsKey("retryCount") ? data.getInt("retryCount") : 0;
+        String triggerType = StrUtil.blankToDefault(data.getString("triggerType"),
+                Boolean.TRUE.equals(data.get(JobConstants.RETRY_FLAG))
+                        ? JobLogRecord.TRIGGER_RETRY : JobLogRecord.TRIGGER_SCHEDULED);
         String operator = data.getString("triggerOperator");
         String appId = data.getString("triggerAppId");
-        int retried = executionContext.getRefireCount() + 1;
+        this.executionContextAlarmTargets = data.getString("alarmTargets");
+        int retried = data.containsKey(JobConstants.RETRY_ATTEMPT_KEY)
+                ? data.getInt(JobConstants.RETRY_ATTEMPT_KEY) : 1;
         String traceId = IdUtil.fastSimpleUUID();
+        LocalDateTime scheduledFire = toLocal(executionContext.getScheduledFireTime());
 
-        // ② 上下文六步建立（Q3）——finally 必清（Quartz 池线程复用残留=跨租户污染）
-        TenantContext.setTenantId(tenantId);
+        if (tenantId != null && tenantId > 0) {
+            TenantContext.setTenantId(tenantId);
+        }
         ExecutionIdentityContext.set(ExecutionIdentity.builder()
-                .actorType(com.lvpb.scorpio.framework.core.context.ActorType.SERVICE)
+                .actorType(ActorType.JOB)
                 .serviceUserId(null)
                 .build());
         TraceContext.setTraceId(traceId);
         long startTime = System.currentTimeMillis();
         Long executionId = null;
         try {
-            // ③ 执行记录
-            // 22 字段精确对位（id/tenant/config/name/group/handler/params/trigger/operator/appId/
-            // scheduledFire/fireInstance/start/heartbeat/end/duration/status/result/exception/retry/trace/create）
             JobLogRecord record = logStore.append(new JobLogRecord(
-                    null, tenantId, jobConfigId, jobName, null, handlerCode, params,
-                    triggerType, operator, appId, null, null,
+                    JobIds.next(), tenantId, jobConfigId, jobName, jobGroup, handlerCode, params,
+                    triggerType, operator, appId, scheduledFire, executionContext.getFireInstanceId(),
                     LocalDateTime.now(), null, null, null,
-                    JobLogRecord.STATUS_ACCEPTED, null, null, 0, traceId, LocalDateTime.now()));
+                    JobLogRecord.STATUS_ACCEPTED, null, null, retried - 1, traceId, LocalDateTime.now()));
             executionId = record.id();
             logStore.markRunning(executionId);
-
-            // ④ 并发第二防线（Q6——注解是第一道，此处跨节点）
-            if (ObjectUtil.isNotNull(concurrentGuard)
-                    && JobConfigHolder.SKIP_IF_RUNNING.equals(concurrentPolicy)
-                    && !concurrentGuard.tryAcquire(jobConfigId, tenantId)) {
-                logStore.markTerminal(executionId, JobLogRecord.STATUS_SKIPPED, null,
-                        "CONCURRENT_SKIP", LocalDateTime.now(), System.currentTimeMillis() - startTime);
-                return;
-            }
-
-            // ⑤ 执行 handler
             logStore.touchHeartbeat(executionId);
-            JobResult result;
-            try {
-                JobHandler handler = handlerRegistry.handlerOf(handlerCode);
-                if (ObjectUtil.isNull(handler)) {
-                    throw new FrameworkException(JobReason.JOB_HANDLER_NOT_FOUND);
-                }
-                JobContext context = new JobContext(jobConfigId, executionId, tenantId, jobName,
-                        triggerType, operator, params, traceId, retried);
-                result = handler.execute(context);
-            } finally {
-                if (ObjectUtil.isNotNull(concurrentGuard)
-                        && JobConfigHolder.SKIP_IF_RUNNING.equals(concurrentPolicy)) {
-                    concurrentGuard.release(jobConfigId, tenantId);
-                }
-            }
 
-            // ⑥ 终态 + 告警
+            JobResult result;
+            JobHandler handler = handlerRegistry.handlerOf(handlerCode);
+            if (ObjectUtil.isNull(handler)) {
+                throw new FrameworkException(JobReason.JOB_HANDLER_NOT_FOUND);
+            }
+            JobContext context = new JobContext(jobConfigId, executionId, tenantId, jobName,
+                    triggerType, operator, params, traceId, retried);
+            result = handler.execute(context);
+
             long duration = System.currentTimeMillis() - startTime;
             if (result.success()) {
                 logStore.markTerminal(executionId, JobLogRecord.STATUS_SUCCESS,
                         StrUtil.nullToEmpty(result.message()), null, LocalDateTime.now(), duration);
-                log.info("[scorpio][job] 执行成功（job: {} | execution: {} | retried: {} | duration: {}ms）",
-                        jobName, executionId, retried, duration);
-                // 41 号遗留⑥：退避重投成功后恢复原调度（重投 trigger 是一次性的
-                // SimpleTrigger——不恢复则 CRON 任务从此停摆）
                 restoreOriginalSchedule(executionContext);
                 return;
             }
             logStore.markTerminal(executionId, JobLogRecord.STATUS_FAILED,
                     StrUtil.nullToEmpty(result.message()), result.message(), LocalDateTime.now(), duration);
-            dispatchAlarm(jobName, tenantId, executionId, result.message());
-            handleRetry(executionContext, retried, retryCount, result.message());
-        } catch (NonRetriableException e) {
-            // Q7 黑名单：确定性失败直败不退避
+            handleFailure(executionContext, retried, retryCount, result.message(), jobName, tenantId, executionId);
+        } catch (Exception e) {
             long duration = System.currentTimeMillis() - startTime;
             if (ObjectUtil.isNotNull(executionId)) {
                 logStore.markTerminal(executionId, JobLogRecord.STATUS_FAILED,
                         null, e.getMessage(), LocalDateTime.now(), duration);
             }
-            dispatchAlarm(jobName, tenantId, executionId, e.getMessage());
-            log.error("[scorpio][job] 确定性失败（job: {} | execution: {}）: {}", jobName, executionId, e.getMessage());
-        } catch (Exception e) {
-            long duration = System.currentTimeMillis() - startTime;
-            if (ObjectUtil.isNotNull(executionId)) {
-                logStore.markTerminal(executionId, JobLogRecord.STATUS_FAILED,
-                        null, e.getClass().getSimpleName(), LocalDateTime.now(), duration);
+            if (isNonRetriable(e)) {
+                dispatchAlarm(jobName, tenantId, executionId, e.getMessage());
+                restoreOriginalSchedule(executionContext);
+                log.error("[scorpio][job] 确定性失败（job: {} | execution: {}）: {}", jobName, executionId, e.getMessage());
+            } else {
+                handleFailure(executionContext, retried, retryCount, e.getClass().getSimpleName(),
+                        jobName, tenantId, executionId);
             }
-            dispatchAlarm(jobName, tenantId, executionId, e.getClass().getSimpleName());
-            log.error("[scorpio][job] 执行异常（job: {} | execution: {}）: {}", jobName, executionId, e.getMessage(), e);
-            handleRetry(executionContext, retried, retryCount, e.getClass().getSimpleName());
         } finally {
             TenantContext.clear();
             ExecutionIdentityContext.clear();
@@ -181,117 +143,105 @@ public class JobHandlerInvoker extends QuartzJobBean {
         }
     }
 
-    /**
-     * 重投 trigger 标记键（dataMap——区分重投触发与原调度触发）。
-     */
-    static final String RETRY_FLAG = "scorpioJobRetry";
-
-    /**
-     * 重投成功后恢复原调度（从配置仓读最新配置 reschedule——CRON/ONCE 语义
-     * 由 SchedulerManager.triggerOf 重建；配置已删则移除任务，与对账自愈同构）。
-     */
-    private void restoreOriginalSchedule(JobExecutionContext executionContext) {
-        org.quartz.JobDataMap merged = executionContext.getMergedJobDataMap();
-        if (!Boolean.TRUE.equals(merged.get(RETRY_FLAG))) {
-            return; // 原调度触发（非重投）——无需恢复
-        }
-        try {
-            Long jobConfigId = merged.getLong("jobConfigId");
-            JobConfigStore configStore = applicationContext.getBeanProvider(JobConfigStore.class)
-                    .getIfAvailable();
-            if (ObjectUtil.isNull(configStore)) {
-                log.warn("[scorpio][job] 重投成功但配置仓缺席——原调度未恢复（对账自愈将兜底）");
-                return;
-            }
-            configStore.findById(jobConfigId).ifPresentOrElse(config -> {
-                try {
-                    com.lvpb.scorpio.framework.job.schedule.SchedulerManager schedulerManager =
-                            applicationContext.getBeanProvider(
-                                    com.lvpb.scorpio.framework.job.schedule.SchedulerManager.class)
-                                    .getIfAvailable();
-                    if (ObjectUtil.isNull(schedulerManager)) {
-                        log.warn("[scorpio][job] 重投成功但调度器缺席——原调度未恢复");
-                        return;
-                    }
-                    schedulerManager.reschedule(config);
-                    log.info("[scorpio][job] 重投成功已恢复原调度（job: {}）", config.jobName());
-                } catch (Exception e) {
-                    log.error("[scorpio][job] 恢复原调度失败（jobConfigId: {}）: {}",
-                            jobConfigId, e.getMessage());
-                }
-            }, () -> log.warn("[scorpio][job] 重投成功但配置已删——任务不再恢复"));
-        } catch (Exception e) {
-            log.error("[scorpio][job] 恢复原调度异常: {}", e.getMessage());
-        }
-    }
-
-    /**
-     * 退避重投（Q7——rescheduleJob 延迟触发零 sleep；refireCount 经 dataMap 持久）
-     * 退避重投（Q7 零 sleep——真实路径：rescheduleJob 把 trigger 挪到 now+wait，
-     * 执行线程立即返回；重投触发时 refireCount 从 dataMap 恢复累计[refired
-     * 计数经 Trigger 重排保留 JobDataMap——P1-2 评审核实]）。
-     */
-    private void handleRetry(JobExecutionContext executionContext, int retried, int retryCount, String reason) {
-        if (retried >= Math.min(retryCount, properties.getMaxRetryCount())) {
-            log.warn("[scorpio][job] 重试耗尽（job: {} | retried: {}）: {}",
-                    executionContext.getJobDetail().getKey().getName(), retried, reason);
+    private void handleFailure(JobExecutionContext executionContext, int retried, int retryCount,
+                               String reason, String jobName, Long tenantId, Long executionId) {
+        int cap = Math.min(Math.max(retryCount, 0), properties.getMaxRetryCount());
+        if (retried >= cap) {
+            dispatchAlarm(jobName, tenantId, executionId, reason);
+            restoreOriginalSchedule(executionContext);
+            log.warn("[scorpio][job] 重试耗尽（job: {} | retried: {}）: {}", jobName, retried, reason);
             return;
         }
+        JobDataMap merged = executionContext.getMergedJobDataMap();
+        int intervalMs = merged.containsKey("retryIntervalMs") ? merged.getInt("retryIntervalMs") : 0;
         List<Duration> backoff = properties.getRetryBackoff();
-        long waitMillis = backoff.isEmpty() ? 1000
-                : backoff.get(Math.min(retried - 1, backoff.size() - 1)).toMillis();
-        log.info("[scorpio][job] 退避重投（retried: {} → {}ms 后第 {} 次 | 原因: {}）",
-                retried, waitMillis, retried + 1, reason);
+        long waitMillis;
+        if (intervalMs > 0) {
+            waitMillis = intervalMs;
+        } else {
+            waitMillis = backoff.isEmpty() ? 1000
+                    : backoff.get(Math.min(retried - 1, backoff.size() - 1)).toMillis();
+        }
         try {
-            // 41 号遗留⑥（三A-P2）：CRON 退避被 cron 粒度吸附——原实现
-            // trigger.getTriggerBuilder() 保留原 schedule（CRON trigger 的
-            // nextFireTime 恒由 cron 表达式推导），startAt(now+wait) 只挪起始点，
-            // 实际触发仍吸附到下一个 cron 周期——配置的退避间隔（秒级）小于
-            // cron 粒度（分级）时退避被完全吞掉，重试风暴得不到缓解。
-            // 修法：重投改 SimpleTrigger（一次性精确延迟触发，wait 真实生效），
-            // 并在 dataMap 标记 RETRY_FLAG——成功执行后恢复原 CRON 调度
-            // （见 restoreOriginalSchedule）。
             org.quartz.Trigger trigger = executionContext.getTrigger();
-            org.quartz.JobDataMap merged = executionContext.getMergedJobDataMap();
-            org.quartz.JobDataMap retryData = new org.quartz.JobDataMap(merged);
-            retryData.put(RETRY_FLAG, Boolean.TRUE);
+            JobDataMap retryData = new JobDataMap(executionContext.getMergedJobDataMap());
+            retryData.put(JobConstants.RETRY_FLAG, Boolean.TRUE);
+            retryData.put(JobConstants.RETRY_ATTEMPT_KEY, retried + 1);
+            retryData.put("triggerType", JobLogRecord.TRIGGER_RETRY);
             org.quartz.Trigger delayed = org.quartz.TriggerBuilder.newTrigger()
                     .withIdentity(trigger.getKey())
                     .forJob(trigger.getJobKey())
                     .usingJobData(retryData)
                     .withSchedule(org.quartz.SimpleScheduleBuilder.simpleSchedule()
                             .withMisfireHandlingInstructionFireNow())
-                    .startAt(new java.util.Date(System.currentTimeMillis() + waitMillis))
+                    .startAt(new Date(System.currentTimeMillis() + waitMillis))
                     .build();
             executionContext.getScheduler().rescheduleJob(trigger.getKey(), delayed);
         } catch (org.quartz.SchedulerException e) {
             log.error("[scorpio][job] 退避重排失败（retried: {}）: {}", retried, e.getMessage());
+            restoreOriginalSchedule(executionContext);
         }
     }
 
-    /**
-     * 告警分发（Q9——最终失败）。
-     */
+    private void restoreOriginalSchedule(JobExecutionContext executionContext) {
+        JobDataMap merged = executionContext.getMergedJobDataMap();
+        if (!Boolean.TRUE.equals(merged.get(JobConstants.RETRY_FLAG))) {
+            return;
+        }
+        try {
+            Long jobConfigId = number(merged, "jobConfigId");
+            JobConfigStore configStore = applicationContext.getBeanProvider(JobConfigStore.class).getIfAvailable();
+            SchedulerManager schedulerManager = applicationContext.getBeanProvider(SchedulerManager.class)
+                    .getIfAvailable();
+            if (configStore == null || schedulerManager == null || jobConfigId == null) {
+                return;
+            }
+            configStore.findById(jobConfigId).ifPresent(config -> {
+                try {
+                    schedulerManager.reschedule(config);
+                } catch (Exception e) {
+                    log.error("[scorpio][job] 恢复原调度失败: {}", e.getMessage());
+                }
+            });
+        } catch (Exception e) {
+            log.error("[scorpio][job] 恢复原调度异常: {}", e.getMessage());
+        }
+    }
+
     private void dispatchAlarm(String jobName, Long tenantId, @Nullable Long executionId, @Nullable String reason) {
         if (ObjectUtil.isNull(alarmDispatcher)) {
             return;
         }
         try {
-            alarmDispatcher.dispatch(jobName, tenantId, executionId, reason,
-                    executionContextAlarmTargets);
+            alarmDispatcher.dispatch(jobName, tenantId, executionId, reason, executionContextAlarmTargets);
         } catch (Exception e) {
-            log.warn("[scorpio][job] 告警分发失败（观测件 fail-open）: {}", e.getMessage());
+            log.warn("[scorpio][job] 告警分发失败: {}", e.getMessage());
         }
     }
 
-    // 告警目标透传（实例字段——executeInternal 的 dataMap 拷贝；Quartz 每次执行新建 Invoker 实例）
+    private static boolean isNonRetriable(Throwable e) {
+        Throwable cur = e;
+        while (cur != null) {
+            if (cur instanceof NonRetriableException) {
+                return true;
+            }
+            cur = cur.getCause();
+        }
+        return false;
+    }
+
+    private static @Nullable Long number(JobDataMap data, String key) {
+        if (!data.containsKey(key)) {
+            return null;
+        }
+        Object raw = data.get(key);
+        return raw instanceof Number n ? n.longValue() : null;
+    }
+
+    private static @Nullable LocalDateTime toLocal(Date date) {
+        return date == null ? null : LocalDateTime.ofInstant(date.toInstant(), ZoneId.systemDefault());
+    }
+
     @Nullable
     private String executionContextAlarmTargets;
-
-    /**
-     * 常量持有（循环引用隔离）。
-     */
-    private static final class JobConfigHolder {
-        static final String SKIP_IF_RUNNING = "SKIP_IF_RUNNING";
-    }
 }

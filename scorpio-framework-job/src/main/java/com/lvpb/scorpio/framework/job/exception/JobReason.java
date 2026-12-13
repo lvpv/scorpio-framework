@@ -20,10 +20,14 @@ public enum JobReason implements FrameworkReason {
     JOB_TIMEZONE_INVALID("时区非法——只接受 IANA 形态（如 Asia/Shanghai）"),
     /** 开启重试需先确认任务幂等（同参数重复执行无重复副作用） */
     JOB_RETRY_REQUIRES_IDEMPOTENT("开启重试需先确认任务幂等（同参数重复执行无重复副作用）"),
-    /** 任务调度需要数据库（Quartz JDBC 集群 JobStore）——请提供 DataSource 或设置 scorpio.job.enabled=false */
-    JOB_DATASOURCE_REQUIRED("任务调度需要数据库（Quartz JDBC 集群 JobStore）——请提供 DataSource 或设置 scorpio.job.enabled=false"),
-    /** 任务台账设施缺失——JobConfigStore/JobLogStore 均为必需：请由能力中心提供实现（CenterJobConfigStore/CenterJobLogStore）或注册自定义 Store Bean */
-    JOB_STORE_REQUIRED("任务台账设施缺失——JobConfigStore/JobLogStore 均为必需：请由能力中心提供实现（CenterJobConfigStore/CenterJobLogStore）或注册自定义 Store Bean");
+    /** 任务调度需要数据库（Quartz JDBC JobStore）——请提供 DataSource 或改用 scorpio.job.profile=memory */
+    JOB_DATASOURCE_REQUIRED("任务调度需要数据库（Quartz JDBC JobStore）——请提供 DataSource 或改用 scorpio.job.profile=memory"),
+    /** 任务台账设施缺失——JobConfigStore/JobLogStore 均为必需 */
+    JOB_STORE_REQUIRED("任务台账设施缺失——JobConfigStore/JobLogStore 均为必需：请注册 Store Bean 或使用默认内存台账"),
+    /** scorpio.job.profile 与 spring.quartz.job-store-type 冲突 */
+    JOB_PROFILE_CONFLICT("scorpio.job.profile 与 spring.quartz.job-store-type 冲突——memory 对 RAM，jdbc 对 JDBC"),
+    /** 调度操作失败 */
+    JOB_SCHEDULE_FAILED("任务调度操作失败");
 
     private final String message;
 

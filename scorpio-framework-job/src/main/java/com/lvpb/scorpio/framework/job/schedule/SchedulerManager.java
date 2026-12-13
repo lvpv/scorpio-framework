@@ -2,20 +2,22 @@ package com.lvpb.scorpio.framework.job.schedule;
 
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
-import com.lvpb.scorpio.framework.job.constant.JobConstants;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
+import com.lvpb.scorpio.framework.job.exception.JobReason;
+import com.lvpb.scorpio.framework.job.execute.JobHandlerInvoker;
 import com.lvpb.scorpio.framework.job.registry.JobHandlerRegistry;
 import com.lvpb.scorpio.framework.job.store.JobConfig;
-import com.lvpb.scorpio.framework.job.exception.JobReason;
 import org.jspecify.annotations.Nullable;
 import org.quartz.CronScheduleBuilder;
 import org.quartz.JobBuilder;
+import org.quartz.JobDataMap;
 import org.quartz.JobDetail;
 import org.quartz.JobKey;
+import org.quartz.ObjectAlreadyExistsException;
 import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
 import org.quartz.SimpleScheduleBuilder;
 import org.quartz.Trigger;
-import org.quartz.ObjectAlreadyExistsException;
 import org.quartz.TriggerBuilder;
 import org.quartz.TriggerKey;
 
@@ -24,29 +26,20 @@ import java.time.ZoneId;
 import java.util.Date;
 
 /**
- * Quartz 调度管理薄壳（30 号 Q1——六方法，yudao SchedulerManager 骨架 + 租户 Key + 手动触发传递）。
- *
- * <p><b>事务直调一致性</b>（Q1 砍状态机的替代）：管理端 Service 在自己的事务内
- * 先写 Store 再调本类——同库事务，双态同生共死。</p>
+ * Quartz 调度管理薄壳。消费 Boot 的 Scheduler，不自建 FactoryBean。
  *
  * @author lvpb
  */
 public class SchedulerManager {
 
+    private static final Class<JobHandlerInvoker> INVOKER_CLASS = JobHandlerInvoker.class;
+
     private final Scheduler scheduler;
     private final JobHandlerRegistry handlerRegistry;
 
     /**
-     * Invoker 类名（JobDetail 构建——全部任务同一 Invoker[Q2 单模式]）。
-     */
-    private static final Class<com.lvpb.scorpio.framework.job.execute.JobHandlerInvoker> INVOKER_CLASS =
-            com.lvpb.scorpio.framework.job.execute.JobHandlerInvoker.class;
-
-    /**
-     * 构造注入。
-     *
-     * @param scheduler       Quartz Scheduler（SB starter 装配）
-     * @param handlerRegistry 处理器注册目录（写入校验 RCE 防线）
+     * @param scheduler       Boot Quartz Scheduler
+     * @param handlerRegistry 白名单
      */
     public SchedulerManager(Scheduler scheduler, JobHandlerRegistry handlerRegistry) {
         this.scheduler = scheduler;
@@ -54,58 +47,62 @@ public class SchedulerManager {
     }
 
     /**
-     * 登记任务（JobDetail + Trigger 一次建——管理端新增/对账 rebuild 用）。
+     * 登记或覆盖 JobDetail + Trigger。
      *
-     * @param config 任务配置（已过写入校验）
-     * @throws SchedulerException Quartz 异常
+     * @param config 配置
+     * @throws SchedulerException Quartz
      */
     public void schedule(JobConfig config) throws SchedulerException {
-        handlerRegistry.assertRegistered(config.handlerCode());
+        validate(config);
         JobKey jobKey = jobKeyOf(config);
         JobDetail jobDetail = JobBuilder.newJob(INVOKER_CLASS)
                 .withIdentity(jobKey)
+                .storeDurably()
                 .withDescription(StrUtil.nullToEmpty(config.description()))
                 .usingJobData(jobDataOf(config))
                 .build();
+        Trigger trigger = triggerOf(config);
+        if (scheduler.checkExists(jobKey)) {
+            scheduler.addJob(jobDetail, true);
+            if (scheduler.checkExists(trigger.getKey())) {
+                scheduler.rescheduleJob(trigger.getKey(), trigger);
+            } else {
+                scheduler.scheduleJob(trigger);
+            }
+            return;
+        }
         try {
-            scheduler.scheduleJob(jobDetail, triggerOf(config));
+            scheduler.scheduleJob(jobDetail, trigger);
         } catch (ObjectAlreadyExistsException alreadyExists) {
-            // 41 号遗留⑥（三A-P2）：triggerNow 非原子——getJobDetail null→
-            // schedule→再 get 的 check-then-act，两管理员并发触发同一未登记
-            // 配置时双 schedule，后者抛 ObjectAlreadyExists 直接炸触发请求。
-            // 已存在=登记目标已达成，幂等返回（调用方 reschedule 对齐参数后
-            // 继续 trigger）。
             reschedule(config);
         }
     }
 
     /**
-     * 重排（配置变更——CRON/参数/重试策略变更后）。
+     * 配置变更：覆盖 JobData 与 Trigger（禁止只改 Trigger 丢并发/重试快照）。
      *
      * @param config 新配置
-     * @throws SchedulerException Quartz 异常
+     * @throws SchedulerException Quartz
      */
     public void reschedule(JobConfig config) throws SchedulerException {
-        TriggerKey triggerKey = triggerKeyOf(config);
-        Trigger newTrigger = triggerOf(config);
-        scheduler.rescheduleJob(triggerKey, newTrigger);
+        schedule(config);
     }
 
     /**
-     * 移除（配置删除）。
+     * 移除。
      *
      * @param config 配置
-     * @throws SchedulerException Quartz 异常
+     * @throws SchedulerException Quartz
      */
     public void remove(JobConfig config) throws SchedulerException {
         scheduler.deleteJob(jobKeyOf(config));
     }
 
     /**
-     * 按 JobKey 移除（对账自愈消费——删悬空 Job）。
+     * 按 JobKey 移除。
      *
-     * @param jobKey Quartz JobKey
-     * @throws SchedulerException Quartz 异常
+     * @param jobKey key
+     * @throws SchedulerException Quartz
      */
     public void removeByKey(JobKey jobKey) throws SchedulerException {
         scheduler.deleteJob(jobKey);
@@ -115,7 +112,7 @@ public class SchedulerManager {
      * 暂停。
      *
      * @param config 配置
-     * @throws SchedulerException Quartz 异常
+     * @throws SchedulerException Quartz
      */
     public void pause(JobConfig config) throws SchedulerException {
         scheduler.pauseJob(jobKeyOf(config));
@@ -125,48 +122,54 @@ public class SchedulerManager {
      * 恢复。
      *
      * @param config 配置
-     * @throws SchedulerException Quartz 异常
+     * @throws SchedulerException Quartz
      */
     public void resume(JobConfig config) throws SchedulerException {
         scheduler.resumeJob(jobKeyOf(config));
     }
 
     /**
-     * 立即触发（MANUAL——per-trigger dataMap 覆盖传 operator[评审 P2-5]；
-     * OPEN_API 触发同入口传 appId）。
+     * 暂停租户下全部 scorpio 编码 Job。
+     *
+     * @param tenantId 租户
+     * @throws SchedulerException Quartz
+     */
+    public void pauseTenant(Long tenantId) throws SchedulerException {
+        for (JobKey key : existingJobKeys()) {
+            if (tenantId.equals(JobKeyCodec.decodeTenant(key.getGroup()))) {
+                scheduler.pauseJob(key);
+            }
+        }
+    }
+
+    /**
+     * 立即触发。
      *
      * @param config   配置
-     * @param operator 触发人（UserContext 取——管理端）
-     * @param appId    开放 API 调用方（open 链——管理端为 null）
-     * @throws SchedulerException Quartz 异常
+     * @param operator 操作人
+     * @param appId    开放应用
+     * @throws SchedulerException Quartz
      */
     public void triggerNow(JobConfig config, @Nullable String operator, @Nullable String appId)
             throws SchedulerException {
-        JobDetail jobDetail = scheduler.getJobDetail(jobKeyOf(config));
-        if (ObjectUtil.isNull(jobDetail)) {
-            // 未登记（对账前的新配置）——先登记再触发
+        if (!scheduler.checkExists(jobKeyOf(config))) {
             schedule(config);
-            jobDetail = scheduler.getJobDetail(jobKeyOf(config));
         }
         scheduler.triggerJob(jobKeyOf(config), triggerData(operator, appId));
     }
 
     /**
-     * 现存 JobKey 集（对账自愈消费——与 Store 启用集做差集[评审 P1-1]）。
-     *
      * @return 全部 JobKey
-     * @throws SchedulerException Quartz 异常
+     * @throws SchedulerException Quartz
      */
     public java.util.Set<JobKey> existingJobKeys() throws SchedulerException {
         return scheduler.getJobKeys(org.quartz.impl.matchers.GroupMatcher.anyGroup());
     }
 
     /**
-     * 触发器下次触发时刻（管理端回显——Quartz 实时读替代状态机回显位[Q1]）。
-     *
      * @param config 配置
-     * @return 下次触发时刻；null 无（已删/已完）
-     * @throws SchedulerException Quartz 异常
+     * @return 下次触发
+     * @throws SchedulerException Quartz
      */
     public @Nullable LocalDateTime nextFireTime(JobConfig config) throws SchedulerException {
         Trigger trigger = scheduler.getTrigger(triggerKeyOf(config));
@@ -177,9 +180,18 @@ public class SchedulerManager {
         return ObjectUtil.isNull(next) ? null : LocalDateTime.ofInstant(next.toInstant(), ZoneId.systemDefault());
     }
 
-    // ==================== 内部 ====================
+    private void validate(JobConfig config) {
+        handlerRegistry.assertRegistered(config.handlerCode());
+        if (config.retryCount() > 0 && !config.idempotentFlag()) {
+            throw new FrameworkException(JobReason.JOB_RETRY_REQUIRES_IDEMPOTENT);
+        }
+        if (JobConfig.SCHEDULE_CRON.equals(config.scheduleType())) {
+            JobCronUtils.validateCron(config.cronExpression(),
+                    JobCronUtils.resolveTimezone(config.timezone()));
+        }
+    }
 
-    private JobKey jobKeyOf(JobConfig config) {
+    JobKey jobKeyOf(JobConfig config) {
         return JobKey.jobKey(config.jobName(), JobKeyCodec.encodeGroup(config.tenantId(), config.jobGroup()));
     }
 
@@ -187,18 +199,18 @@ public class SchedulerManager {
         return TriggerKey.triggerKey(config.jobName(), JobKeyCodec.encodeGroup(config.tenantId(), config.jobGroup()));
     }
 
-    /**
-     * JobDataMap 配置快照（Q2——触发时锁定配置版本，执行中改配置不影响本次）。
-     */
-    private org.quartz.JobDataMap jobDataOf(JobConfig config) {
-        org.quartz.JobDataMap dataMap = new org.quartz.JobDataMap();
+    private JobDataMap jobDataOf(JobConfig config) {
+        JobDataMap dataMap = new JobDataMap();
         dataMap.put("jobConfigId", config.id());
         dataMap.put("tenantId", config.tenantId());
         dataMap.put("jobName", config.jobName());
+        dataMap.put("jobGroup", config.jobGroup());
         dataMap.put("handlerCode", config.handlerCode());
         dataMap.put("params", StrUtil.nullToEmpty(config.params()));
         dataMap.put("concurrentPolicy", config.concurrentPolicy());
         dataMap.put("retryCount", config.retryCount());
+        dataMap.put("retryIntervalMs", ObjectUtil.isNull(config.retryIntervalMs()) ? 0 : config.retryIntervalMs());
+        dataMap.put("monitorTimeoutMs", ObjectUtil.isNull(config.monitorTimeoutMs()) ? 0 : config.monitorTimeoutMs());
         dataMap.put("idempotentFlag", config.idempotentFlag());
         dataMap.put("alarmTargets", StrUtil.nullToEmpty(config.alarmTargets()));
         dataMap.put("logRetentionDays", ObjectUtil.isNull(config.logRetentionDays())
@@ -206,18 +218,15 @@ public class SchedulerManager {
         return dataMap;
     }
 
-    /**
-     * per-trigger 覆盖（MANUAL operator/OPEN_API appId——评审 P2-5）。
-     */
-    private org.quartz.JobDataMap triggerData(@Nullable String operator, @Nullable String appId) {
-        org.quartz.JobDataMap dataMap = new org.quartz.JobDataMap();
+    private JobDataMap triggerData(@Nullable String operator, @Nullable String appId) {
+        JobDataMap dataMap = new JobDataMap();
         if (StrUtil.isNotBlank(operator)) {
             dataMap.put("triggerOperator", operator);
-            dataMap.put("triggerType", JobLogRecordHolder.TRIGGER_MANUAL);
+            dataMap.put("triggerType", "MANUAL");
         }
         if (StrUtil.isNotBlank(appId)) {
             dataMap.put("triggerAppId", appId);
-            dataMap.put("triggerType", JobLogRecordHolder.TRIGGER_OPEN_API);
+            dataMap.put("triggerType", "OPEN_API");
         }
         return dataMap;
     }
@@ -237,7 +246,6 @@ public class SchedulerManager {
                     .startAt(fireAt)
                     .build();
         }
-        // CRON（misfire 两策略——Q4；表达式缺省防哨——写入端 CRON 校验已拦，此处兜底防 NPE 告警）
         if (StrUtil.isBlank(config.cronExpression())) {
             throw new IllegalArgumentException("CRON 任务缺表达式: " + config.jobName());
         }
@@ -251,13 +259,5 @@ public class SchedulerManager {
             cronBuilder = cronBuilder.withMisfireHandlingInstructionFireAndProceed();
         }
         return builder.withSchedule(cronBuilder).build();
-    }
-
-    /**
-     * 触发类型常量持有（避免循环依赖 store.JobLogRecord 的静态引用歧义）。
-     */
-    private static final class JobLogRecordHolder {
-        static final String TRIGGER_MANUAL = "MANUAL";
-        static final String TRIGGER_OPEN_API = "OPEN_API";
     }
 }

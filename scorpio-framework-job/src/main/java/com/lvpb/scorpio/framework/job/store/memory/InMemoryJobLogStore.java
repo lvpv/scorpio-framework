@@ -3,8 +3,10 @@ package com.lvpb.scorpio.framework.job.store.memory;
 import com.lvpb.scorpio.framework.job.store.JobConfig;
 import com.lvpb.scorpio.framework.job.store.JobLogRecord;
 import com.lvpb.scorpio.framework.job.store.JobLogStore;
+import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -60,7 +62,7 @@ public class InMemoryJobLogStore implements JobLogStore {
         for (JobLogRecord row : List.copyOf(logs.values())) {
             if (JobLogRecord.STATUS_RUNNING.equals(row.status())
                     && row.heartbeatTime() != null && row.heartbeatTime().isBefore(before)) {
-                markTerminal(row.id(), JobLogRecord.STATUS_FAILED, null, "hanging recovered",
+                markTerminal(row.id(), JobLogRecord.STATUS_TIMEOUT, null, "hanging recovered",
                         LocalDateTime.now(), 0);
                 recovered++;
             }
@@ -69,13 +71,43 @@ public class InMemoryJobLogStore implements JobLogStore {
     }
 
     @Override
-    public int cleanExpired(Long jobConfigId, LocalDateTime before, int limit) {
+    public List<JobLogRecord> listRecent(@Nullable Long jobConfigId, int limit) {
+        return logs.values().stream()
+                .filter(row -> jobConfigId == null || jobConfigId.equals(row.jobConfigId()))
+                .sorted(Comparator.comparing(JobLogRecord::startTime, Comparator.nullsLast(Comparator.reverseOrder())))
+                .limit(Math.max(limit, 0))
+                .toList();
+    }
+
+    @Override
+    public int cleanExpired(@Nullable Long jobConfigId, LocalDateTime before, int limit) {
         int removed = 0;
         for (JobLogRecord row : List.copyOf(logs.values())) {
             if (removed >= limit) {
                 break;
             }
-            if (jobConfigId.equals(row.jobConfigId()) && row.startTime() != null && row.startTime().isBefore(before)) {
+            if (jobConfigId != null && !jobConfigId.equals(row.jobConfigId())) {
+                continue;
+            }
+            if (row.startTime() != null && row.startTime().isBefore(before)) {
+                logs.remove(row.id());
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    @Override
+    public int cleanGlobalExpired(LocalDateTime before, List<Long> excludeConfigIds, int limit) {
+        int removed = 0;
+        for (JobLogRecord row : List.copyOf(logs.values())) {
+            if (removed >= limit) {
+                break;
+            }
+            if (row.jobConfigId() != null && excludeConfigIds.contains(row.jobConfigId())) {
+                continue;
+            }
+            if (row.startTime() != null && row.startTime().isBefore(before)) {
                 logs.remove(row.id());
                 removed++;
             }

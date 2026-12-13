@@ -47,23 +47,25 @@ public class JobLogCleanService {
      * 执行一轮清理（随调度跑——LIMIT 小批防长事务锁表）。
      */
     public void cleanRound() {
+        if (configStore == null || logStore == null) {
+            return;
+        }
         try {
             int effectiveGlobal = resolveGlobalRetention();
             LocalDateTime globalBefore = LocalDateTime.now().minusDays(effectiveGlobal);
-            // 有独立留存的任务分组清理
-            List<JobConfig> retentionConfigs = logStore.listRetentionConfigs();
+            List<JobConfig> all = configStore.listAll();
             int taskCleaned = 0;
-            for (JobConfig config : retentionConfigs) {
+            java.util.ArrayList<Long> exclude = new java.util.ArrayList<>();
+            for (JobConfig config : all) {
                 Integer retentionDays = config.logRetentionDays();
                 if (ObjectUtil.isNull(retentionDays) || retentionDays <= 0) {
-                    continue;  // 防御：Store 实现过滤语义差异时跳过（归全局档）
+                    continue;
                 }
+                exclude.add(config.id());
                 LocalDateTime before = LocalDateTime.now().minusDays(retentionDays);
                 taskCleaned += logStore.cleanExpired(config.id(), before, properties.getCleanupBatch());
             }
-            // 全局档清理（无独立留存的任务——Store 实现侧按"该任务无独立留存"语义删；
-            // 传 jobConfigId=null 表示全局档）
-            int globalCleaned = logStore.cleanExpired(null, globalBefore, properties.getCleanupBatch());
+            int globalCleaned = logStore.cleanGlobalExpired(globalBefore, exclude, properties.getCleanupBatch());
             if (taskCleaned + globalCleaned > 0) {
                 log.info("[scorpio][job] 日志清理（任务级 {} 条 | 全局档 {} 条 | 生效全局 {} 天）",
                         taskCleaned, globalCleaned, effectiveGlobal);
@@ -77,6 +79,9 @@ public class JobLogCleanService {
      * 解析生效全局留存（动态全局 > 文件缺省——Q10 三层）。
      */
     private int resolveGlobalRetention() {
+        if (configStore == null) {
+            return properties.getLogRetentionDays();
+        }
         return configStore.globalConfig("log-retention-days")
                 .map(value -> {
                     try {
