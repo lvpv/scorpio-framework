@@ -23,6 +23,18 @@ public class ScorpioJobProperties {
      * 模块总开关
      */
     private boolean enabled = true;
+
+    /**
+     * 分档：memory（默认）| jdbc（显式）。须与 spring.quartz.job-store-type 对齐。
+     */
+    private String profile = "memory";
+
+    /**
+     * @return 分档枚举
+     */
+    public JobProfile resolvedProfile() {
+        return JobProfile.from(profile);
+    }
     /**
      * 悬挂恢复超时（RUNNING 无更新超此时长判悬挂——Q8；缺省 15 分钟）
      */

@@ -1,1 +1,2 @@
+com.lvpb.scorpio.framework.job.config.JobQuartzProfileAlignConfiguration
 com.lvpb.scorpio.framework.job.config.ScorpioJobAutoConfiguration

@@ -64,4 +64,33 @@ public final class JobCronUtils {
             throw new FrameworkException(JobReason.JOB_CRON_INVALID);
         }
     }
+
+    /**
+     * 未来 n 次触发时刻（管理端回显）。
+     *
+     * @param cron     表达式
+     * @param timezone 时区
+     * @param count    次数
+     * @return 时刻
+     */
+    public static java.util.List<java.time.LocalDateTime> nextTimes(String cron, ZoneId timezone, int count) {
+        validateCron(cron, timezone);
+        try {
+            org.quartz.CronExpression expression = new org.quartz.CronExpression(cron);
+            expression.setTimeZone(TimeZone.getTimeZone(timezone));
+            java.util.List<java.time.LocalDateTime> times = new java.util.ArrayList<>();
+            java.util.Date cursor = new java.util.Date();
+            for (int i = 0; i < Math.max(count, 0); i++) {
+                java.util.Date next = expression.getNextValidTimeAfter(cursor);
+                if (next == null) {
+                    break;
+                }
+                times.add(java.time.LocalDateTime.ofInstant(next.toInstant(), timezone));
+                cursor = next;
+            }
+            return times;
+        } catch (Exception e) {
+            throw new FrameworkException(JobReason.JOB_CRON_INVALID);
+        }
+    }
 }

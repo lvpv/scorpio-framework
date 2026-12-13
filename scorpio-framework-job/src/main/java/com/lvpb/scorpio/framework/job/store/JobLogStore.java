@@ -66,6 +66,15 @@ public interface JobLogStore {
     int recoverHanging(LocalDateTime before);
 
     /**
+     * 最近执行日志（管理端）。
+     *
+     * @param jobConfigId 任务 ID；null=全部
+     * @param limit       条数上限
+     * @return 新→旧
+     */
+    List<JobLogRecord> listRecent(@Nullable Long jobConfigId, int limit);
+
+    /**
      * 清理过期（留存三层判定归调用方分组——按任务组批量删[Q10 评审记录 8]）。
      *
      * @param jobConfigId 任务配置 ID（该任务生效留存期的归属）
@@ -73,7 +82,17 @@ public interface JobLogStore {
      * @param limit       批上限
      * @return 清理条数
      */
-    int cleanExpired(Long jobConfigId, LocalDateTime before, int limit);
+    int cleanExpired(@Nullable Long jobConfigId, LocalDateTime before, int limit);
+
+    /**
+     * 全局留存清理（排除有独立留存天数的任务）。
+     *
+     * @param before          start_time 早于此删除
+     * @param excludeConfigIds 任务级留存的配置 ID
+     * @param limit           批上限
+     * @return 清理条数
+     */
+    int cleanGlobalExpired(LocalDateTime before, List<Long> excludeConfigIds, int limit);
 
     /**
      * 查执行记录（管理端详情/告警详情入口）。

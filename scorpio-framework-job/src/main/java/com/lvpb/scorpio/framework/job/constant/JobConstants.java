@@ -23,9 +23,19 @@ public final class JobConstants {
     public static final String GROUP_SEPARATOR = ":";
 
     /**
-     * SKIP_IF_RUNNING 并发锁 key 前缀（protection LockManager——Q6）
+     * 重试次数（Trigger JobDataMap——禁止用 getRefireCount）
      */
-    public static final String CONCURRENT_LOCK_PREFIX = "scorpio:job:lock:";
+    public static final String RETRY_ATTEMPT_KEY = "scorpioRetryAttempt";
+
+    /**
+     * 重投 Trigger 标记（成功/耗尽后恢复原调度）
+     */
+    public static final String RETRY_FLAG = "scorpioJobRetry";
+
+    /**
+     * 内置清理任务分组（对账不删）
+     */
+    public static final String SYSTEM_GROUP = "__system__";
 
     /**
      * 留存缺省 90 天（Q10——三层裁决序的文件缺省档）

@@ -22,12 +22,6 @@
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
-        <!-- protection 硬（30 号 Q6——SKIP_IF_RUNNING 跨节点锁复用 LockManager） -->
-        <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
-            <artifactId>scorpio-framework-protection</artifactId>
-        </dependency>
-
         <!-- Quartz 调度引擎（SB starter 传递；BOM 钉 2.5.2） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -51,6 +45,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

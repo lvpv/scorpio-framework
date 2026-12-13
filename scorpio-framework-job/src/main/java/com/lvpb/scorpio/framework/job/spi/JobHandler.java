@@ -1,31 +1,30 @@
 package com.lvpb.scorpio.framework.job.spi;
 
 /**
- * 任务处理器 SPI（30 号 Q1/Q2——业务任务的唯一接入面）。
+ * 任务处理器。业务只实现本接口并注册为 Spring Bean（对齐 yudao）。
  *
- * <p><b>注册</b>：实现本接口并标注 {@link com.lvpb.scorpio.framework.job.spi.JobHandlerAnnotation}
- * （或直接 @Component——code() 即注册键）；code 全局唯一（重复启动失败）；
- * 任务配置只能引用注册目录内 code（RCE 防线——禁任意 Bean/Method 反射）。</p>
- *
- * <p><b>执行环境</b>：框架已注入 TenantContext/SERVICE 执行身份/traceId
- * （Q3 六步）——下游 mybatis 租户改写/cache 隔离全链自动正确。</p>
+ * <p>登记名：{@link JobHandlerAnnotation} 非空值 &gt; {@link #code()} 非空 &gt;
+ * Spring Bean 名（默认类名首字母小写）。管理端提交任务时引用这个名字，
+ * 由管理端 Service 写入台账并登记 Quartz——业务不要自己调调度 API。</p>
  *
  * @author lvpb
  */
 public interface JobHandler {
 
     /**
-     * 处理器 code（注册键——任务配置引用此值）。
+     * 自定义处理器名。默认空，交给登记器按 Bean 名 / 类名解析。
      *
-     * @return 全局唯一 code
+     * @return code；空=用 Bean 名
      */
-    String code();
+    default String code() {
+        return "";
+    }
 
     /**
      * 执行任务。
      *
-     * @param context 执行上下文（租户/参数/traceId/重试计数）
-     * @return 执行结果（fail 进退避重试链——若配置）
+     * @param context 执行上下文
+     * @return 结果（fail 且配置了重试则进退避）
      */
     JobResult execute(JobContext context);
 }

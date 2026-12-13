@@ -31,10 +31,10 @@
 
         <!-- job optional（Q3 四点门禁之③ Job 注册+执行双层检查——
              @ConditionalOnClass 按在场装配，trans→excel/id→mybatis 后第三次同型） -->
-        <!-- job 硬依赖：FeatureGate Job 门禁编译期引用处理器类型 -->
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-job</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <!-- mq optional（Q3 四点门禁之④ MQ 消费者注册期检查——同上） -->

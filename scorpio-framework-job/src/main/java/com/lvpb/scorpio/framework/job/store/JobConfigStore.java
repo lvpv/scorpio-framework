@@ -33,6 +33,13 @@ public interface JobConfigStore {
     List<JobConfig> listEnabled();
 
     /**
+     * 全量配置（含停用——对账 pause，禁止把停用当悬空删除）。
+     *
+     * @return 全部配置
+     */
+    List<JobConfig> listAll();
+
+    /**
      * 新增配置（管理端）。
      *
      * @param config 配置
@@ -61,6 +68,15 @@ public interface JobConfigStore {
      * @return 值；无则空
      */
     Optional<String> globalConfig(String key);
+
+    /**
+     * 写入动态全局键（热刷留存等）。
+     *
+     * @param key   键
+     * @param value 值；null 删除
+     */
+    default void putGlobalConfig(String key, @Nullable String value) {
+    }
 
     /**
      * 变更回调（对账自愈触发位——配置变更后管理端调，框架即时对账）。
