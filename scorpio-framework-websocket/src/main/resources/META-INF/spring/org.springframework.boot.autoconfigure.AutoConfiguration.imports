@@ -1,1 +1,3 @@
 com.lvpb.scorpio.framework.websocket.config.ScorpioWebsocketAutoConfiguration
+com.lvpb.scorpio.framework.websocket.config.RedisRealtimeRouterConfiguration
+com.lvpb.scorpio.framework.websocket.config.WebsocketMicrometerAutoConfiguration

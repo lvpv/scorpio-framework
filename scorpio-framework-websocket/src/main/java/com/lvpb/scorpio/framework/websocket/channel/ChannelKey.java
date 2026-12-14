@@ -126,4 +126,16 @@ public record ChannelKey(
         return new ChannelKey(Type.ROOM, tenantId, roomId,
                 WebsocketConstants.CHANNEL_PREFIX_ROOM + tenantId + ":" + roomId);
     }
+
+    /**
+     * DEVICE 频道构造。
+     *
+     * @param tenantId 租户
+     * @param deviceId 设备标识
+     * @return 频道 key
+     */
+    public static ChannelKey device(Long tenantId, String deviceId) {
+        return new ChannelKey(Type.DEVICE, tenantId, deviceId,
+                WebsocketConstants.CHANNEL_PREFIX_DEVICE + tenantId + ":" + deviceId);
+    }
 }

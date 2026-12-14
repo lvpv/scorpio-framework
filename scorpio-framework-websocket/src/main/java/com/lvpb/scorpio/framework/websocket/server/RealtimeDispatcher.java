@@ -1,40 +1,38 @@
 package com.lvpb.scorpio.framework.websocket.server;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.IdUtil;
-import com.lvpb.scorpio.framework.core.exception.BusinessException;
-import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.websocket.auth.RealtimeAuthenticator;
 import com.lvpb.scorpio.framework.websocket.auth.RealtimePrincipal;
 import com.lvpb.scorpio.framework.websocket.channel.ChannelAuthorizer;
 import com.lvpb.scorpio.framework.websocket.channel.ChannelKey;
 import com.lvpb.scorpio.framework.websocket.config.ScorpioWebsocketProperties;
 import com.lvpb.scorpio.framework.websocket.constant.WebsocketConstants;
+import com.lvpb.scorpio.framework.websocket.exception.WebsocketReason;
+import com.lvpb.scorpio.framework.websocket.observe.WebsocketMetrics;
 import com.lvpb.scorpio.framework.websocket.protocol.FrameCodec;
-import com.lvpb.scorpio.framework.websocket.protocol.FrameOp;
 import com.lvpb.scorpio.framework.websocket.protocol.RealtimeFrame;
+import com.lvpb.scorpio.framework.websocket.push.RealtimeTypeRegistry;
+import com.lvpb.scorpio.framework.websocket.router.RealtimeRouter;
 import com.lvpb.scorpio.framework.websocket.session.RealtimeSession;
+import com.lvpb.scorpio.framework.websocket.session.RealtimeSessionIndex;
 import com.lvpb.scorpio.framework.websocket.session.RealtimeSessionRegistry;
+import com.lvpb.scorpio.framework.websocket.session.NoOpRealtimeSessionIndex;
+import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
+import io.netty.handler.codec.http.websocketx.CloseWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
+import io.netty.handler.timeout.IdleState;
 import io.netty.handler.timeout.IdleStateEvent;
 import lombok.extern.slf4j.Slf4j;
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
- * 实时分发器（36 号——Pipeline 终点：帧语义路由）。
- *
- * <p><b>处理矩阵</b>：CONNECT（首帧认证+CONNECTED 回执+用户连接数治理
- * [挤占语义]）/ SUBSCRIBE（四规则校验+SUBSCRIBED 回执）/ UNSUBSCRIBE /
- * PUBLISH（经授权后转 MESSAGE 广播给频道订阅者——首期简单直转）/
- * PING（PONG+Token 生命周期检查）/ 其余（协议错误回 ERROR）。
- * <b>event loop 零阻塞纪律</b>：认证/授权均为内存判定（fast-path）；
- * Token 校验若涉 IO 由 RealtimeAuthenticator 实现方自行异步化（javadoc
- * 契约条款）。</p>
+ * 帧分发。CONNECT 在绝对截止前完成认证；客户端 PUBLISH 只允许 ROOM/DEVICE，
+ * 且必须通过授权器，类型不能是未注册或 {@code auth.*}，出站走 {@link RealtimeRouter}。
  *
  * @author lvpb
  */
@@ -45,251 +43,123 @@ public class RealtimeDispatcher extends SimpleChannelInboundHandler<TextWebSocke
     private final ChannelAuthorizer channelAuthorizer;
     private final RealtimeSessionRegistry registry;
     private final ScorpioWebsocketProperties properties;
-
-    // 41 号遗留⑥（三A-P2）：认证挤占竞态——同一用户并发 CONNECT 时
-    // attachPrincipal 与连接数治理分属不同 event loop，快照式
-    // check-then-act 互不可见（双重踢同一最旧会话/受害者选择不确定）。
-    // 按用户条带锁把 attach+治理串成原子两步（临界区纯内存判定，微秒级；
-    // 64 条带固定开销，无按用户无界增长）。
-    private static final int CONNECT_LOCK_STRIPES = 64;
-    private final Object[] connectLocks = createStripedLocks();
-
-    private static Object[] createStripedLocks() {
-        Object[] locks = new Object[CONNECT_LOCK_STRIPES];
-        for (int i = 0; i < locks.length; i++) {
-            locks[i] = new Object();
-        }
-        return locks;
-    }
-
-    private Object connectLock(Long tenantId, Long userId) {
-        int stripe = Math.floorMod((tenantId + ":" + userId).hashCode(), CONNECT_LOCK_STRIPES);
-        return connectLocks[stripe];
-    }
+    private final RealtimeRouter router;
+    private final RealtimeTypeRegistry types;
+    private final WebsocketMetrics metrics;
+    private final RealtimeSessionIndex sessionIndex;
 
     /**
-     * 构造注入。
-     *
-     * @param authenticator    认证器
-     * @param channelAuthorizer 频道授权器
-     * @param registry         会话注册表
-     * @param properties       配置面
+     * @param authenticator     认证器
+     * @param channelAuthorizer 频道授权器，ROOM/DEVICE 缺省拒绝
+     * @param registry          会话注册表，挤占锁在这里
+     * @param properties        配置
+     * @param router            路由器，客户端发布与服务端推送共用
+     * @param types             类型表
+     * @param metrics           指标
      */
     public RealtimeDispatcher(RealtimeAuthenticator authenticator,
                               ChannelAuthorizer channelAuthorizer,
                               RealtimeSessionRegistry registry,
-                              ScorpioWebsocketProperties properties) {
+                              ScorpioWebsocketProperties properties,
+                              RealtimeRouter router,
+                              RealtimeTypeRegistry types,
+                              WebsocketMetrics metrics) {
+        this(authenticator, channelAuthorizer, registry, properties, router, types, metrics,
+                new NoOpRealtimeSessionIndex());
+    }
+
+    /**
+     * @param authenticator     认证器
+     * @param channelAuthorizer 频道授权器
+     * @param registry          会话注册表
+     * @param properties        配置
+     * @param router            路由器
+     * @param types             类型表
+     * @param metrics           指标
+     * @param sessionIndex      跨节点会话索引
+     */
+    public RealtimeDispatcher(RealtimeAuthenticator authenticator,
+                              ChannelAuthorizer channelAuthorizer,
+                              RealtimeSessionRegistry registry,
+                              ScorpioWebsocketProperties properties,
+                              RealtimeRouter router,
+                              RealtimeTypeRegistry types,
+                              WebsocketMetrics metrics,
+                              RealtimeSessionIndex sessionIndex) {
         this.authenticator = authenticator;
-        this.channelAuthorizer = channelAuthorizer;
+        this.channelAuthorizer = channelAuthorizer == null
+                ? ChannelAuthorizer.DENY_ALL : channelAuthorizer;
         this.registry = registry;
         this.properties = properties;
+        this.router = router;
+        this.types = types;
+        this.metrics = metrics;
+        this.sessionIndex = sessionIndex == null ? new NoOpRealtimeSessionIndex() : sessionIndex;
+    }
+
+    @Override
+    public void channelActive(ChannelHandlerContext ctx) {
+        RealtimeSession session = new RealtimeSession(newId(), ctx.channel());
+        RealtimeSessionRegistry.bind(ctx.channel(), session);
+        if (!registry.tryAdmitUnauthenticated(session, properties.getMaxUnauthenticatedConnections())) {
+            ctx.writeAndFlush(new CloseWebSocketFrame(WebsocketConstants.CLOSE_OVERLOAD, "未认证连接超限"))
+                    .addListener(ChannelFutureListener.CLOSE);
+            return;
+        }
+        ctx.fireChannelActive();
+    }
+
+    @Override
+    public void channelInactive(ChannelHandlerContext ctx) {
+        RealtimeSession session = RealtimeSessionRegistry.of(ctx.channel());
+        if (session != null) {
+            RealtimePrincipal principal = session.principal();
+            if (principal != null) {
+                sessionIndex.unregister(principal.tenantId(), principal.userId(), session.sessionId());
+            }
+            registry.unregister(session);
+            log.info("[scorpio][websocket] 连接断开: session={}", session.sessionId());
+        }
+        ctx.fireChannelInactive();
     }
 
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, TextWebSocketFrame frame) {
         RealtimeSession session = RealtimeSessionRegistry.of(ctx.channel());
-        if (ObjectUtil.isNull(session)) {
+        if (session == null) {
             ctx.close();
             return;
         }
         RealtimeFrame incoming;
         try {
             incoming = FrameCodec.decode(frame, properties.getMaxFrameSize());
-        } catch (BusinessException e) {
-            // 解析失败回 ERROR 不断连（客户端可修正；连续错误限流兜底）
-            session.send(RealtimeFrame.error(null, e.getCode(),
-                    ObjectUtil.isNull(e.getMessage()) ? "协议帧解析失败" : e.getMessage()));
+        } catch (FrameworkException ex) {
+            session.send(RealtimeFrame.error(null, ex.getReason()));
             return;
-        } catch (Exception e) {
-            session.send(RealtimeFrame.error(null,
-                    CoreExceptionCode.INVALID_PARAM.code(), "协议帧解析失败"));
+        } catch (RuntimeException ex) {
+            session.send(RealtimeFrame.error(null, WebsocketReason.WEBSOCKET_PROTOCOL_INVALID));
             return;
         }
-        session.touch();
+        if (session.isAuthenticated()) {
+            session.touch();
+        }
         switch (incoming.op()) {
             case CONNECT -> handleConnect(session, incoming);
             case SUBSCRIBE -> handleSubscribe(session, incoming);
             case UNSUBSCRIBE -> handleUnsubscribe(session, incoming);
             case PUBLISH -> handlePublish(session, incoming);
             case PING -> handlePing(session, incoming);
-            case ACK -> session.send(RealtimeFrame.pong(incoming.id())); // ACK 首期按 PONG 语义确认
-            default -> session.send(RealtimeFrame.error(incoming.id(),
-                    CoreExceptionCode.INVALID_PARAM.code(),
-                    "客户端不允许发送 " + incoming.op()));
+            case ACK -> handleAck(session, incoming);
+            case CLOSE -> session.close(1000, "client close");
+            default -> session.send(RealtimeFrame.error(incoming.id(), WebsocketReason.WEBSOCKET_PROTOCOL_INVALID));
         }
-    }
-
-    private void handleConnect(RealtimeSession session, RealtimeFrame frame) {
-        if (session.isAuthenticated()) {
-            session.send(RealtimeFrame.error(frame.id(),
-                    CoreExceptionCode.INVALID_PARAM.code(), "重复认证"));
-            return;
-        }
-        String token = payloadString(frame.payload(), "token");
-        String clientCode = payloadString(frame.payload(), "clientCode");
-        if (ObjectUtil.isNull(token)) {
-            session.close(WebsocketConstants.CLOSE_AUTH_FAILED, "缺少 token");
-            return;
-        }
-        RealtimePrincipal principal = authenticator.authenticate(token,
-                ObjectUtil.isNull(clientCode) ? "unknown" : clientCode);
-        if (ObjectUtil.isNull(principal)) {
-            session.close(WebsocketConstants.CLOSE_AUTH_FAILED, "认证失败");
-            return;
-        }
-        // 遗留⑥：attach+治理同锁原子（并发 CONNECT 同用户时治理看到一致视图）
-        synchronized (connectLock(principal.tenantId(), principal.userId())) {
-            session.authorize(principal);
-            registry.attachPrincipal(session);
-            enforceUserConnectionLimit(session, principal);
-        }
-        // 认证成功 → 解除首帧窗口（P0-1/P0-2 评审修复：markAuthenticated 此前
-        // 从未被调用——AuthTimeoutHandler 残留 pipeline 使认证后连接的空闲容忍
-        // 被静默砍到 5s[auth-timeout]，静默浏览型页面[CONNECT 后等推送不发帧]
-        // 5 秒必被误杀；自移除后 pipeline 只剩外层 60s IdleState 单一时间线）
-        AuthTimeoutHandler authTimeout = session.channel().pipeline().get(AuthTimeoutHandler.class);
-        if (ObjectUtil.isNotNull(authTimeout)) {
-            authTimeout.markAuthenticated(session.channel().pipeline().firstContext());
-        }
-        session.send(RealtimeFrame.connected(frame.id(), session.sessionId(),
-                properties.getHeartbeatInterval().toMillis()));
-        log.info("[scorpio][websocket] 会话认证成功: tenant={} user={} client={} session={}",
-                principal.tenantId(), principal.userId(), principal.clientCode(), session.sessionId());
-    }
-
-    /**
-     * 用户连接数治理（挤占语义——超上限关最旧）。
-     */
-    private void enforceUserConnectionLimit(RealtimeSession session, RealtimePrincipal principal) {
-        int limit = properties.getMaxConnectionsPerUser();
-        if (limit <= 0) {
-            return;
-        }
-        List<RealtimeSession> sessions = registry.findByUserOldestFirst(
-                principal.tenantId(), principal.userId());
-        while (sessions.size() > limit) {
-            RealtimeSession oldest = sessions.removeFirst();
-            if (!oldest.isActive()) {
-                continue; // 已关闭（注册表移除异步滞后）——跳过不重复踢
-            }
-            // 挤占用 kickout MESSAGE 帧（P1-2 修复：与 Token 失效踢出同形态——
-            // 客户端单一处理入口；原 ERROR+errorCode=0 无语义[协议面噪音]）
-            oldest.send(RealtimeFrame.message(WebsocketConstants.TYPE_AUTH_KICKOUT,
-                    "USER:" + principal.tenantId() + ":" + principal.userId(),
-                    IdUtil.fastSimpleUUID(), Map.of("reason", "evicted")));
-            oldest.close(WebsocketConstants.CLOSE_POLICY, "挤占下线");
-            log.info("[scorpio][websocket] 挤占最旧连接: tenant={} user={} session={}",
-                    principal.tenantId(), principal.userId(), oldest.sessionId());
-        }
-    }
-
-    private void handleSubscribe(RealtimeSession session, RealtimeFrame frame) {
-        if (requireAuthed(session, frame)) {
-            return;
-        }
-        ChannelKey channel = ChannelKey.parse(frame.channel());
-        if (ObjectUtil.isNull(channel) || denyChannel(session.principal(), channel)) {
-            session.send(RealtimeFrame.error(frame.id(),
-                    CoreExceptionCode.FORBIDDEN.code(), "频道订阅被拒绝"));
-            return;
-        }
-        if (session.channels().size() >= properties.getMaxChannelsPerSession()) {
-            session.send(RealtimeFrame.error(frame.id(),
-                    CoreExceptionCode.FORBIDDEN.code(), "订阅频道数超上限"));
-            return;
-        }
-        registry.subscribe(session, channel.raw());
-        session.send(new RealtimeFrame(FrameOp.SUBSCRIBED, frame.id(), null, 1,
-                channel.raw(), null, null, null, null, null, null,
-                System.currentTimeMillis(), null, false, null, null));
-    }
-
-    private void handleUnsubscribe(RealtimeSession session, RealtimeFrame frame) {
-        if (requireAuthed(session, frame)) {
-            return;
-        }
-        registry.unsubscribe(session, frame.channel());
-        session.send(new RealtimeFrame(FrameOp.SUBSCRIBED, frame.id(), null, 1,
-                frame.channel(), null, null, null, null, null, null,
-                System.currentTimeMillis(), null, false, null, null));
-    }
-
-    private void handlePublish(RealtimeSession session, RealtimeFrame frame) {
-        if (requireAuthed(session, frame)) {
-            return;
-        }
-        ChannelKey channel = ChannelKey.parse(frame.channel());
-        if (ObjectUtil.isNull(channel) || denyChannel(session.principal(), channel)) {
-            session.send(RealtimeFrame.error(frame.id(),
-                    CoreExceptionCode.FORBIDDEN.code(), "频道发布被拒绝"));
-            return;
-        }
-        // PUBLISH → 频道内广播（服务端 MESSAGE 帧——messageId 框架生成）
-        RealtimeFrame outbound = RealtimeFrame.message(
-                ObjectUtil.isNull(frame.type()) ? "client.publish" : frame.type(),
-                channel.raw(), IdUtil.fastSimpleUUID(), frame.payload());
-        for (RealtimeSession target : registry.findByChannel(channel.raw())) {
-            target.send(outbound);
-        }
-    }
-
-    private void handlePing(RealtimeSession session, RealtimeFrame frame) {
-        if (requireAuthed(session, frame)) {
-            return;
-        }
-        RealtimePrincipal principal = session.principal();
-        // Q8 第一层：心跳期 Token 生命周期检查（过期/登出/封禁 → kickout+关闭）
-        if (!authenticator.checkAlive(principal)) {
-            session.send(RealtimeFrame.message(WebsocketConstants.TYPE_AUTH_KICKOUT,
-                    "USER:" + principal.tenantId() + ":" + principal.userId(),
-                    IdUtil.fastSimpleUUID(), Map.of("reason", "token-expired")));
-            session.close(WebsocketConstants.CLOSE_KICKED, "Token 失效");
-            return;
-        }
-        session.send(RealtimeFrame.pong(frame.id()));
-    }
-
-    /**
-     * 频道订阅拒绝判定（36 号 Q6 四规则的否定形态——调用方以
-     * {@code if (denyChannel(...))} 拒绝路径读[评审：反转调用可读性]）。
-     */
-    private boolean denyChannel(RealtimePrincipal principal, ChannelKey channel) {
-        return switch (channel.type()) {
-            // 常量在前 equals（tenantId 解析保证非空——防御性反转消除 NPE 告警）
-            case USER -> !principal.tenantId().equals(channel.tenantId())
-                    || !String.valueOf(principal.userId()).equals(channel.target());
-            case TENANT -> !principal.tenantId().equals(channel.tenantId());
-            case PLATFORM -> !principal.hasPermission(WebsocketConstants.PERMISSION_PLATFORM_BROADCAST);
-            case ROOM, DEVICE -> !channelAuthorizer.authorize(principal, channel);
-        };
-    }
-
-    private boolean requireAuthed(RealtimeSession session, RealtimeFrame frame) {
-        if (session.isAuthenticated()) {
-            return false;
-        }
-        session.send(RealtimeFrame.error(frame.id(),
-                CoreExceptionCode.UNAUTHORIZED.code(), "会话未认证"));
-        return true;
-    }
-
-    private @Nullable String payloadString(@Nullable Object payload, String key) {
-        if (payload instanceof Map<?, ?> map) {
-            Object value = map.get(key);
-            return ObjectUtil.isNull(value) ? null : String.valueOf(value);
-        }
-        return null;
     }
 
     @Override
     public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
-        // 空闲超时（外层 IdleStateHandler READER_IDLE 60s——P0-2 修复后
-        // 认证窗口 Handler 已自移除，单一时间线；仅处理 READER_IDLE，
-        // 未来引入 WRITER/ALL_IDLE 时不误杀[P2-5 防御分支]）
-        if (evt instanceof IdleStateEvent idleEvent
-                && idleEvent.state() == io.netty.handler.timeout.IdleState.READER_IDLE) {
+        if (evt instanceof IdleStateEvent idle && idle.state() == IdleState.READER_IDLE) {
             RealtimeSession session = RealtimeSessionRegistry.of(ctx.channel());
-            if (ObjectUtil.isNotNull(session)) {
+            if (session != null) {
                 log.info("[scorpio][websocket] 空闲超时断开: session={}", session.sessionId());
             }
             ctx.close();
@@ -299,29 +169,173 @@ public class RealtimeDispatcher extends SimpleChannelInboundHandler<TextWebSocke
     }
 
     @Override
-    public void channelActive(ChannelHandlerContext ctx) throws Exception {
-        // 连接建立即建会话（未认证态——AuthTimeout 窗口内等 CONNECT）；
-        // 绑定在 channelActive 而非服务器 initChannel（连接生命周期事件的
-        // 正确挂点——EmbeddedChannel 测试路径与真实服务器路径一致）
-        RealtimeSession newSession = new RealtimeSession(IdUtil.fastSimpleUUID(), ctx.channel());
-        RealtimeSessionRegistry.bind(ctx.channel(), newSession);
-        registry.register(newSession);
-        super.channelActive(ctx);
-    }
-
-    @Override
-    public void channelInactive(ChannelHandlerContext ctx) {
-        RealtimeSession session = RealtimeSessionRegistry.of(ctx.channel());
-        if (ObjectUtil.isNotNull(session)) {
-            registry.unregister(session);
-            log.info("[scorpio][websocket] 连接断开: session={}", session.sessionId());
-        }
-        ctx.fireChannelInactive();
-    }
-
-    @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         log.warn("[scorpio][websocket] 连接异常: {}", cause.getMessage());
         ctx.close();
+    }
+
+    private void handleConnect(RealtimeSession session, RealtimeFrame frame) {
+        if (session.isAuthenticated()) {
+            session.send(RealtimeFrame.error(frame.id(), WebsocketReason.WEBSOCKET_PROTOCOL_INVALID));
+            return;
+        }
+        String token = payloadString(frame.payload(), "token");
+        if (token == null || token.isBlank()) {
+            session.close(WebsocketConstants.CLOSE_AUTH_FAILED, "认证失败");
+            return;
+        }
+        String clientCode = payloadString(frame.payload(), "clientCode");
+        RealtimePrincipal principal;
+        try {
+            principal = authenticator.authenticate(token, clientCode == null ? "unknown" : clientCode);
+        } catch (RuntimeException ex) {
+            log.warn("[scorpio][websocket] 认证器异常: {}", ex.getMessage());
+            session.close(WebsocketConstants.CLOSE_AUTH_FAILED, "认证失败");
+            return;
+        }
+        if (principal == null) {
+            session.close(WebsocketConstants.CLOSE_AUTH_FAILED, "认证失败");
+            return;
+        }
+        session.touch();
+        List<RealtimeSession> evicted = registry.bindAuthenticated(
+                session, principal, properties.getMaxConnectionsPerUser());
+        boolean selfEvicted = false;
+        for (RealtimeSession old : evicted) {
+            if (old == session) {
+                selfEvicted = true;
+            }
+            RealtimePrincipal oldPrincipal = old.principal();
+            if (oldPrincipal != null) {
+                sessionIndex.unregister(oldPrincipal.tenantId(), oldPrincipal.userId(), old.sessionId());
+            }
+            old.send(RealtimeFrame.message(
+                    WebsocketConstants.TYPE_AUTH_KICKOUT,
+                    ChannelKey.user(principal.tenantId(), principal.userId()).raw(),
+                    newId(),
+                    Map.of("reason", "evicted")));
+            old.close(WebsocketConstants.CLOSE_POLICY, "挤占下线");
+            log.info("[scorpio][websocket] 挤占下线: tenant={} user={} session={}",
+                    principal.tenantId(), principal.userId(), old.sessionId());
+        }
+        if (selfEvicted || !session.isActive()) {
+            return;
+        }
+        sessionIndex.register(principal.tenantId(), principal.userId(), session.sessionId());
+        AuthTimeoutHandler authTimeout = session.channel().pipeline().get(AuthTimeoutHandler.class);
+        if (authTimeout != null) {
+            authTimeout.markAuthenticated();
+        }
+        session.send(RealtimeFrame.connected(frame.id(), session.sessionId(),
+                properties.getHeartbeatInterval().toMillis()));
+        log.info("[scorpio][websocket] 会话认证成功: tenant={} user={} session={}",
+                principal.tenantId(), principal.userId(), session.sessionId());
+    }
+
+    private void handleSubscribe(RealtimeSession session, RealtimeFrame frame) {
+        if (rejectIfUnauthenticated(session, frame)) {
+            return;
+        }
+        ChannelKey channel = ChannelKey.parse(frame.channel());
+        if (channel == null || denied(session.principal(), channel)) {
+            session.send(RealtimeFrame.error(frame.id(), WebsocketReason.WEBSOCKET_CHANNEL_DENIED));
+            return;
+        }
+        if (session.channels().size() >= properties.getMaxChannelsPerSession()) {
+            session.send(RealtimeFrame.error(frame.id(), WebsocketReason.WEBSOCKET_CONNECTION_LIMIT));
+            return;
+        }
+        registry.subscribe(session, channel.raw());
+        session.send(RealtimeFrame.subscription(frame.id(), channel.raw(), true));
+    }
+
+    private void handleUnsubscribe(RealtimeSession session, RealtimeFrame frame) {
+        if (rejectIfUnauthenticated(session, frame)) {
+            return;
+        }
+        if (frame.channel() != null) {
+            registry.unsubscribe(session, frame.channel());
+        }
+        session.send(RealtimeFrame.subscription(frame.id(), frame.channel(), false));
+    }
+
+    private void handlePublish(RealtimeSession session, RealtimeFrame frame) {
+        if (rejectIfUnauthenticated(session, frame)) {
+            return;
+        }
+        ChannelKey channel = ChannelKey.parse(frame.channel());
+        if (channel == null
+                || (channel.type() != ChannelKey.Type.ROOM && channel.type() != ChannelKey.Type.DEVICE)) {
+            session.send(RealtimeFrame.error(frame.id(), WebsocketReason.WEBSOCKET_CHANNEL_DENIED));
+            return;
+        }
+        if (!channelAuthorizer.authorize(session.principal(), channel)) {
+            session.send(RealtimeFrame.error(frame.id(), WebsocketReason.WEBSOCKET_CHANNEL_DENIED));
+            return;
+        }
+        if (RealtimeTypeRegistry.reserved(frame.type())) {
+            session.send(RealtimeFrame.error(frame.id(), WebsocketReason.WEBSOCKET_TYPE_RESERVED));
+            return;
+        }
+        if (!types.registered(frame.type())) {
+            session.send(RealtimeFrame.error(frame.id(), WebsocketReason.WEBSOCKET_TYPE_NOT_REGISTERED));
+            return;
+        }
+        router.routeToChannel(channel.raw(), RealtimeFrame.message(
+                frame.type(), channel.raw(), newId(), frame.payload()));
+    }
+
+    private void handlePing(RealtimeSession session, RealtimeFrame frame) {
+        if (rejectIfUnauthenticated(session, frame)) {
+            return;
+        }
+        RealtimePrincipal principal = session.principal();
+        if (!authenticator.checkAlive(principal)) {
+            session.send(RealtimeFrame.message(
+                    WebsocketConstants.TYPE_AUTH_KICKOUT,
+                    ChannelKey.user(principal.tenantId(), principal.userId()).raw(),
+                    newId(),
+                    Map.of("reason", "token-expired")));
+            session.close(WebsocketConstants.CLOSE_KICKED, "Token 失效");
+            return;
+        }
+        session.send(RealtimeFrame.pong(frame.id()));
+    }
+
+    private void handleAck(RealtimeSession session, RealtimeFrame frame) {
+        if (rejectIfUnauthenticated(session, frame)) {
+            return;
+        }
+        metrics.discardedAck();
+    }
+
+    private boolean denied(RealtimePrincipal principal, ChannelKey channel) {
+        return switch (channel.type()) {
+            case USER -> !principal.tenantId().equals(channel.tenantId())
+                    || !String.valueOf(principal.userId()).equals(channel.target());
+            case TENANT -> !principal.tenantId().equals(channel.tenantId());
+            case PLATFORM -> !principal.hasPermission(WebsocketConstants.PERMISSION_PLATFORM_BROADCAST);
+            case ROOM, DEVICE -> !channelAuthorizer.authorize(principal, channel);
+        };
+    }
+
+    private boolean rejectIfUnauthenticated(RealtimeSession session, RealtimeFrame frame) {
+        if (session.isAuthenticated()) {
+            return false;
+        }
+        session.send(RealtimeFrame.error(frame.id(), WebsocketReason.WEBSOCKET_NOT_AUTHENTICATED));
+        return true;
+    }
+
+    private static String payloadString(Object payload, String key) {
+        if (payload instanceof Map<?, ?> map) {
+            Object value = map.get(key);
+            return value == null ? null : String.valueOf(value);
+        }
+        return null;
+    }
+
+    private static String newId() {
+        return UUID.randomUUID().toString().replace("-", "");
     }
 }
