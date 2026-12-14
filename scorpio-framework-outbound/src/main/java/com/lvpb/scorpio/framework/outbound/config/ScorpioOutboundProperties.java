@@ -5,10 +5,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * outbound 配置面（29 号 Q1/Q10——全键有消费点纪律）。
+ * outbound 配置。enabled 后缺省 {@link OutboundProfile#STRICT}。
  *
  * @author lvpb
  */
@@ -17,18 +19,22 @@ import java.util.List;
 public class ScorpioOutboundProperties {
 
     /**
-     * 模块总开关。L3 能力，缺省关闭，须显式 {@code scorpio.outbound.enabled=true}。
+     * 模块总开关。缺省关闭，须显式 {@code scorpio.outbound.enabled=true}。
      */
     private boolean enabled = false;
 
     /**
-     * 未配置场景的缺省白名单控制档（Q1 裁决：WHITELIST-OFF 缺省免管——
-     * 访问外部数据很常见非每个都需控制；运维想管逐场景显式开）
+     * 放行档位。enabled 后缺省 strict。
      */
-    private ScenePolicyMode sceneDefaultPolicyMode = ScenePolicyMode.WHITELIST_OFF;
+    private OutboundProfile profile = OutboundProfile.STRICT;
 
     /**
-     * 超时四件（34 号 §5.10 默认——请求级只能缩小不能放大）
+     * yml 白名单。非空即策略源（{@code YmlOutboundWhitelistStore}）。
+     */
+    private List<RuleSpec> rules = new ArrayList<>();
+
+    /**
+     * 超时四件。请求级只能缩小不能放大。
      */
     private Duration connectTimeout = Duration.ofSeconds(3);
     private Duration readTimeout = Duration.ofSeconds(5);
@@ -36,61 +42,102 @@ public class ScorpioOutboundProperties {
     private Duration callTimeout = Duration.ofSeconds(10);
 
     /**
-     * 大小约束（默认 1MB/2MB——34 号 §5.10）
+     * 大小约束（默认 1MB / 2MB）。
      */
     private int maxRequestBytes = 1024 * 1024;
     private int maxResponseBytes = 2 * 1024 * 1024;
 
     /**
-     * 重定向默认关（Q7 逐跳校验由客户端实现；开关开后最多 3 跳）
+     * 重定向保持关闭。本波客户端不跟随重定向。
      */
     private boolean redirectsEnabled = false;
     private int maxRedirects = 3;
 
     /**
-     * 并发隔离（bulkhead 按 scene）
+     * 并发隔离。
      */
     private Bulkhead bulkhead = new Bulkhead();
 
     /**
-     * 白名单快照三通道（Q1——定时校准兜底）
+     * 白名单快照刷新。
      */
     private Snapshot snapshot = new Snapshot();
 
     /**
-     * 审计（Q6——成功采样慢请求阈值）
+     * 审计采样。
      */
     private Audit audit = new Audit();
 
     /**
-     * 签名场景集（Q7——HmacSha256OutboundSigner 的 supports 面；空=签名器不挂任何场景）
+     * 需要签名的场景码。空=不签名。
      */
     private List<String> signedScenes = new ArrayList<>();
 
     /**
-     * 签密面（Q7——scene→secret；FPC1 密文或明文[解密服务缺席时 fail-open]）
+     * 签密。FPC1 解密失败即拒；明文密钥仅告警。
      */
     private Signer signer = new Signer();
 
     /**
-     * 未配置场景的白名单档位。
+     * yml 白名单一行。
      */
-    public enum ScenePolicyMode {
+    @Data
+    public static class RuleSpec {
 
         /**
-         * 免白名单（Q1 缺省——SSRF 硬防线仍全量拦截）
+         * 场景码（与注册表一致）。
          */
-        WHITELIST_OFF,
+        private String scene;
 
         /**
-         * 场景白名单（该场景查白名单零命中即拒）
+         * https 或 http。缺省 https。
          */
-        WHITELIST_ON,
+        private String protocol = "https";
 
         /**
-         * 严格（一切出站必查——forge 原语义归档档）
+         * 精确 host。写入前会做 IDN 与小写规范化。
          */
-        STRICT
+        private String host;
+
+        /**
+         * 单端口。与 portStart/portEnd 二选一；都缺省时按协议取 443/80。
+         */
+        private Integer port;
+
+        /**
+         * 端口起（含）。
+         */
+        private Integer portStart;
+
+        /**
+         * 端口止（含）。
+         */
+        private Integer portEnd;
+
+        /**
+         * 私网放行。仅 PLATFORM + JOB_RPC/FLOW_API 能通过启动校验。
+         */
+        private boolean allowPrivate;
+
+        /**
+         * 明文 HTTP。还要求场景 allowHttp。
+         */
+        private boolean allowHttp;
+
+        /**
+         * 启停。
+         */
+        private boolean enabled = true;
+
+        /**
+         * PLATFORM 或 TENANT。缺省 PLATFORM。
+         */
+        private String scopeType = "PLATFORM";
+
+        /**
+         * TENANT 行必填。PLATFORM 缺省为平台租户。
+         */
+        private Long tenantId;
     }
 
     /**
@@ -100,7 +147,7 @@ public class ScorpioOutboundProperties {
     public static class Bulkhead {
 
         /**
-         * 按场景并发上限（缺省 32——34 号 §5.11）
+         * 按场景并发上限。
          */
         private int maxConcurrent = 32;
     }
@@ -112,7 +159,7 @@ public class ScorpioOutboundProperties {
     public static class Snapshot {
 
         /**
-         * 校准兜底间隔（policy 三通道同款——非正数关闭）
+         * 校准间隔。非正数关闭。
          */
         private Duration refreshInterval = Duration.ofSeconds(60);
     }
@@ -124,29 +171,29 @@ public class ScorpioOutboundProperties {
     public static class Audit {
 
         /**
-         * 成功采样：慢请求阈值（超过才记 SUCCESS——Q6 采样策略）
+         * 成功采样慢请求阈值。
          */
         private Duration slowThreshold = Duration.ofSeconds(3);
 
         /**
-         * 全量记成功（true 时忽略采样阈值——高频场景审计表膨胀自负）
+         * 成功请求全量记录。
          */
         private boolean recordAllSuccess = false;
     }
 
     /**
-     * 签密面段。
+     * 签密段。
      */
-    @lombok.Data
+    @Data
     public static class Signer {
 
         /**
-         * 场景→密钥（FPC1:xxx 密文或明文）
+         * 场景 → 密钥。FPC1 密文或明文（明文告警）。
          */
-        private java.util.Map<String, String> secrets = new java.util.LinkedHashMap<>();
+        private Map<String, String> secrets = new LinkedHashMap<>();
 
         /**
-         * 签名身份标识（X-App-Id）
+         * 签名身份（X-App-Id）。
          */
         private String appId;
     }

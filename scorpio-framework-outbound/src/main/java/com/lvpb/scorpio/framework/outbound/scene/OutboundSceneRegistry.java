@@ -1,8 +1,9 @@
 package com.lvpb.scorpio.framework.outbound.scene;
 
 import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.exception.BusinessException;
-import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
+import com.lvpb.scorpio.framework.outbound.exception.OutboundReason;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
@@ -11,10 +12,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 出站场景注册表（29 号 Q4——枚举 + SPI Bean 装配期合并）。
+ * 出站场景注册表（内置枚举 + 业务 SPI）。
  *
- * <p>启动收集全部 {@link OutboundSceneDefinition} Bean（枚举经枚举类反射并入）；
- * 重复场景码 fail-fast（与白名单 Store 数据交叉校验的校验方）。</p>
+ * <p>业务实现若 {@code allowPrivateByPlatformRule=true} 启动失败。
+ * 私网上限只属于内置 {@link OutboundScene#JOB_RPC} 与 {@link OutboundScene#FLOW_API}。</p>
  *
  * @author lvpb
  */
@@ -24,9 +25,9 @@ public class OutboundSceneRegistry {
     private final Map<String, OutboundSceneDefinition> definitions = new LinkedHashMap<>();
 
     /**
-     * 构造并合并（装配期一次性——运行只读）。
+     * 构造并合并。
      *
-     * @param businessDefinitions 业务 SPI Bean 清单（可为空——仅内置六场景）
+     * @param businessDefinitions 业务 SPI（可空）
      */
     public OutboundSceneRegistry(List<OutboundSceneDefinition> businessDefinitions) {
         for (OutboundScene builtin : OutboundScene.values()) {
@@ -34,39 +35,43 @@ public class OutboundSceneRegistry {
         }
         if (ObjectUtil.isNotEmpty(businessDefinitions)) {
             for (OutboundSceneDefinition definition : businessDefinitions) {
+                if (definition == null || StrUtil.isBlank(definition.scene())) {
+                    throw new FrameworkException(OutboundReason.OUTBOUND_SCENE_UNKNOWN);
+                }
+                if (definition.allowPrivateByPlatformRule()) {
+                    throw new FrameworkException(OutboundReason.OUTBOUND_SCENE_PRIVATE_CAP,
+                            "业务场景不得声明私网上限（仅内置 JOB_RPC/FLOW_API）: " + definition.scene());
+                }
                 OutboundSceneDefinition previous = definitions.putIfAbsent(definition.scene(), definition);
-                if (ObjectUtil.isNotNull(previous)) {
-                    throw new IllegalStateException("出站场景码冲突（注册表 fail-fast）: "
-                            + definition.scene() + " -> " + definition.getClass().getName()
-                            + " vs " + previous.getClass().getName());
+                if (previous != null) {
+                    throw new FrameworkException(OutboundReason.OUTBOUND_SCENE_DUPLICATE,
+                            "出站场景码冲突: " + definition.scene());
                 }
             }
         }
         log.info("[scorpio][outbound] 场景注册完成（内置 {} + 业务扩展 {}）",
                 OutboundScene.values().length,
-                ObjectUtil.isNull(businessDefinitions) ? 0
-                        : businessDefinitions.size());
+                businessDefinitions == null ? 0 : businessDefinitions.size());
     }
 
     /**
-     * 场景码查定义。
+     * 按场景码取定义。
      *
      * @param scene 场景码
-     * @return 定义；null 未注册（调用方按 OUTBOUND_SCENE_UNKNOWN 拒）
+     * @return 定义；未注册为 null
      */
     public @Nullable OutboundSceneDefinition definitionOf(@Nullable String scene) {
-        return ObjectUtil.isNull(scene) ? null : definitions.get(scene);
+        return scene == null ? null : definitions.get(scene);
     }
 
     /**
-     * 场景注册断言（白名单 Store 数据交叉校验——行引用未注册场景 fail-fast）。
+     * 场景必须已注册。
      *
      * @param scene 场景码
-     * @throws BusinessException OUTBOUND_SCENE_UNKNOWN
      */
     public void assertRegistered(String scene) {
-        if (ObjectUtil.isNull(definitions.get(scene))) {
-            throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
+        if (definitions.get(scene) == null) {
+            throw new FrameworkException(OutboundReason.OUTBOUND_SCENE_UNKNOWN);
         }
     }
 }

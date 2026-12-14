@@ -5,8 +5,9 @@ import java.util.List;
 /**
  * 出站白名单 Store SPI（29 号 Q1/Q3——S-Degrade 形态、必需性跟场景启用走）。
  *
- * <p><b>必需性裁决（Q1）</b>：存在任何 {@code whitelistEnabled=true} 的场景控制行
- * 时 Store 必需（缺席启动失败）；全免管形态（无启用场景）Store 可缺席。</p>
+ * <p><b>必需性</b>：profile 为 strict 或 platform 时，yml {@code rules} 或本 SPI
+ * 至少要有一个（都没有则启动失败）。profile 为 public 时可以不提供。
+ * yml 规则由 {@code YmlOutboundWhitelistStore} 装入，同样算策略源。</p>
  *
  * <p><b>实现方契约</b>（policy/mq Store 同款纪律）：全量行、框架自己匹配；
  * 变更接线二选一（覆写 markChanged 转发快照 refresh 或靠校准兜底）。</p>

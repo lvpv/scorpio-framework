@@ -1,28 +1,34 @@
 package com.lvpb.scorpio.framework.job.alarm;
 
 import com.lvpb.scorpio.framework.core.util.JsonUtils;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.BiConsumer;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 /**
- * 默认 WEBHOOK 渠道：POST JSON 到地址簿 target。缺 outbound 时仍可用。
+ * JOB_WEBHOOK 告警：有 outbound 发送器时走受控出站；未启用则拒绝发送并告警。
+ *
+ * <p>不直接依赖 outbound 类型，避免 optional 未引入时 ClassNotFound。</p>
  *
  * @author lvpb
  */
 @Slf4j
 public class WebhookJobAlarmChannel implements JobAlarmChannel {
 
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(5))
-            .build();
+    /**
+     * 发送 JSON Webhook：参数为 (url, bodyBytes)。
+     */
+    private final @Nullable BiConsumer<String, byte[]> sender;
+
+    /**
+     * @param sender 可空——outbound 未启用
+     */
+    public WebhookJobAlarmChannel(@Nullable BiConsumer<String, byte[]> sender) {
+        this.sender = sender;
+    }
 
     @Override
     public String channel() {
@@ -35,22 +41,19 @@ public class WebhookJobAlarmChannel implements JobAlarmChannel {
         if (target == null || target.isBlank()) {
             return;
         }
+        if (sender == null) {
+            log.warn("[scorpio][job] Webhook 告警跳过：scorpio.outbound 未启用（target: {}）", redact(target));
+            return;
+        }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("jobName", message.jobName());
         body.put("tenantId", message.tenantId());
         body.put("executionId", message.executionId());
         body.put("failedAt", message.failedAt());
         body.put("reason", message.reason());
-        HttpRequest request = HttpRequest.newBuilder(URI.create(target.trim()))
-                .timeout(Duration.ofSeconds(8))
-                .header("Content-Type", "application/json; charset=UTF-8")
-                .POST(HttpRequest.BodyPublishers.ofString(JsonUtils.toJson(body)))
-                .build();
+        byte[] payload = JsonUtils.toJson(body).getBytes(StandardCharsets.UTF_8);
         try {
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() >= 400) {
-                log.warn("[scorpio][job] webhook 告警 HTTP {}（target: {}）", response.statusCode(), redact(target));
-            }
+            sender.accept(target.trim(), payload);
         } catch (Exception e) {
             log.warn("[scorpio][job] webhook 告警失败（target: {}）: {}", redact(target), e.getMessage());
         }

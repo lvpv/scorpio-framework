@@ -5,8 +5,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * 出站签名密钥面（29 号 Q7——场景→secret；FPC1 解密）。
  *
- * <p><b>降级语义（P2-2 用户裁决 fail-open）</b>：FPC1 服务在场则密文解密；
- * 缺席按明文处理 + WARN——密钥管理是部署面问题，不炸开发环境。</p>
+ * <p>FPC1 密文必须能解密。解密服务缺席或解密失败即拒绝，不把密文当明文。
+ * 非 FPC1 明文可用，并告警（仅建议开发环境）。</p>
  *
  * @author lvpb
  */

@@ -24,12 +24,16 @@ import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.quartz.autoconfigure.SchedulerFactoryBeanCustomizer;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import java.util.Map;
 
 /**
  * job 自动装配。默认 memory；jdbc 显式。不注册 @Primary SchedulerFactoryBean。
@@ -112,12 +116,47 @@ public class ScorpioJobAutoConfiguration implements SmartInitializingSingleton {
     }
 
     /**
-     * @return 默认 Webhook 渠道
+     * outbound 不在 classpath 时的拒发渠道。
+     *
+     * @return Webhook 渠道（无发送器）
      */
     @Bean
+    @ConditionalOnMissingClass("com.lvpb.scorpio.framework.outbound.client.SecureOutboundClient")
     @ConditionalOnMissingBean(WebhookJobAlarmChannel.class)
-    public WebhookJobAlarmChannel webhookJobAlarmChannel() {
-        return new WebhookJobAlarmChannel();
+    public WebhookJobAlarmChannel webhookJobAlarmChannelFallback() {
+        return new WebhookJobAlarmChannel(null);
+    }
+
+    /**
+     * outbound 在 classpath 时：用 SecureOutboundClient(JOB_WEBHOOK) 发送。
+     */
+    @Configuration
+    @ConditionalOnClass(name = "com.lvpb.scorpio.framework.outbound.client.SecureOutboundClient")
+    static class OutboundWebhookConfiguration {
+
+        /**
+         * @param outboundClientProvider 受控出站
+         * @return 覆盖 fallback 的 Webhook 渠道
+         */
+        @Bean
+        @ConditionalOnMissingBean(WebhookJobAlarmChannel.class)
+        WebhookJobAlarmChannel webhookJobAlarmChannel(
+                ObjectProvider<com.lvpb.scorpio.framework.outbound.client.SecureOutboundClient>
+                        outboundClientProvider) {
+            com.lvpb.scorpio.framework.outbound.client.SecureOutboundClient client =
+                    outboundClientProvider.getIfAvailable();
+            if (client == null) {
+                return new WebhookJobAlarmChannel(null);
+            }
+            return new WebhookJobAlarmChannel((url, body) -> client.execute(
+                    new com.lvpb.scorpio.framework.outbound.model.OutboundRequest(
+                            com.lvpb.scorpio.framework.outbound.scene.OutboundScene.JOB_WEBHOOK.scene(),
+                            "POST",
+                            url,
+                            Map.of("Content-Type", "application/json; charset=UTF-8"),
+                            body,
+                            null)));
+        }
     }
 
     /**

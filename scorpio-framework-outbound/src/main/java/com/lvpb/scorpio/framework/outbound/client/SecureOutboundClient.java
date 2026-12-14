@@ -18,8 +18,7 @@ public interface SecureOutboundClient {
      *
      * @param request 出站请求
      * @return 响应（2xx/4xx/5xx 均返回——业务按状态码自判；网络异常抛出）
-     * @throws com.lvpb.scorpio.framework.core.exception.BusinessException 拒绝码（白名单/BLOCKED/私网/超限/隔离）
-     * @throws IllegalStateException 执行异常（超时/连接失败——含熔断快速拒绝）
+     * @throws com.lvpb.scorpio.framework.core.exception.FrameworkException 策略拒绝或调用失败
      */
     OutboundResponse execute(OutboundRequest request);
 }

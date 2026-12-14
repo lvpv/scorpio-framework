@@ -1,28 +1,48 @@
 package com.lvpb.scorpio.framework.outbound.security;
 
-import cn.hutool.core.util.StrUtil;
-import com.lvpb.scorpio.framework.core.exception.BusinessException;
-import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
-import org.springframework.core.annotation.Order;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
+import com.lvpb.scorpio.framework.outbound.exception.OutboundReason;
 
-import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
+import java.net.SocketException;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Enumeration;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
- * 出站 IP 分类器（29 号 Q5——18 网段拦截清单 + 本机网卡动态枚举）。
+ * 出站 IP 分类器（Forge 清单 + IPv6 补洞）。
  *
- * <p><b>三分类两语义</b>：BLOCKED（硬拒——任何白名单任何档位不可放）/ PRIVATE
- * （规则放行——三条件）/ PUBLIC（按档位）。本机网卡<b>运行时动态枚举</b>（修
- * forge 问题 10 启动缓存坑——容器 IP 易变，现场取才准）。</p>
+ * <p>BLOCKED 任何档位、任何白名单都不可放。PRIVATE 仅内置 JOB_RPC/FLOW_API
+ * 且 PLATFORM 行显式 allowPrivate 才可能放行。本机网卡地址一律 BLOCKED；
+ * 网卡枚举失败则<b>全部地址 BLOCKED</b>（失败关闭）。</p>
  *
- * <p>归 {@link Order#LOWEST_PRECEDENCE} 无关——非 Spring 组件，纯函数。</p>
+ * <p>IPv6：非全球地址 BLOCKED；6to4（2002::/16）BLOCKED；NAT64 64:ff9b::/96 BLOCKED；
+ * AWS IMDSv6 {@code fd00:ec2::254} 在 ULA 判断之前 BLOCKED。</p>
  *
  * @author lvpb
  */
 public final class OutboundIpAddressClassifier {
+
+    private static final byte[] AWS_IMDS_V6 = {
+            (byte) 0xfd, 0x00, 0x0e, (byte) 0xc2,
+            0, 0, 0, 0,
+            0, 0, 0, 0,
+            0, 0, 0x02, 0x54
+    };
+
+    /**
+     * 同包测试缝。生产路径走真实网卡枚举。
+     */
+    @FunctionalInterface
+    interface NicLookup {
+        Set<InetAddress> lookup() throws SocketException;
+    }
+
+    private static volatile NicLookup nicLookup = OutboundIpAddressClassifier::discoverLocalAddresses;
 
     private OutboundIpAddressClassifier() {
     }
@@ -33,154 +53,206 @@ public final class OutboundIpAddressClassifier {
     public enum AddressType {
 
         /**
-         * 公网（按白名单档位准入）
+         * 公网
          */
         PUBLIC,
 
         /**
-         * 私网（RFC1918/ULA——三条件规则放行）
+         * 私网（RFC1918 / ULA）
          */
         PRIVATE,
 
         /**
-         * 硬拒（任何规则不可放行——防火墙级）
+         * 硬拒
          */
         BLOCKED
     }
 
     /**
-     * 分类单地址。
+     * 替换网卡枚举（测试）。传抛错实现即模拟枚举失败。
+     *
+     * @param lookup 枚举函数
+     */
+    static void useNicLookup(NicLookup lookup) {
+        nicLookup = lookup;
+    }
+
+    /**
+     * 恢复真实网卡枚举。
+     */
+    static void resetNicLookup() {
+        nicLookup = OutboundIpAddressClassifier::discoverLocalAddresses;
+    }
+
+    /**
+     * 分类单地址。枚举失败时返回 BLOCKED。
      *
      * @param address 已解析地址
-     * @return 分类结果
+     * @return 分类
      */
     public static AddressType classify(InetAddress address) {
+        if (address == null) {
+            return AddressType.BLOCKED;
+        }
+        Set<InetAddress> locals;
+        try {
+            locals = nicLookup.lookup();
+            if (locals == null) {
+                return AddressType.BLOCKED;
+            }
+        } catch (Exception ex) {
+            return AddressType.BLOCKED;
+        }
+        if (matchesLocal(address, locals)) {
+            return AddressType.BLOCKED;
+        }
         byte[] raw = address.getAddress();
         if (raw.length == 4) {
             return classifyIpv4(raw);
         }
-        return classifyIpv6(address, raw);
-    }
-
-    private static AddressType classifyIpv4(byte[] b) {
-        int b0 = b[0] & 0xff;
-        int b1 = b[1] & 0xff;
-        // 云元数据 169.254.0.0/16（169.254.169.254 为头号目标——BLOCKED 不可放行）
-        if (b0 == 169 && b1 == 254) {
-            return AddressType.BLOCKED;
+        if (raw.length == 16 && isIpv4Mapped(raw)) {
+            byte[] ipv4 = new byte[4];
+            System.arraycopy(raw, 12, ipv4, 0, 4);
+            return classifyIpv4(ipv4);
         }
-        // 0.0.0.0/8 / 127.0.0.0/8（回环）
-        if (b0 == 0 || b0 == 127) {
-            return AddressType.BLOCKED;
+        if (raw.length == 16) {
+            return classifyIpv6(address, raw);
         }
-        // 100.64.0.0/10（运营商级 NAT——SSRF 中转风险）
-        if (b0 == 100 && b1 >= 64 && b1 <= 127) {
-            return AddressType.BLOCKED;
-        }
-        // 192.0.0.0/24 / 192.0.2.0/24（TEST-NET-1）/ 198.51.100.0/24 / 203.0.113.0/24（文档段）
-        if ((b0 == 192 && b1 == 0 && (b[2] & 0xff) == 0)
-                || (b0 == 192 && b1 == 0 && (b[2] & 0xff) == 2)
-                || (b0 == 198 && b1 == 51 && (b[2] & 0xff) == 100)
-                || (b0 == 203 && b1 == 0 && (b[2] & 0xff) == 113)) {
-            return AddressType.BLOCKED;
-        }
-        // 198.18.0.0/15（基准测试段）
-        if (b0 == 198 && (b1 == 18 || b1 == 19)) {
-            return AddressType.BLOCKED;
-        }
-        // 224.0.0.0/4（组播）/ 240.0.0.0/4（保留）
-        if (b0 >= 224) {
-            return AddressType.BLOCKED;
-        }
-        // RFC1918 私网（PRIVATE——规则放行语义）
-        if (b0 == 10 || (b0 == 172 && b1 >= 16 && b1 <= 31) || (b0 == 192 && b1 == 168)) {
-            return AddressType.PRIVATE;
-        }
-        return AddressType.PUBLIC;
-    }
-
-    private static AddressType classifyIpv6(InetAddress address, byte[] b) {
-        // IPv4-mapped IPv6（::ffff:x.x.x.x——按内嵌 IPv4 分类，映射私网/回环同样拦）
-        if (isIpv4Mapped(b)) {
-            byte[] v4 = new byte[4];
-            System.arraycopy(b, 12, v4, 0, 4);
-            return classifyIpv4(v4);
-        }
-        // loopback（::1）
-        if (address.isLoopbackAddress()) {
-            return AddressType.BLOCKED;
-        }
-        // link-local（fe80::/10）
-        if ((b[0] & 0xff) == 0xfe && (b[1] & 0xc0) == 0x80) {
-            return AddressType.BLOCKED;
-        }
-        // ULA（fc00::/7——私网语义）
-        if ((b[0] & 0xfe) == 0xfc) {
-            return AddressType.PRIVATE;
-        }
-        // multicast（ff00::/8）/ unspecified（::）
-        if ((b[0] & 0xff) == 0xff || isAllZero(b)) {
-            return AddressType.BLOCKED;
-        }
-        return AddressType.PUBLIC;
-    }
-
-    private static boolean isIpv4Mapped(byte[] b) {
-        for (int i = 0; i < 10; i++) {
-            if (b[i] != 0) {
-                return false;
-            }
-        }
-        return (b[10] & 0xff) == 0xff && (b[11] & 0xff) == 0xff;
-    }
-
-    private static boolean isAllZero(byte[] b) {
-        for (byte x : b) {
-            if (x != 0) {
-                return false;
-            }
-        }
-        return true;
+        return AddressType.BLOCKED;
     }
 
     /**
-     * 本机网卡地址清单（运行时动态枚举——每次校验现场取，容器 IP 易变）。
+     * 全量解析并拒绝 BLOCKED（含本机网卡与枚举失败）。私网原样返回，由策略决定。
      *
-     * @return 全部非回环地址（空=枚举失败——本机防线缺席降级放行公网语义）
-     */
-    public static List<InetAddress> localAddresses() {
-        try {
-            return Collections.list(NetworkInterface.getNetworkInterfaces()).stream()
-                    .flatMap(nic -> Collections.list(nic.getInetAddresses()).stream())
-                    .filter(addr -> !addr.isLoopbackAddress())
-                    .toList();
-        } catch (Exception e) {
-            return List.of();
-        }
-    }
-
-    /**
-     * 全量解析并分类（防多 IP 迷惑——任一 BLOCKED 即拒，非只看第一个；Q5）。
-     *
-     * @param host 归一化 host
-     * @return 全部解析地址
-     * @throws BusinessException BLOCKED（含本机网卡命中）或解析失败（同拒）
+     * @param host 规范化 host
+     * @return 解析地址
      */
     public static List<InetAddress> resolveAndAssertNotBlocked(String host) {
-        List<InetAddress> addresses;
+        InetAddress[] resolved;
         try {
-            addresses = List.of(java.net.InetAddress.getAllByName(host));
-        } catch (Exception e) {
-            throw new BusinessException(CoreExceptionCode.FORBIDDEN);
+            resolved = InetAddress.getAllByName(host);
+        } catch (Exception ex) {
+            throw new FrameworkException(OutboundReason.OUTBOUND_ADDRESS_BLOCKED, ex);
         }
-        List<InetAddress> localAddresses = localAddresses();
+        if (resolved.length == 0) {
+            throw new FrameworkException(OutboundReason.OUTBOUND_ADDRESS_BLOCKED);
+        }
+        List<InetAddress> addresses = List.of(resolved);
         for (InetAddress address : addresses) {
-            AddressType type = classify(address);
-            if (type == AddressType.BLOCKED
-                    || localAddresses.stream().anyMatch(local -> local.equals(address))) {
-                throw new BusinessException(CoreExceptionCode.FORBIDDEN);
+            if (classify(address) == AddressType.BLOCKED) {
+                throw new FrameworkException(OutboundReason.OUTBOUND_ADDRESS_BLOCKED);
             }
         }
         return addresses;
+    }
+
+    private static AddressType classifyIpv4(byte[] bytes) {
+        int first = bytes[0] & 0xff;
+        int second = bytes[1] & 0xff;
+        int third = bytes[2] & 0xff;
+        int fourth = bytes[3] & 0xff;
+        if (first == 10
+                || (first == 172 && second >= 16 && second <= 31)
+                || (first == 192 && second == 168)) {
+            return AddressType.PRIVATE;
+        }
+        boolean blocked = first == 0
+                || first == 127
+                || first >= 224
+                || (first == 100 && second >= 64 && second <= 127)
+                || (first == 169 && second == 254)
+                || (first == 168 && second == 63 && third == 129 && fourth == 16)
+                || (first == 192 && second == 0 && third == 0)
+                || (first == 192 && second == 0 && third == 2)
+                || (first == 192 && second == 88 && third == 99)
+                || (first == 198 && (second == 18 || second == 19))
+                || (first == 198 && second == 51 && third == 100)
+                || (first == 203 && second == 0 && third == 113);
+        return blocked ? AddressType.BLOCKED : AddressType.PUBLIC;
+    }
+
+    private static AddressType classifyIpv6(InetAddress address, byte[] bytes) {
+        // 云元数据在 ULA 之前，否则 fd00:ec2::254 会被当成私网
+        if (isAwsIpv6Metadata(bytes) || isNat64WellKnown(bytes)) {
+            return AddressType.BLOCKED;
+        }
+        if ((bytes[0] & 0xfe) == 0xfc) {
+            return AddressType.PRIVATE;
+        }
+        if (address.isAnyLocalAddress() || address.isLoopbackAddress()
+                || address.isLinkLocalAddress() || address.isSiteLocalAddress()
+                || address.isMulticastAddress()) {
+            return AddressType.BLOCKED;
+        }
+        int first = bytes[0] & 0xff;
+        int second = bytes[1] & 0xff;
+        int third = bytes[2] & 0xff;
+        int fourth = bytes[3] & 0xff;
+        boolean globallyRoutable = (first & 0xe0) == 0x20;
+        boolean ietfSpecial = first == 0x20 && second == 0x01 && (third == 0x00 || third == 0x01);
+        boolean documentation = first == 0x20 && second == 0x01 && third == 0x0d && fourth == 0xb8;
+        boolean orchidV2 = first == 0x20 && second == 0x01 && third >= 0x20 && third <= 0x2f;
+        boolean sixToFour = first == 0x20 && second == 0x02;
+        boolean documentationV2 = first == 0x3f && second == 0xff && (third & 0xf0) == 0;
+        if (!globallyRoutable || ietfSpecial || documentation || orchidV2 || sixToFour || documentationV2) {
+            return AddressType.BLOCKED;
+        }
+        return AddressType.PUBLIC;
+    }
+
+    private static boolean isAwsIpv6Metadata(byte[] bytes) {
+        return Arrays.equals(bytes, AWS_IMDS_V6);
+    }
+
+    /**
+     * NAT64 周知前缀 64:ff9b::/96。
+     */
+    private static boolean isNat64WellKnown(byte[] bytes) {
+        return (bytes[0] & 0xff) == 0x00
+                && (bytes[1] & 0xff) == 0x64
+                && (bytes[2] & 0xff) == 0xff
+                && (bytes[3] & 0xff) == 0x9b
+                && bytes[4] == 0 && bytes[5] == 0 && bytes[6] == 0 && bytes[7] == 0
+                && bytes[8] == 0 && bytes[9] == 0 && bytes[10] == 0 && bytes[11] == 0;
+    }
+
+    private static boolean isIpv4Mapped(byte[] bytes) {
+        for (int index = 0; index < 10; index++) {
+            if (bytes[index] != 0) {
+                return false;
+            }
+        }
+        return (bytes[10] & 0xff) == 0xff && (bytes[11] & 0xff) == 0xff;
+    }
+
+    private static boolean matchesLocal(InetAddress address, Set<InetAddress> locals) {
+        byte[] raw = canonicalIp(address.getAddress());
+        for (InetAddress local : locals) {
+            if (local != null && Arrays.equals(raw, canonicalIp(local.getAddress()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static byte[] canonicalIp(byte[] raw) {
+        if (raw.length == 16 && isIpv4Mapped(raw)) {
+            byte[] ipv4 = new byte[4];
+            System.arraycopy(raw, 12, ipv4, 0, 4);
+            return ipv4;
+        }
+        return raw;
+    }
+
+    private static Set<InetAddress> discoverLocalAddresses() throws SocketException {
+        Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+        if (interfaces == null) {
+            throw new SocketException("NetworkInterface.getNetworkInterfaces() 返回空");
+        }
+        Set<InetAddress> addresses = new HashSet<>();
+        for (NetworkInterface networkInterface : Collections.list(interfaces)) {
+            addresses.addAll(Collections.list(networkInterface.getInetAddresses()));
+        }
+        return Set.copyOf(addresses);
     }
 }
