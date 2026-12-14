@@ -1,39 +1,36 @@
 package com.lvpb.scorpio.framework.outbound.resilience;
 
-import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.exception.BusinessException;
-import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.outbound.constant.OutboundConstants;
+import com.lvpb.scorpio.framework.outbound.exception.OutboundReason;
 import com.lvpb.scorpio.framework.protection.circuitbreaker.CircuitBreakerManager;
 import org.jspecify.annotations.Nullable;
 import org.redisson.api.RSemaphore;
 import org.redisson.api.RedissonClient;
 
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.Semaphore;
+
 /**
- * 出站韧性护栏（29 号 Q9——bulkhead 按 scene + 熔断按 scene，protection 复用）。
- *
- * <p><b>bulkhead</b>：按 scene 信号量并发上限（缺省 32）——保护自身线程池；
- * Redis 缺席降级本地 Semaphore（护栏底线仍有效）。</p>
+ * 出站韧性护栏。bulkhead 按场景；熔断管理器缺席时该段直接放行。
  *
  * @author lvpb
  */
 public class OutboundResilienceGuard {
 
     private final @Nullable RedissonClient redisson;
-    private final CircuitBreakerManager circuitBreakerManager;
+    private final @Nullable CircuitBreakerManager circuitBreakerManager;
     private final int maxConcurrent;
-    private final java.util.concurrent.ConcurrentMap<String, java.util.concurrent.Semaphore> localBulkhead =
-            new java.util.concurrent.ConcurrentHashMap<>();
+    private final ConcurrentMap<String, Semaphore> localBulkhead = new ConcurrentHashMap<>();
 
     /**
-     * 构造注入。
-     *
-     * @param redisson             Redisson（可空——bulkhead 降级本地）
-     * @param circuitBreakerManager 熔断管理器（protection 复用）
-     * @param maxConcurrent       按 scene 并发上限
+     * @param redisson              Redisson，可空（本地信号量）
+     * @param circuitBreakerManager 熔断，可空（不熔断）
+     * @param maxConcurrent        场景并发上限
      */
     public OutboundResilienceGuard(@Nullable RedissonClient redisson,
-                                   CircuitBreakerManager circuitBreakerManager,
+                                   @Nullable CircuitBreakerManager circuitBreakerManager,
                                    int maxConcurrent) {
         this.redisson = redisson;
         this.circuitBreakerManager = circuitBreakerManager;
@@ -41,48 +38,52 @@ public class OutboundResilienceGuard {
     }
 
     /**
-     * 进闸（bulkhead + 熔断——任一拒绝即抛）。
+     * 进闸。
      *
-     * @param scene 出站场景
-     * @throws BusinessException BULKHEAD_FULL / 熔断快速拒绝 IllegalStateException
+     * @param scene 场景
      */
     public void acquire(String scene) {
         if (!tryAcquireBulkhead(scene)) {
-            throw new BusinessException(CoreExceptionCode.TOO_MANY_REQUESTS);
+            throw new FrameworkException(OutboundReason.OUTBOUND_BULKHEAD_FULL);
         }
-        if (!circuitBreakerManager.tryAcquire(OutboundConstants.CIRCUIT_BREAKER_KEY_PREFIX + scene)) {
+        if (circuitBreakerManager != null
+                && !circuitBreakerManager.tryAcquire(OutboundConstants.CIRCUIT_BREAKER_KEY_PREFIX + scene)) {
             release(scene);
-            throw new IllegalStateException("出站熔断中（scene: " + scene + "）——外部目标故障快速拒绝");
+            throw new FrameworkException(OutboundReason.OUTBOUND_CIRCUIT_OPEN);
         }
     }
 
     /**
-     * 记成功（熔断半开探测成功清计数）。
+     * 记成功。熔断缺席时无操作。
      *
-     * @param scene 出站场景
+     * @param scene 场景
      */
     public void recordSuccess(String scene) {
-        circuitBreakerManager.recordSuccess(OutboundConstants.CIRCUIT_BREAKER_KEY_PREFIX + scene);
+        if (circuitBreakerManager != null) {
+            circuitBreakerManager.recordSuccess(OutboundConstants.CIRCUIT_BREAKER_KEY_PREFIX + scene);
+        }
     }
 
     /**
-     * 记失败（熔断计数——4xx 不进这里由调用方分类）。
+     * 记失败。熔断缺席时无操作。
      *
-     * @param scene 出站场景
+     * @param scene 场景
      */
     public void recordFailure(String scene) {
-        circuitBreakerManager.recordFailure(OutboundConstants.CIRCUIT_BREAKER_KEY_PREFIX + scene);
+        if (circuitBreakerManager != null) {
+            circuitBreakerManager.recordFailure(OutboundConstants.CIRCUIT_BREAKER_KEY_PREFIX + scene);
+        }
     }
 
     /**
-     * 出闸（bulkhead 释放——调用方 finally 必调；熔断计数不在本方法）。
+     * 出闸。调用方在 finally 中调用。
      *
-     * @param scene 出站场景
+     * @param scene 场景
      */
     public void release(String scene) {
-        if (ObjectUtil.isNull(redisson)) {
-            java.util.concurrent.Semaphore local = localBulkhead.get(scene);
-            if (ObjectUtil.isNotNull(local)) {
+        if (redisson == null) {
+            Semaphore local = localBulkhead.get(scene);
+            if (local != null) {
                 local.release();
             }
             return;
@@ -91,9 +92,8 @@ public class OutboundResilienceGuard {
     }
 
     private boolean tryAcquireBulkhead(String scene) {
-        if (ObjectUtil.isNull(redisson)) {
-            java.util.concurrent.Semaphore local = localBulkhead.computeIfAbsent(scene,
-                    key -> new java.util.concurrent.Semaphore(maxConcurrent));
+        if (redisson == null) {
+            Semaphore local = localBulkhead.computeIfAbsent(scene, key -> new Semaphore(maxConcurrent));
             return local.tryAcquire();
         }
         RSemaphore semaphore = redisson.getSemaphore(OutboundConstants.BULKHEAD_KEY_PREFIX + scene);

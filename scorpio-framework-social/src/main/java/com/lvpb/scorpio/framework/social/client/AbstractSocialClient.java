@@ -7,6 +7,7 @@ import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import com.lvpb.scorpio.framework.social.constant.SocialConstants;
 import com.lvpb.scorpio.framework.social.model.SocialPlatformConfig;
+import com.lvpb.scorpio.framework.social.security.SocialOverrideUrlGuard;
 import com.lvpb.scorpio.framework.social.spi.SocialClient;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -30,7 +31,9 @@ public abstract class AbstractSocialClient implements SocialClient {
      * @return 最终 URL
      */
     protected static @NonNull String urlOrDefault(@Nullable String override, @NonNull String defaults) {
-        return StrUtil.blankToDefault(StrUtil.trim(override), defaults);
+        String resolved = StrUtil.blankToDefault(StrUtil.trim(override), defaults);
+        SocialOverrideUrlGuard.assertSafeOverride(override, resolved);
+        return resolved;
     }
 
     /**

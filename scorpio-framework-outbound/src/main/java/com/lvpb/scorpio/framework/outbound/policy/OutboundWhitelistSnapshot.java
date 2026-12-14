@@ -1,10 +1,11 @@
 package com.lvpb.scorpio.framework.outbound.policy;
 
 import cn.hutool.core.thread.ThreadFactoryBuilder;
-import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
-import com.lvpb.scorpio.framework.core.constant.CommonConstants;
-import com.lvpb.scorpio.framework.outbound.config.ScorpioOutboundProperties;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
+import com.lvpb.scorpio.framework.outbound.exception.OutboundReason;
+import com.lvpb.scorpio.framework.outbound.scene.OutboundScene;
+import com.lvpb.scorpio.framework.outbound.security.OutboundUrlNormalizer;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.redisson.api.RTopic;
@@ -22,11 +23,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 出站白名单快照（29 号 Q1——三通道：启动严格/变更刷新/RTopic 广播/校准兜底）。
+ * 出站白名单快照（启动严格加载、变更刷新、广播、定时校准）。
  *
- * <p><b>数据侧红线双层兑现</b>（Q3）：宽松重载对 TENANT+allowPrivate 行 WARN 跳过
- * （不炸运行）；严格启动对全部红线 fail-fast（TENANT 私网/私网场景越权/
- * 端口非法）。</p>
+ * <p>匹配范围是 PLATFORM 行，加上当前租户的 TENANT 行。没有租户上下文时只用 PLATFORM。
+ * TENANT 行或非 JOB_RPC/FLOW_API 的 allowPrivate 在严格加载时失败。</p>
  *
  * @author lvpb
  */
@@ -38,29 +38,39 @@ public class OutboundWhitelistSnapshot {
     private final @Nullable Integer listenerId;
     private final String sourceId;
     private final Duration refreshInterval;
-    private final AtomicReference<List<OutboundWhitelistRule>> rules =
-            new AtomicReference<>(List.of());
-    private final AtomicReference<List<OutboundSceneControl>> sceneControls =
-            new AtomicReference<>(List.of());
+    private final AtomicReference<List<OutboundWhitelistRule>> rules = new AtomicReference<>(List.of());
+    private final AtomicReference<List<OutboundSceneControl>> sceneControls = new AtomicReference<>(List.of());
     private volatile @Nullable ScheduledExecutorService scheduler;
 
     /**
-     * 构造注入（含广播订阅——Redisson 可缺席单实例模式）。
+     * 从 Provider 装配（Redisson 可缺席）。
      *
-     * @param storeProvider   Store Provider（可空——全免管形态）
-     * @param redissonProvider Redisson Provider（可空——广播降级校准兜底）
-     * @param refreshInterval  校准兜底间隔（非正数关闭）
+     * @param storeProvider    Store
+     * @param redissonProvider Redisson
+     * @param refreshInterval  校准间隔
      */
     public OutboundWhitelistSnapshot(ObjectProvider<OutboundWhitelistStore> storeProvider,
                                     ObjectProvider<RedissonClient> redissonProvider,
                                     Duration refreshInterval) {
-        this.store = storeProvider.getIfAvailable();
+        this(storeProvider.getIfAvailable(), redissonProvider.getIfAvailable(), refreshInterval);
+    }
+
+    /**
+     * 直接注入。redisson 为空时不做广播。
+     *
+     * @param store           策略源，可空
+     * @param redisson        Redisson，可空
+     * @param refreshInterval 校准间隔
+     */
+    public OutboundWhitelistSnapshot(@Nullable OutboundWhitelistStore store,
+                                    @Nullable RedissonClient redisson,
+                                    Duration refreshInterval) {
+        this.store = store;
         this.refreshInterval = refreshInterval;
         this.sourceId = UUID.randomUUID().toString();
         RTopic created = null;
         Integer registered = null;
-        RedissonClient redisson = redissonProvider.getIfAvailable();
-        if (ObjectUtil.isNotNull(redisson)) {
+        if (redisson != null) {
             try {
                 created = redisson.getTopic(
                         com.lvpb.scorpio.framework.outbound.constant.OutboundConstants.REFRESH_CHANNEL,
@@ -70,8 +80,8 @@ public class OutboundWhitelistSnapshot {
                         reloadQuietly("广播");
                     }
                 });
-            } catch (Exception e) {
-                log.warn("[scorpio][outbound] 白名单广播订阅失败（降级校准兜底）: {}", e.getMessage());
+            } catch (Exception ex) {
+                log.warn("[scorpio][outbound] 白名单广播订阅失败（降级校准兜底）: {}", ex.getMessage());
             }
         }
         this.topic = created;
@@ -79,144 +89,122 @@ public class OutboundWhitelistSnapshot {
     }
 
     /**
-     * 严格启动加载（Q3 红线双层——数据侧 fail-fast）。
+     * 严格启动加载。非法行失败。
      */
     public void reloadStrict() {
-        if (ObjectUtil.isNull(store)) {
+        if (store == null) {
+            rules.set(List.of());
+            sceneControls.set(List.of());
             return;
         }
         List<OutboundWhitelistRule> loaded = store.listRules();
+        List<OutboundWhitelistRule> accepted = new ArrayList<>();
         for (OutboundWhitelistRule rule : loaded) {
-            if (StrUtil.isBlank(rule.host()) || rule.portStart() < 1
-                    || rule.portEnd() < rule.portStart() || rule.portEnd() > 65535) {
-                throw new IllegalStateException("出站白名单行非法（启动 fail-fast）: " + rule.host());
-            }
-            // Q3 红线：TENANT 规则不可开私网（数据侧硬拒）
-            if (OutboundWhitelistRule.SCOPE_TENANT.equals(rule.scopeType()) && rule.allowPrivate()) {
-                throw new IllegalStateException("TENANT 白名单规则不可开启私网（Q3 红线）: "
-                        + rule.host());
-            }
+            validateRule(rule);
+            accepted.add(rule);
         }
-        rules.set(List.copyOf(loaded));
+        rules.set(List.copyOf(accepted));
         sceneControls.set(List.copyOf(store.listSceneControls()));
         log.info("[scorpio][outbound] 白名单快照加载（规则 {} 条 | 场景开关 {} 条）",
-                loaded.size(), sceneControls.get().size());
+                accepted.size(), sceneControls.get().size());
     }
 
     /**
-     * 宽松重载（永不抛——广播/校准共用；红线行 WARN 跳过）。
+     * 宽松重载。非法行跳过，失败保留旧快照。
      *
      * @param trigger 触发源
      */
     public void reloadQuietly(String trigger) {
-        if (ObjectUtil.isNull(store)) {
+        if (store == null) {
             return;
         }
         try {
             List<OutboundWhitelistRule> loaded = store.listRules();
             List<OutboundWhitelistRule> valid = new ArrayList<>();
             for (OutboundWhitelistRule rule : loaded) {
-                if (ObjectUtil.isNull(rule) || StrUtil.isBlank(rule.host())) {
-                    continue;
+                try {
+                    validateRule(rule);
+                    valid.add(rule);
+                } catch (RuntimeException ex) {
+                    log.warn("[scorpio][outbound] 白名单行已跳过: {}", ex.getMessage());
                 }
-                if (OutboundWhitelistRule.SCOPE_TENANT.equals(rule.scopeType()) && rule.allowPrivate()) {
-                    log.warn("[scorpio][outbound] TENANT 私网规则已跳过（Q3 红线）: {}", rule.host());
-                    continue;
-                }
-                valid.add(rule);
             }
-            rules.set(valid);
+            rules.set(List.copyOf(valid));
             sceneControls.set(List.copyOf(store.listSceneControls()));
-        } catch (Exception e) {
+        } catch (Exception ex) {
             log.error("[scorpio][outbound] 白名单重载失败保留旧快照（trigger: {}）: {}",
-                    trigger, e.getMessage());
+                    trigger, ex.getMessage());
         }
     }
 
     /**
-     * 变更刷新入口（Store markChanged 覆写转发——本实例重载+广播他实例）。
+     * 本机重载并广播。
      */
     public void refresh() {
         reloadQuietly("手动");
-        if (ObjectUtil.isNotNull(topic)) {
+        if (topic != null) {
             try {
                 topic.publish(sourceId);
-            } catch (Exception e) {
-                log.warn("[scorpio][outbound] 白名单广播失败（他实例最坏延迟至校准）: {}", e.getMessage());
+            } catch (Exception ex) {
+                log.warn("[scorpio][outbound] 白名单广播失败（他实例最坏延迟至校准）: {}", ex.getMessage());
             }
         }
     }
 
     /**
-     * 当前规则快照（管理门面查询面——只读）。
+     * 当前规则。
      *
-     * @return 全量规则行
+     * @return 只读快照
      */
-    public java.util.List<OutboundWhitelistRule> currentRules() {
+    public List<OutboundWhitelistRule> currentRules() {
         return rules.get();
     }
 
     /**
-     * 当前场景开关快照（管理门面查询面——只读）。
+     * 当前场景开关。
      *
-     * @return 全量场景开关行
+     * @return 只读快照
      */
-    public java.util.List<OutboundSceneControl> currentSceneControls() {
+    public List<OutboundSceneControl> currentSceneControls() {
         return sceneControls.get();
     }
 
     /**
-     * 白名单行匹配（scene+protocol+host+端口范围——Q3 精确 host 无通配）。
+     * 按场景、协议、host、端口和租户匹配。
      *
-     * @return 命中行集（空=零命中）
+     * <p>PLATFORM 行始终可见。TENANT 行仅 {@code tenantId} 相等时可见。
+     * {@code tenantId} 为空时不看任何 TENANT 行。</p>
+     *
+     * @param scene    场景
+     * @param protocol 协议
+     * @param host     规范化 host
+     * @param port     端口
+     * @param tenantId 当前租户
+     * @return 命中行
      */
-    public List<OutboundWhitelistRule> match(String scene, String protocol, String host, int port) {
+    public List<OutboundWhitelistRule> match(String scene, String protocol, String host, int port,
+                                            @Nullable Long tenantId) {
         return rules.get().stream()
-                .filter(rule -> rule.enabled() && rule.scene().equals(scene)
-                        && rule.protocol().equals(protocol)
-                        && rule.host().equals(host)
-                        && port >= rule.portStart() && port <= rule.portEnd())
+                .filter(rule -> rule.enabled()
+                        && scene.equals(rule.scene())
+                        && protocol.equals(rule.protocol())
+                        && host.equals(rule.host())
+                        && port >= rule.portStart()
+                        && port <= rule.portEnd()
+                        && visible(rule, tenantId))
                 .toList();
     }
 
     /**
-     * 场景白名单控制开关（Q1 生效优先级：场景级行 > 全局缺省档）。
-     *
-     * @param scene       场景码
-     * @param defaultMode 全局缺省档（场景行未配置时的缺省）
-     * @return true 该场景查白名单
-     */
-    public boolean sceneWhitelistEnabled(String scene,
-                                         ScorpioOutboundProperties.ScenePolicyMode defaultMode) {
-        return sceneControls.get().stream()
-                .filter(control -> control.scene().equals(scene))
-                .findFirst()
-                .map(OutboundSceneControl::whitelistEnabled)
-                .orElse(defaultMode != ScorpioOutboundProperties.ScenePolicyMode.WHITELIST_OFF);
-    }
-
-    /**
-     * 存在启用白名单控制的场景（Q1 Store 必需性启动检查的判据）。
-     *
-     * @return true 任何场景启用（或全局缺省非 WHITELIST_OFF）
-     */
-    public boolean anySceneControlEnabled(ScorpioOutboundProperties.ScenePolicyMode defaultMode) {
-        if (defaultMode != ScorpioOutboundProperties.ScenePolicyMode.WHITELIST_OFF) {
-            return true;
-        }
-        return sceneControls.get().stream().anyMatch(OutboundSceneControl::whitelistEnabled);
-    }
-
-    /**
-     * 启动校准（幂等）。
+     * 启动校准。间隔非正或已启动则跳过。
      */
     public void startCalibration() {
         long intervalMillis = refreshInterval.toMillis();
-        if (intervalMillis <= 0 || ObjectUtil.isNotNull(scheduler)) {
+        if (intervalMillis <= 0 || scheduler != null) {
             return;
         }
         synchronized (this) {
-            if (ObjectUtil.isNotNull(scheduler)) {
+            if (scheduler != null) {
                 return;
             }
             ScheduledExecutorService created = Executors.newSingleThreadScheduledExecutor(
@@ -229,20 +217,72 @@ public class OutboundWhitelistSnapshot {
     }
 
     /**
-     * 生命周期收尾。
+     * 停校准并退订。
      */
     public void close() {
         ScheduledExecutorService current = scheduler;
         scheduler = null;
-        if (ObjectUtil.isNotNull(current)) {
+        if (current != null) {
             current.shutdownNow();
         }
-        if (ObjectUtil.isNotNull(topic) && ObjectUtil.isNotNull(listenerId)) {
+        if (topic != null && listenerId != null) {
             try {
                 topic.removeListener(listenerId);
-            } catch (Exception e) {
-                // 退订失败由 Redisson 自动清理
+            } catch (Exception ex) {
+                // Redisson 会清理
             }
         }
+    }
+
+    private static boolean visible(OutboundWhitelistRule rule, @Nullable Long tenantId) {
+        if (OutboundWhitelistRule.SCOPE_PLATFORM.equals(rule.scopeType())) {
+            return true;
+        }
+        if (OutboundWhitelistRule.SCOPE_TENANT.equals(rule.scopeType())) {
+            return tenantId != null && tenantId.equals(rule.tenantId());
+        }
+        return false;
+    }
+
+    private static void validateRule(OutboundWhitelistRule rule) {
+        if (rule == null || StrUtil.isBlank(rule.scene()) || StrUtil.isBlank(rule.host())
+                || StrUtil.isBlank(rule.protocol())) {
+            throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID, "出站白名单行缺少 scene/host/protocol");
+        }
+        if (!"http".equals(rule.protocol()) && !"https".equals(rule.protocol())) {
+            throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID,
+                    "协议仅支持 http/https: " + rule.protocol());
+        }
+        if (!OutboundWhitelistRule.SCOPE_PLATFORM.equals(rule.scopeType())
+                && !OutboundWhitelistRule.SCOPE_TENANT.equals(rule.scopeType())) {
+            throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID,
+                    "scopeType 非法: " + rule.scopeType());
+        }
+        if (OutboundWhitelistRule.SCOPE_TENANT.equals(rule.scopeType()) && rule.tenantId() == null) {
+            throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID, "TENANT 规则缺少 tenantId");
+        }
+        if (rule.portStart() < 1 || rule.portEnd() < rule.portStart() || rule.portEnd() > 65535) {
+            throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID, "端口非法: " + rule.host());
+        }
+        String canonical;
+        try {
+            canonical = OutboundUrlNormalizer.canonicalHost(rule.host());
+        } catch (FrameworkException ex) {
+            throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID,
+                    "host 无法规范化: " + rule.host(), ex);
+        }
+        if (!canonical.equals(rule.host())) {
+            throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID,
+                    "host 必须是规范化精确值: " + rule.host());
+        }
+        if (rule.allowPrivate() && (!OutboundWhitelistRule.SCOPE_PLATFORM.equals(rule.scopeType())
+                || !builtinPrivateScene(rule.scene()))) {
+            throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID,
+                    "私网仅 PLATFORM 规则可给 JOB_RPC/FLOW_API 放行: " + rule.scene());
+        }
+    }
+
+    private static boolean builtinPrivateScene(String scene) {
+        return OutboundScene.JOB_RPC.scene().equals(scene) || OutboundScene.FLOW_API.scene().equals(scene);
     }
 }

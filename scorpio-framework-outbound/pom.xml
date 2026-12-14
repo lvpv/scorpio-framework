@@ -22,16 +22,18 @@
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
-        <!-- protection 硬（29 号 Q7/Q9 复用纪律：签名生成面算法核心/熔断域/限流内核） -->
+        <!-- protection 可选：熔断 Bean 缺席时护栏直接放行 -->
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-protection</artifactId>
+            <optional>true</optional>
         </dependency>
 
-        <!-- crypto 硬（29 号 Q7：secret 经 FPC1 解密——02 号基线） -->
+        <!-- crypto 可选：缺席且密钥为 FPC1 时拒发 -->
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-crypto</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <!-- mq optional（29 号 Q6：出站审计 RELIABLE 事件——缺席 slf4j 双轨降级） -->
@@ -41,12 +43,11 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- cache optional（Redisson 底座：熔断跨实例态/白名单快照广播——protection 已硬引，
-             此处显式声明传递语义） -->
-        <!-- cache 硬依赖：熔断/快照广播编译期引用 Redisson/CacheClient -->
+        <!-- cache 可选：Redisson 缺席时快照不广播、bulkhead 走本地信号量 -->
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-cache</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <!-- OkHttp 5.x（29 号 Q2——KMP 结构必须用 -jvm 坐标） -->
@@ -72,6 +73,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

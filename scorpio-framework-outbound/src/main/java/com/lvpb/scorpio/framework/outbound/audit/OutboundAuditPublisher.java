@@ -3,7 +3,7 @@ package com.lvpb.scorpio.framework.outbound.audit;
 import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.event.EventBus;
-import com.lvpb.scorpio.framework.core.exception.BusinessException;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.outbound.constant.OutboundConstants;
 import com.lvpb.scorpio.framework.outbound.security.OutboundUrlNormalizer;
 import lombok.extern.slf4j.Slf4j;
@@ -67,20 +67,23 @@ public class OutboundAuditPublisher {
     public void recordRejection(long startTime, String scene, String method,
                                OutboundUrlNormalizer.@Nullable NormalizedTarget target, Throwable reason) {
         long duration = System.currentTimeMillis() - startTime;
-        String failureReason = reason instanceof BusinessException business
-                ? String.valueOf(business.getCode())
-                : reason.getClass().getSimpleName();
-        publish(scene, method, target, null, "REJECTED", failureReason, duration);
+        publish(scene, method, target, null, "REJECTED", failureReason(reason), duration);
     }
 
     /**
      * 失败终态（网络异常/5xx——全记）。
      */
     public void recordFailure(long startTime, String scene, String method,
-                             OutboundUrlNormalizer.NormalizedTarget target, Throwable reason) {
+                             OutboundUrlNormalizer.@Nullable NormalizedTarget target, Throwable reason) {
         long duration = System.currentTimeMillis() - startTime;
-        String failureReason = reason.getClass().getSimpleName();
-        publish(scene, method, target, null, "FAILED", failureReason, duration);
+        publish(scene, method, target, null, "FAILED", failureReason(reason), duration);
+    }
+
+    private static String failureReason(Throwable reason) {
+        if (reason instanceof FrameworkException framework) {
+            return framework.getReason().reason();
+        }
+        return reason.getClass().getSimpleName();
     }
 
     /**
