@@ -1,5 +1,8 @@
 package com.lvpb.scorpio.framework.plugin.delivery;
 
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
+import com.lvpb.scorpio.framework.plugin.exception.PluginReason;
+
 import java.util.List;
 
 /**
@@ -35,14 +38,25 @@ public record ZipStructure(List<ZipEntry> entries) {
      * @param bytes  包字节（整体——本地头偏移的参照系）
      * @param entry  条目
      * @return 内容字节
-     * @throws IllegalArgumentException 本地头非法/方法不支持/CRC 或长度不符
+     * @return 内容字节。CRC 在这里对账。
      */
     public byte[] extract(byte[] bytes, ZipEntry entry) {
+        try {
+            return extractUnchecked(bytes, entry);
+        } catch (FrameworkException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            throw new FrameworkException(PluginReason.PLUGIN_PACKAGE_INVALID,
+                    "条目读取失败: " + entry.name(), ex);
+        }
+    }
+
+    private byte[] extractUnchecked(byte[] bytes, ZipEntry entry) {
         int offset = entry.localHeaderOffset();
         java.nio.ByteBuffer buffer = java.nio.ByteBuffer.wrap(bytes);
         buffer.position(offset);
         if (u32(buffer) != 0x04034b50) {
-            throw new IllegalArgumentException("本地文件头签名不符: " + entry.name());
+            throw packageInvalid("本地文件头签名不符: " + entry.name());
         }
         u16(buffer); u16(buffer); u16(buffer); u16(buffer); u16(buffer); // 版本/标志/方法/时间/日期
         u32(buffer);                                            // CRC（本地头可空——以中央目录为准）
@@ -65,24 +79,24 @@ public record ZipStructure(List<ZipEntry> entries) {
             try {
                 int inflated = inflater.inflate(result);
                 if (inflated != entry.size() || !inflater.finished()) {
-                    throw new IllegalArgumentException("解压长度不符: " + entry.name());
+                    throw packageInvalid("解压长度不符: " + entry.name());
                 }
             } catch (java.util.zip.DataFormatException e) {
-                throw new IllegalArgumentException("DEFLATE 数据非法: " + entry.name(), e);
+                throw packageInvalid("DEFLATE 数据非法: " + entry.name(), e);
             } finally {
                 inflater.end();
             }
         } else {
-            throw new IllegalArgumentException("压缩方法不受支持 (" + entry.method() + "): " + entry.name());
+            throw packageInvalid("压缩方法不受支持 (" + entry.method() + "): " + entry.name());
         }
         // 内容防线：长度+CRC 逐文件对账
         if (result.length != entry.size()) {
-            throw new IllegalArgumentException("长度对账失败: " + entry.name());
+            throw packageInvalid("长度对账失败: " + entry.name());
         }
         java.util.zip.CRC32 crc = new java.util.zip.CRC32();
         crc.update(result);
         if (crc.getValue() != entry.crc()) {
-            throw new IllegalArgumentException("CRC 对账失败: " + entry.name());
+            throw packageInvalid("CRC 对账失败: " + entry.name());
         }
         return result;
     }
@@ -115,5 +129,13 @@ public record ZipStructure(List<ZipEntry> entries) {
     private static int u32(java.nio.ByteBuffer buffer) {
         return (buffer.get() & 0xFF) | ((buffer.get() & 0xFF) << 8)
                 | ((buffer.get() & 0xFF) << 16) | ((buffer.get() & 0xFF) << 24);
+    }
+
+    private static FrameworkException packageInvalid(String message) {
+        return new FrameworkException(PluginReason.PLUGIN_PACKAGE_INVALID, message);
+    }
+
+    private static FrameworkException packageInvalid(String message, Throwable cause) {
+        return new FrameworkException(PluginReason.PLUGIN_PACKAGE_INVALID, message, cause);
     }
 }

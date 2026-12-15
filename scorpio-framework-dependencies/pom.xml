@@ -343,6 +343,11 @@
                 <artifactId>scorpio-framework-plugin</artifactId>
                 <version>${revision}</version>
             </dependency>
+            <dependency>
+                <groupId>com.lvpb.scorpio</groupId>
+                <artifactId>scorpio-framework-plugin-runtime</artifactId>
+                <version>${revision}</version>
+            </dependency>
 
             <dependency>
                 <groupId>cn.dev33</groupId>

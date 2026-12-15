@@ -23,19 +23,37 @@ public class JobHandlerRegistry implements SmartInitializingSingleton {
 
     private final Map<String, JobHandler> beans;
     private final Map<String, JobHandler> directory = new LinkedHashMap<>();
+    private final @Nullable JobFeatureGate featureGate;
 
     /**
      * @param beanFactory 收集全部 JobHandler Bean（含 Bean 名）
      */
     public JobHandlerRegistry(ListableBeanFactory beanFactory) {
-        this(beanFactory.getBeansOfType(JobHandler.class));
+        this(beanFactory, null);
+    }
+
+    /**
+     * @param beanFactory 收集全部 JobHandler Bean
+     * @param featureGate 可选功能门禁
+     */
+    public JobHandlerRegistry(ListableBeanFactory beanFactory, @Nullable JobFeatureGate featureGate) {
+        this(beanFactory.getBeansOfType(JobHandler.class), featureGate);
     }
 
     /**
      * @param beans beanName → 处理器
      */
     public JobHandlerRegistry(Map<String, JobHandler> beans) {
+        this(beans, null);
+    }
+
+    /**
+     * @param beans       beanName → 处理器
+     * @param featureGate 可选功能门禁
+     */
+    public JobHandlerRegistry(Map<String, JobHandler> beans, @Nullable JobFeatureGate featureGate) {
         this.beans = beans == null ? Map.of() : beans;
+        this.featureGate = featureGate;
         registerAll();
     }
 
@@ -51,6 +69,7 @@ public class JobHandlerRegistry implements SmartInitializingSingleton {
             map.put("handler" + i++, handler);
         }
         this.beans = map;
+        this.featureGate = null;
         registerAll();
     }
 
@@ -66,6 +85,10 @@ public class JobHandlerRegistry implements SmartInitializingSingleton {
         directory.clear();
         beans.forEach((beanName, handler) -> {
             String code = JobHandlerNames.resolve(handler, beanName);
+            if (featureGate != null && !featureGate.allowRegister(handler, code)) {
+                log.info("[scorpio][job] 功能未开放，跳过注册: {}", code);
+                return;
+            }
             JobHandler previous = directory.putIfAbsent(code, handler);
             if (ObjectUtil.isNotNull(previous)) {
                 throw new FrameworkException(JobReason.JOB_HANDLER_DUPLICATE);

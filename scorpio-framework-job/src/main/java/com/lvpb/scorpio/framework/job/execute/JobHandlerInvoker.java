@@ -108,6 +108,12 @@ public class JobHandlerInvoker extends QuartzJobBean {
             if (ObjectUtil.isNull(handler)) {
                 throw new FrameworkException(JobReason.JOB_HANDLER_NOT_FOUND);
             }
+            com.lvpb.scorpio.framework.job.registry.JobFeatureGate featureGate =
+                    applicationContext.getBeanProvider(com.lvpb.scorpio.framework.job.registry.JobFeatureGate.class)
+                            .getIfAvailable();
+            if (featureGate != null) {
+                featureGate.beforeExecute(handler, handlerCode);
+            }
             JobContext context = new JobContext(jobConfigId, executionId, tenantId, jobName,
                     triggerType, operator, params, traceId, retried);
             result = handler.execute(context);

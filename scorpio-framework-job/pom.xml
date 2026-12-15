@@ -41,6 +41,13 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- plugin 在场且任务带 @RequiresFeature 时，注册期与执行期调用 FeatureGateChecker。 -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-plugin</artifactId>
+            <optional>true</optional>
+        </dependency>
+
         <!-- Lombok（编译期注解处理器——模块级决策必须显式声明） -->
         <dependency>
             <groupId>org.projectlombok</groupId>
