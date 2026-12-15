@@ -134,10 +134,10 @@ class ProtectionUnitTests {
     // ==================== 签名验签内核 ====================
 
     /**
-     * 验签全通过（含身份链注入——未登录用户填绑租户）。
+     * 验签全通过。verify 不写 TenantContext，租户留给调用方。
      */
     @Test
-    void validSignaturePassesAndInjectsTenant() {
+    void validSignaturePassesWithoutInjectingTenant() {
         SignatureService service = signatureService(stubCache(), "app1", "secret-1", 505L);
         long now = System.currentTimeMillis();
         String nonce = "nonce-0123456789abcdef";
@@ -147,8 +147,8 @@ class ProtectionUnitTests {
                 sign("app1", now, nonce, "POST", "/open/api/test", digest, "secret-1"));
         SignVerificationResult result = service.verify(material);
         assertThat(result.tenantId()).isEqualTo(505L);
-        assertThat(TenantContext.getTenantId()).isEqualTo(505L);
-        assertThat(result.tenantIdInjected()).isTrue();
+        assertThat(TenantContext.getTenantId()).isNull();
+        assertThat(result.tenantIdInjected()).isFalse();
     }
 
     /**

@@ -3,7 +3,6 @@ package com.lvpb.scorpio.framework.protection.sign;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.cache.client.CacheClient;
-import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.protection.config.ScorpioProtectionProperties;
 import com.lvpb.scorpio.framework.protection.constant.ProtectionConstants;
@@ -17,15 +16,15 @@ import java.util.HexFormat;
 import java.util.Locale;
 
 /**
- * 验签内核（25 号 Q4——材料化门面 + 三防线 + 身份链注入）
+ * 验签内核（25 号 Q4——材料化门面 + 三防线）
  *
- * <p><b>三防线序列</b>（顺序即安全语义）：</p>
+ * <p><b>三防线序列</b>（HMAC 成功后才占 nonce——错误签名不消耗重放窗口）：</p>
  * <ol>
  *   <li><b>时钟窗</b>：{@code |now − timestamp| ≤ window}（abs 双向容忍）</li>
- *   <li><b>nonce 防重放</b>：cache KV 直通 SETNX——TTL = <b>2×window</b>
- *   （覆盖窗口正负全区间——22 号 backlog "abs/TTL×2" 落地）；重放 401</li>
  *   <li><b>签名校验</b>：六要素规范化串 → HMAC-SHA256 →
- *   {@code MessageDigest.isEqual} 常数时间比较（防时序侧信道）——不匹配 401</li>
+ *   {@code MessageDigest.isEqual} 常数时间比较（防时序侧信道）——不匹配 401，不占 nonce</li>
+ *   <li><b>nonce 防重放</b>：cache KV 直通 SETNX——TTL = <b>2×window</b>
+ *   （覆盖窗口正负全区间）；重放 401</li>
  * </ol>
  *
  * <p><b>双密钥轮换窗</b>：previousKey 非 null 时先 active 后 previous——
@@ -34,8 +33,8 @@ import java.util.Locale;
  * <p><b>fail-closed</b>（Q8 矩阵）：Redis（nonce 存储）不可用 → 503 拒绝
  * ——防重放不跳过。</p>
  *
- * <p><b>身份链注入</b>：验签成功且凭据绑定了 tenantId 且 TenantContext 当前
- * 为空（未登录用户）→ setTenantId（登录用户保留原租户不覆盖）。</p>
+ * <p><b>不写上下文</b>：本方法不碰 TenantContext。租户由调用方在验签成功后注入
+ * （{@code SignatureInterceptor} / open Filter）。</p>
  *
  * @author lvpb
  */
@@ -60,43 +59,32 @@ public class SignatureService {
     }
 
     /**
-     * 验签（三防线 + 身份链注入——材料化：Interceptor/openapi/非 HTTP 均可消费）。
+     * 验签（时钟窗 → HMAC → 成功后才 SETNX nonce）。不写 TenantContext。
      *
      * @param material 验签材料
-     * @return 验证结果（凭据 + 注入态）
+     * @return 验证结果（凭据；{@code tenantIdInjected} 恒为 false，由调用方注入）
      * @throws BusinessException 401（appId 未知/超窗/nonce 重放/签名不符/头不全）
      *                           或 503（nonce 存储不可用 fail-closed）
      */
     public SignVerificationResult verify(SignVerificationMaterial material) {
         validateMaterial(material);
-        // 时钟窗（abs 双向容忍——22 号 backlog 要点）
         long now = System.currentTimeMillis();
         long windowMillis = properties.getSign().getWindow().toMillis();
         if (Math.abs(now - material.timestamp()) > windowMillis) {
             throw invalid();
         }
-        // 凭据查证
         SignAppCredentials credentials = appProvider.findByAppId(material.appId());
         if (ObjectUtil.isNull(credentials)) {
             throw invalid();
         }
-        // nonce 防重放（SETNX TTL=2×窗——覆盖正负全区间）
-        assertNotReplayed(material.appId(), material.nonce(), windowMillis);
-        // 签名（双密钥轮换窗：active → previous）
         boolean verified = verifySignature(material, credentials.activeKey())
                 || (StrUtil.isNotBlank(credentials.previousKey())
                         && verifySignature(material, credentials.previousKey()));
         if (!verified) {
             throw invalid();
         }
-        // 身份链注入（未登录用户填绑租户——登录用户保留原租户不覆盖）
-        boolean injected = false;
-        if (ObjectUtil.isNotNull(credentials.tenantId())
-                && ObjectUtil.isNull(TenantContext.getTenantId())) {
-            TenantContext.setTenantId(credentials.tenantId());
-            injected = true;
-        }
-        return new SignVerificationResult(credentials, injected);
+        assertNotReplayed(material.appId(), material.nonce(), windowMillis);
+        return new SignVerificationResult(credentials, false);
     }
 
     private void validateMaterial(SignVerificationMaterial material) {

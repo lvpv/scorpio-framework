@@ -120,6 +120,13 @@ public final class WebExceptionRendering {
         if ("plugin".equals(module) && "PLUGIN_FEATURE_DISABLED".equals(reason)) {
             return HttpStatus.FORBIDDEN.value();
         }
+        if ("open".equals(module)) {
+            return switch (reason) {
+                case "OPEN_IDEMPOTENCY_CONFLICT", "OPEN_IDEMPOTENCY_PAYLOAD_MISMATCH" ->
+                        HttpStatus.CONFLICT.value();
+                default -> HttpStatus.BAD_REQUEST.value();
+            };
+        }
         return HttpStatus.BAD_REQUEST.value();
     }
 

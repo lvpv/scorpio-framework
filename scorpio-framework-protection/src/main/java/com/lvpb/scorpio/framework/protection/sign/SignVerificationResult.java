@@ -7,14 +7,12 @@ import org.jspecify.annotations.Nullable;
 /**
  * 验签结果（25 号 Q4——凭据 + 身份链注入载体）
  *
- * <p>验证成功后凭据中的 tenantId 已由验签层注入 TenantContext（Interceptor
- * 层——材料验过即注入，后续数据权限/缓存身份段全链路正确）；本 record 同时
- * 携带原始凭据供调用方进一步消费（serviceUserId 审计传递等）。</p>
+ * <p>{@link SignatureService#verify} 不写 TenantContext。
+ * {@code tenantIdInjected} 由 verify 固定为 false；拦截器在成功后续写租户
+ * （已有租户不覆盖）。本 record 携带凭据供调用方写身份。</p>
  *
  * @param credentials 验证通过的凭据
- * @param tenantIdInjected 是否注入了 TenantContext（false=凭据无 tenantId 绑定
- *                          或已有租户上下文不覆盖——幂等语义：已登录用户调用
- *                          签名接口时保留原租户身份）
+ * @param tenantIdInjected verify 恒为 false；调用方自行注入后不必回写本标志
  * @author lvpb
  */
 public record SignVerificationResult(

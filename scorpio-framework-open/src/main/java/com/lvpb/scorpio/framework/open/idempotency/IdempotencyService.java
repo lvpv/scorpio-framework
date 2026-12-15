@@ -1,127 +1,187 @@
 package com.lvpb.scorpio.framework.open.idempotency;
 
-import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
-import com.lvpb.scorpio.framework.core.util.JsonUtils;
-import com.lvpb.scorpio.framework.open.constant.OpenConstants;
-import lombok.extern.slf4j.Slf4j;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
+import com.lvpb.scorpio.framework.open.exception.OpenReason;
+import com.lvpb.scorpio.framework.open.idempotency.IdempotencyKeys.Decision;
 import org.jspecify.annotations.Nullable;
 import org.redisson.api.RBucket;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
+import org.springframework.beans.factory.ObjectProvider;
 
 import java.time.Duration;
+import java.util.Base64;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
- * Idempotency-Key 幂等服务（28 号 Q4——锁串行 + 快照回放，防线 fail-closed）
+ * Idempotency-Key 幂等（Filter 级 HTTP 快照；Redis 故障 503，体冲突 409）。
  *
- * <p><b>六契约兑现</b>：头键（格式白名单）+ appId 维度隔离 + 快照回放语义 +
- * Redisson 锁串行（等待回放/超时 409）+ TTL 快照 + 响应幂等红线（执行中崩溃
- * 重试会再执行——副作用归业务唯一键，承诺面在响应不重复）。</p>
- *
- * <p><b>序列化保真</b>（P1-1 修正）：快照经 JsonUtils 序列化为 ActionResult 的
- * JSON——回放反序列化后 MVC 原样输出（LinkedHashMap 逐字段一致——零定制
- * mapper 的 LocalDateTime 格式漂移免疫）。</p>
- *
- * <p><b>fail-closed</b>（Q8 微裁决）：Redis 运行故障 → 503（幂等承诺不可静默
- * 降级——宁不服务不重复执行）。</p>
+ * <p>键含 appId、方法、路由与调用方幂等键。同键不同请求体摘要拒绝，不进入业务链。
+ * 回放由 Filter 直接写响应。Redisson 经 {@link ObjectProvider} 在调用时取，
+ * 构造期不强制注入客户端。</p>
  *
  * @author lvpb
  */
-@Slf4j
 public class IdempotencyService {
 
     /**
-     * 键格式白名单（forge 同款契约）
+     * 键格式白名单
      */
     static final Pattern KEY_PATTERN = Pattern.compile("^[A-Za-z0-9._:-]{8,128}$");
 
-    private final RedissonClient redisson;
+    private final ObjectProvider<RedissonClient> redissonProvider;
     private final Duration snapshotTtl;
     private final Duration lockWait;
 
     /**
      * 构造注入。
      *
-     * @param redisson    Redisson（在场——启动防线保证）
-     * @param snapshotTtl 快照 TTL（缺省 24h）
-     * @param lockWait    锁等待（同键并发窗——超时 409）
+     * @param redissonProvider Redisson（可缺席——真正使用时 503）
+     * @param snapshotTtl      快照 TTL
+     * @param lockWait         同键并发等待
      */
-    public IdempotencyService(RedissonClient redisson, Duration snapshotTtl, Duration lockWait) {
-        this.redisson = redisson;
+    public IdempotencyService(ObjectProvider<RedissonClient> redissonProvider,
+                              Duration snapshotTtl, Duration lockWait) {
+        this.redissonProvider = redissonProvider;
         this.snapshotTtl = snapshotTtl;
         this.lockWait = lockWait;
     }
 
     /**
-     * 幂等执行（编程式门面——切面场景与直接调用共用）。
+     * 开始一次幂等调用：加锁并决定执行或回放。
      *
-     * @param appId  调用方（键隔离维度；null 拒——开放幂等必在验签后）
-     * @param rawKey 调用方声明的 Idempotency-Key
-     * @param action 业务执行
-     * @return 首次响应（新执行或快照回放）
+     * @param appId      已验签 appId
+     * @param method     HTTP 方法
+     * @param route      路由模式
+     * @param rawKey     Idempotency-Key
+     * @param bodyDigest 本次请求体摘要
+     * @return 回放或持锁执行
      */
-    public Object execute(@Nullable String appId, String rawKey, Supplier<Object> action) {
-        if (StrUtil.isBlank(appId) || !KEY_PATTERN.matcher(rawKey).matches()) {
-            throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
+    public IdempotencyOutcome begin(String appId, String method, String route,
+                                    String rawKey, String bodyDigest) {
+        if (StrUtil.isBlank(appId) || StrUtil.isBlank(rawKey) || !KEY_PATTERN.matcher(rawKey).matches()) {
+            throw new FrameworkException(OpenReason.OPEN_IDEMPOTENCY_KEY_INVALID);
         }
-        String snapshotKey = OpenConstants.IDEMPOTENCY_KEY_PREFIX + appId + ":" + hashKey(rawKey);
-        String lockKey = snapshotKey + ":lock";
+        RedissonClient redisson = redisson();
+        String snapshotKey = IdempotencyKeys.redisKey(appId, method, route, rawKey);
+        RLock lock = redisson.getLock(snapshotKey + ":lock");
+        if (!tryLock(lock)) {
+            throw new FrameworkException(OpenReason.OPEN_IDEMPOTENCY_CONFLICT);
+        }
         try {
-            RLock lock = redisson.getLock(lockKey);
-            boolean acquired = lock.tryLock(lockWait.toMillis(), TimeUnit.MILLISECONDS);
-            if (!acquired) {
-                throw new BusinessException(CoreExceptionCode.CONCURRENT_MODIFY_CONFLICT);
+            String stored = read(redisson, snapshotKey);
+            IdempotencySnapshot snapshot = stored == null ? null : decode(stored);
+            Decision decision = IdempotencyKeys.decide(
+                    snapshot == null ? null : snapshot.bodyDigest(), bodyDigest);
+            if (decision == Decision.CONFLICT) {
+                unlockQuietly(lock);
+                throw new FrameworkException(OpenReason.OPEN_IDEMPOTENCY_PAYLOAD_MISMATCH);
             }
-            try {
-                // 锁内快照查——并发第二请求等待后回放
-                RBucket<String> bucket = redisson.getBucket(snapshotKey);
-                String snapshot = bucket.get();
-                if (ObjectUtil.isNotNull(snapshot)) {
-                    log.info("[scorpio][open] 幂等快照回放（appId: {} | key: {}）", appId, StrUtil.brief(rawKey, 16));
-                    return JsonUtils.fromJson(snapshot, Object.class);
-                }
-                Object result = action.get();
-                bucket.set(JsonUtils.toJson(result), snapshotTtl);
-                return result;
-            } finally {
+            if (decision == Decision.REPLAY) {
+                unlockQuietly(lock);
+                return IdempotencyOutcome.replay(snapshot);
+            }
+            return IdempotencyOutcome.proceed(lock, snapshotKey);
+        } catch (FrameworkException | BusinessException ex) {
+            unlockQuietly(lock);
+            throw ex;
+        } catch (RuntimeException ex) {
+            unlockQuietly(lock);
+            throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
+        }
+    }
+
+    /**
+     * 业务完成后写入快照并释放锁。
+     *
+     * @param outcome     begin 的执行结果
+     * @param status      HTTP 状态码
+     * @param contentType Content-Type
+     * @param body        响应字节
+     * @param bodyDigest  首次请求体摘要
+     */
+    public void commit(IdempotencyOutcome outcome, int status, @Nullable String contentType,
+                       byte[] body, String bodyDigest) {
+        if (outcome == null || outcome.replay() || !outcome.holdingLock()) {
+            return;
+        }
+        try {
+            IdempotencySnapshot snapshot = new IdempotencySnapshot(
+                    status, contentType, bodyDigest, body == null ? new byte[0] : body);
+            redisson().<String>getBucket(outcome.snapshotKey()).set(encode(snapshot), snapshotTtl);
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
+        } finally {
+            outcome.releaseLock();
+        }
+    }
+
+    /**
+     * 业务失败：不写快照，释放锁（允许同键重试）。
+     *
+     * @param outcome begin 的执行结果
+     */
+    public void abort(@Nullable IdempotencyOutcome outcome) {
+        if (outcome == null) {
+            return;
+        }
+        outcome.releaseLock();
+    }
+
+    private RedissonClient redisson() {
+        RedissonClient client = redissonProvider.getIfAvailable();
+        if (client == null) {
+            throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
+        }
+        return client;
+    }
+
+    private boolean tryLock(RLock lock) {
+        try {
+            return lock.tryLock(lockWait.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new FrameworkException(OpenReason.OPEN_IDEMPOTENCY_CONFLICT);
+        } catch (RuntimeException ex) {
+            throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
+        }
+    }
+
+    private static void unlockQuietly(RLock lock) {
+        try {
+            if (lock.isHeldByCurrentThread()) {
                 lock.unlock();
             }
-        } catch (BusinessException e) {
-            throw e;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new BusinessException(CoreExceptionCode.CONCURRENT_MODIFY_CONFLICT);
-        } catch (Exception e) {
-            // fail-closed（Q8）：幂等承诺不可静默降级——503 拒绝
-            throw new IllegalStateException("幂等设施不可用（fail-closed——承诺不可降级）: " + e.getMessage(), e);
+        } catch (RuntimeException ignored) {
+            // 失败路径已决定抛出
         }
     }
 
-    /**
-     * 快照观测（运维门面——排障"这个键有没有快照"）。
-     *
-     * @return 快照 JSON；null 无
-     */
-    public @Nullable String peek(String appId, String rawKey) {
-        Object snapshot = redisson.getBucket(
-                OpenConstants.IDEMPOTENCY_KEY_PREFIX + appId + ":" + hashKey(rawKey)).get();
-        return ObjectUtil.isNull(snapshot) ? null : String.valueOf(snapshot);
+    private static @Nullable String read(RedissonClient redisson, String snapshotKey) {
+        RBucket<String> bucket = redisson.getBucket(snapshotKey);
+        return bucket.get();
     }
 
-    /**
-     * 快照失效（运维门面——调用方申诉"首次响应有问题要重执行"：删快照放重）。
-     */
-    public void invalidate(String appId, String rawKey) {
-        redisson.getBucket(OpenConstants.IDEMPOTENCY_KEY_PREFIX + appId + ":" + hashKey(rawKey)).delete();
+    static String encode(IdempotencySnapshot snapshot) {
+        String type = snapshot.contentType() == null ? "" : snapshot.contentType().replace('\n', ' ');
+        String body = Base64.getEncoder().encodeToString(snapshot.body() == null ? new byte[0] : snapshot.body());
+        return snapshot.status() + "\n" + type + "\n" + snapshot.bodyDigest() + "\n" + body;
     }
 
-    private String hashKey(String rawKey) {
-        return cn.hutool.crypto.SecureUtil.sha256(rawKey);
+    static IdempotencySnapshot decode(String raw) {
+        String[] lines = raw.split("\n", 4);
+        if (lines.length < 4) {
+            throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
+        }
+        int status = Integer.parseInt(lines[0]);
+        String type = StrUtil.isEmpty(lines[1]) ? null : lines[1];
+        byte[] body = Base64.getDecoder().decode(lines[3]);
+        return new IdempotencySnapshot(status, type, lines[2], body);
     }
 }

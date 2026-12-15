@@ -13,10 +13,14 @@ import com.lvpb.scorpio.framework.auth.spi.apikey.ApiKeyTokens;
 import com.lvpb.scorpio.framework.auth.spi.ip.IpAccessRuleSource;
 import com.lvpb.scorpio.framework.auth.spi.path.AuthExcludeList;
 import com.lvpb.scorpio.framework.auth.spi.path.ExcludePathContributor;
+import com.lvpb.scorpio.framework.auth.spi.path.LiveExcludePaths;
 import com.lvpb.scorpio.framework.auth.spi.policy.PolicyAuthDecider;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -66,6 +70,12 @@ public class AuthWebConfiguration {
         if (properties.isGlobalCheck()) {
             // 官方：登录校验放 Interceptor，才能识别 @SaIgnore
             interceptor.setAuth(handle -> {
+                if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
+                    HttpServletRequest request = attributes.getRequest();
+                    if (LiveExcludePaths.matches(request.getMethod(), LiveExcludePaths.servletPath(request))) {
+                        return;
+                    }
+                }
                 if (ObjectUtil.isNotNull(policyDecider) && policyDecider.skipAuth()) {
                     return;
                 }

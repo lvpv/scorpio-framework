@@ -7,17 +7,22 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 开放接口声明（28 号 Q3——类/方法级，静态声明的主体形态）
+ * 开放接口声明（类/方法级；方法级整颗胜出）。
  *
- * <p><b>参数缺省哲学</b>（fail-clocked 缺省全防线）：声明即默认全链生效——
- * 降级必须显式书写（写 false 的那一刻业务知道自己在放开什么）；幂等是
- * opt-in（要求调用方带 Idempotency-Key 头，强开会让没准备的调用方全失败）。</p>
+ * <p><b>免登录</b>：扫描到的 HTTP 方法 + Spring 路径模式会贡献给 auth 的可变白名单
+ * （请求期再匹配，含 {@code {var}}）。机器调用不靠浏览器登录态。无 auth 模块时跳过贡献，
+ * 验签仍由本模块执行。免登录不等于免防线。</p>
  *
- * <p><b>声明链</b>：注解命中的方法自动并入 auth 白名单第四级（免登录校验≠
- * 免防线）；运行时行为可被 OpenApiPolicyStore 动态覆盖（裁决序：动态&gt;注解&gt;路径）。</p>
+ * <p><b>{@code sign=false}</b>：匿名公开。忽略 {@code X-App-Id}，不查凭据，不写
+ * TenantContext / ExecutionIdentity。请同时写 {@code rateLimit=false}
+ * （免签默认不限流）；幂等不能与免签同时打开。</p>
  *
- * <p><b>双声明去重</b>：类级标注+方法级标注=方法级参数胜出；注解命中优先于
- * 配置路径（paths）命中——同一方法双声明不叠加不双验。</p>
+ * <p><b>{@code sign=true}</b>（缺省）：缺头或验签失败 401。验签成功后写入
+ * {@code ActorType.OPENAPI}、凭据租户与 serviceUserId，请求结束成对清除。
+ * 签名材料中的 uri 含规范化 query。</p>
+ *
+ * <p><b>参数缺省</b>：验签与限流缺省开启（放开必须显式写 false）；幂等 opt-in。
+ * 运行时行为可被 OpenApiPolicyStore 覆盖（动态 &gt; 注解 &gt; 配置路径）。</p>
  *
  * @author lvpb
  */
@@ -27,30 +32,30 @@ import java.lang.annotation.Target;
 public @interface OpenApi {
 
     /**
-     * 验签+防重放防线（protection SignatureService 复用——28 号 Q2）
+     * 验签 + 防重放（protection SignatureService）。
      *
-     * @return true 启用（缺省——全防线 fail-closed）；false 显式降级（公开查询类）
+     * @return true 启用（缺省）；false 匿名公开
      */
     boolean sign() default true;
 
     /**
-     * 幂等防线（Idempotency-Key 头 + 锁串行 + 快照回放——Q4；opt-in）
+     * 幂等（Filter 级 HTTP 响应快照；要求已验签 appId + Idempotency-Key）。
      *
-     * @return false 缺省（调用方未约定键的场景）；true 启用（要求调用方必带头）
+     * @return false 缺省；true 启用（不能与 sign=false 同时开）
      */
     boolean idempotent() default false;
 
     /**
-     * 调用方配额限流（凭据 rateLimitQps 档案 + protection RateLimitService 执行——Q5）
+     * 调用方配额。免签接口请显式 false；若仍为 true 且有 qps，按 anonymous + 路由限流。
      *
-     * @return true 缺省（平台自保默认开）
+     * @return true 缺省（签名接口的平台自保）
      */
     boolean rateLimit() default true;
 
     /**
-     * 调用审计（mq RELIABLE 事件 + slf4j 双轨——Q6；观测件 fail-open）
+     * 调用审计（进入开放链即开槽；拒绝也记元数据）。
      *
-     * @return true 缺省（记录默认在，关是显式）
+     * @return true 缺省
      */
     boolean audit() default true;
 }

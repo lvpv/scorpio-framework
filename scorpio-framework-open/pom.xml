@@ -35,11 +35,11 @@
             <artifactId>scorpio-framework-protection</artifactId>
         </dependency>
 
-        <!-- auth optional（28 号 Q7/P2-⑨：ApiKeyResolver 身份同轨——缺席时凭据即身份降级） -->
-        <!-- auth 硬依赖：装配期可能引用 ApiKeyResolver 类名；optional 易 CNFE -->
+        <!-- auth optional：免登录贡献。无 auth 时不装配 OpenAuthExcludeConfiguration -->
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-auth</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <!-- mq optional（28 号 Q6：审计 RELIABLE 事件——缺席时审计降级 slf4j 双轨） -->
@@ -49,15 +49,10 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- Spring Boot 基础（自动装配注解体系 + AOP 切面） -->
+        <!-- Spring Boot 基础（自动装配注解体系） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
-        </dependency>
-    <!-- spring-webmvc（P2 清理：经 web 硬依赖 starter-web 传递，免冗余声明） -->
-        <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-aspects</artifactId>
         </dependency>
 
         <!-- Lombok（编译期注解处理器——模块级决策必须显式声明） -->
@@ -71,6 +66,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

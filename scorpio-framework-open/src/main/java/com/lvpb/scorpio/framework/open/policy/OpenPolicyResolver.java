@@ -4,19 +4,18 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.open.annotation.OpenApi;
 import org.jspecify.annotations.Nullable;
-import org.springframework.util.AntPathMatcher;
+import org.springframework.http.server.PathContainer;
+import org.springframework.web.util.pattern.PathPatternParser;
 
 /**
  * 开放行为裁决合成器（28 号 Q3 裁决序：动态策略 &gt; 注解 &gt; 配置路径）
  *
- * <p>逐请求合成 {@link OpenResolved}——动态覆盖行 Ant 匹配命中即按字段三态覆盖
- * （null 不覆盖沿用基线）；enabled=false 即熔断（Filter 404 拒）。</p>
+ * <p>逐请求合成 {@link OpenResolved}——动态覆盖行按 PathPattern 匹配具体请求路径
+ * （{@code {var}} 不是字面量）；null 字段不覆盖。enabled=false 即熔断。</p>
  *
  * @author lvpb
  */
 public class OpenPolicyResolver {
-
-    private static final AntPathMatcher MATCHER = new AntPathMatcher();
 
     private final OpenPolicySnapshot snapshot;
 
@@ -40,7 +39,7 @@ public class OpenPolicyResolver {
     public OpenResolved resolve(@Nullable OpenApi annotation, String uri, String method) {
         OpenResolved baseline = OpenResolved.ofBaseline(annotation);
         for (OpenPolicyOverride override : snapshot.current()) {
-            if (!MATCHER.match(override.path(), uri)) {
+            if (!matches(override.path(), uri)) {
                 continue;
             }
             if (StrUtil.isNotBlank(override.method())
@@ -64,5 +63,13 @@ public class OpenPolicyResolver {
 
     private static boolean orOverride(@Nullable Boolean override, boolean fallback) {
         return ObjectUtil.isNotNull(override) ? override : fallback;
+    }
+
+    private static boolean matches(String pattern, String path) {
+        try {
+            return new PathPatternParser().parse(pattern).matches(PathContainer.parsePath(path));
+        } catch (RuntimeException ex) {
+            return false;
+        }
     }
 }

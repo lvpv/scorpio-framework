@@ -14,6 +14,8 @@ public enum OpenReason implements FrameworkReason {
     OPEN_IDEMPOTENCY_KEY_INVALID("幂等键缺失或格式非法——Idempotency-Key 头必填（8~128 位字母数字._:-）"),
     /** 同幂等键请求正在执行中——请稍后重试 */
     OPEN_IDEMPOTENCY_CONFLICT("同幂等键请求正在执行中——请稍后重试"),
+    /** 同幂等键的请求体与首次不一致 */
+    OPEN_IDEMPOTENCY_PAYLOAD_MISMATCH("同幂等键的请求体与首次不一致"),
     /** 开放防线依赖 Redis 底座——请引入 scorpio-framework-cache 或设置 scorpio.open.enabled=false 关闭开放接入 */
     OPEN_REDIS_REQUIRED("开放防线依赖 Redis 底座——请引入 scorpio-framework-cache 或设置 scorpio.open.enabled=false 关闭开放接入"),
     /** 开放动态策略行非法——请检查 OpenApiPolicyStore 返回数据 */

@@ -98,6 +98,11 @@ public final class ProtectionConstants {
     public static final String HEADER_SIGNATURE = "X-Signature";
 
     /**
+     * 本请求已由调用方完成验签（open Filter 写入）。拦截器见到后不再验第二次，避免 nonce 被占两次。
+     */
+    public static final String SIGN_VERIFIED_ATTRIBUTE = "scorpio.protection.signature.verified";
+
+    /**
      * 参数摘要长度（sha256 前 16 hex——与 cache Q6 同档：防碰撞预算充足且 key 短）
      */
     public static final int DIGEST_HEX_LENGTH = 16;
