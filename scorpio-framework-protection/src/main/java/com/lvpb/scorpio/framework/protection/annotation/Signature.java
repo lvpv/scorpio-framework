@@ -23,9 +23,9 @@ import java.lang.annotation.Target;
  * + 常数时间比较（防时序侧信道）。调用方四头：X-App-Id/X-Timestamp/
  * X-Nonce/X-Signature。</p>
  *
- * <p><b>身份链注入</b>：验签成功 → SignAppCredentials 绑定的 tenantId
- * 写入 TenantContext（数据权限/缓存身份段/审计全链路正确）；serviceUserId
- * 作请求属性传递（审计主体——完整 UserInfo 还原归 auth 域将来增强）。</p>
+ * <p><b>身份链注入</b>：验签成功后由拦截器把凭据 tenantId 写入 TenantContext
+ * （已有租户不覆盖）。{@code SignatureService.verify} 本身不写上下文。
+ * 请求上已有 {@code scorpio.protection.signature.verified} 时本拦截器跳过，避免与 open 双验耗 nonce。</p>
  *
  * @author lvpb
  */

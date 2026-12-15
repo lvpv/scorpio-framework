@@ -2,7 +2,9 @@ package com.lvpb.scorpio.framework.protection.sign;
 
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.protection.annotation.Signature;
+import com.lvpb.scorpio.framework.protection.constant.ProtectionConstants;
 import com.lvpb.scorpio.framework.protection.config.ScorpioProtectionProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -63,11 +65,24 @@ public class SignatureInterceptor implements HandlerInterceptor {
     public boolean preHandle(@org.jspecify.annotations.NonNull HttpServletRequest request,
                               @org.jspecify.annotations.NonNull HttpServletResponse response,
                               @org.jspecify.annotations.NonNull Object handler) {
+        if (Boolean.TRUE.equals(request.getAttribute(ProtectionConstants.SIGN_VERIFIED_ATTRIBUTE))) {
+            return true;
+        }
         if (!requiresSignature(request, handler)) {
             return true;
         }
-        signatureService.verify(extractMaterial(request));
+        SignVerificationResult result = signatureService.verify(extractMaterial(request));
+        injectTenant(result);
         return true;
+    }
+
+    /**
+     * 验签成功后的租户注入（verify 本身不写上下文）。已有租户不覆盖。
+     */
+    private void injectTenant(SignVerificationResult result) {
+        if (ObjectUtil.isNotNull(result.tenantId()) && ObjectUtil.isNull(TenantContext.getTenantId())) {
+            TenantContext.setTenantId(result.tenantId());
+        }
     }
 
     private boolean requiresSignature(HttpServletRequest request, Object handler) {

@@ -45,8 +45,13 @@ public enum CoreExceptionCode implements ExceptionCode {
     DUPLICATE_SUBMIT(10000002005L, "请勿重复提交"),
     /** 访问令牌已过期 */
     TOKEN_EXPIRED(10000002007L, "访问令牌已过期"),
-    /** 客户端身份未获授权 */
-    CLIENT_UNAUTHORIZED(10000002008L, "客户端身份未获授权"),
+    /** 客户端身份未获授权；HTTP 401 */
+    CLIENT_UNAUTHORIZED(10000002008L, "客户端身份未获授权") {
+        @Override
+        public int httpStatus() {
+            return 401;
+        }
+    },
 
     /** 数据不存在 */
     DATA_NOT_FOUND(10000003001L, "数据不存在"),
@@ -80,8 +85,13 @@ public enum CoreExceptionCode implements ExceptionCode {
     EVENT_RELIABLE_NOT_SUPPORTED(10000005001L, "可靠事件投递需要引入 scorpio-framework-mq 模块"),
     /** 租户上下文缺失 */
     TENANT_REQUIRED(10000005002L, "租户上下文缺失"),
-    /** 中间件服务不可用 */
-    MIDDLEWARE_UNAVAILABLE(10000005003L, "中间件服务不可用");
+    /** 中间件服务不可用；HTTP 503 */
+    MIDDLEWARE_UNAVAILABLE(10000005003L, "中间件服务不可用") {
+        @Override
+        public int httpStatus() {
+            return 503;
+        }
+    };
 
     /** 11 位异常码数值 */
     private final long code;

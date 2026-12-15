@@ -2,7 +2,6 @@ package com.lvpb.scorpio.framework.open.policy;
 
 import cn.hutool.core.thread.ThreadFactoryBuilder;
 import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.redisson.api.RTopic;
@@ -97,11 +96,7 @@ public class OpenPolicySnapshot {
             return;
         }
         List<OpenPolicyOverride> loaded = store.listOverrides();
-        for (OpenPolicyOverride override : loaded) {
-            if (StrUtil.isBlank(override.path())) {
-                throw new IllegalStateException("开放动态策略行非法（path 空）——启动 fail-fast");
-            }
-        }
+        OpenPolicyRules.assertStrict(loaded);
         overrides.set(List.copyOf(loaded));
     }
 
@@ -116,9 +111,7 @@ public class OpenPolicySnapshot {
         }
         try {
             List<OpenPolicyOverride> loaded = store.listOverrides();
-            List<OpenPolicyOverride> valid = loaded.stream()
-                    .filter(override -> ObjectUtil.isNotNull(override) && StrUtil.isNotBlank(override.path()))
-                    .toList();
+            List<OpenPolicyOverride> valid = OpenPolicyRules.keepQuiet(loaded);
             overrides.set(valid);
             log.info("[scorpio][open] 动态策略已重载（trigger: {} | 覆盖行: {} 条）", trigger, valid.size());
         } catch (Exception e) {

@@ -10,7 +10,8 @@ package com.lvpb.scorpio.framework.protection.sign;
  *   <li>timestamp：毫秒 epoch（签名头 X-Timestamp）</li>
  *   <li>nonce：随机串（签名头 X-Nonce——白名单 8~64 位）</li>
  *   <li>method：HTTP 方法大写</li>
- *   <li>uri：请求路径（<b>不含 query</b>——代理重排参数序不破签）</li>
+ *   <li>uri：签名用的 URI 字符串。拦截器传请求路径（不含 query）；
+ *   open 传入 path + 规范化 query（字段名仍是 uri）</li>
  *   <li>bodyDigest：{@code sha256hex(body)}——空 body 用空串摘要（JSON Body
  *   验签 backlog 要点：原文摘要进签名串，防签名与体分离篡改）</li>
  *   <li>signature：调用方 HMAC-SHA256 hex（签名头 X-Signature）</li>
@@ -20,7 +21,7 @@ package com.lvpb.scorpio.framework.protection.sign;
  * @param timestamp   时间戳（毫秒）
  * @param nonce       一次性随机串
  * @param method      HTTP 方法（大写）
- * @param uri         请求路径（不含 query）
+ * @param uri         签名 URI（拦截器为路径；open 可含规范化 query）
  * @param bodyDigest  body 摘要 hex
  * @param signature   签名 hex
  * @author lvpb

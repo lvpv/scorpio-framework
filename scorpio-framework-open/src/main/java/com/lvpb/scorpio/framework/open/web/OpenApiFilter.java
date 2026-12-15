@@ -2,21 +2,24 @@ package com.lvpb.scorpio.framework.open.web;
 
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.core.context.ActorType;
 import com.lvpb.scorpio.framework.core.context.ExecutionIdentity;
 import com.lvpb.scorpio.framework.core.context.ExecutionIdentityContext;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
-import com.lvpb.scorpio.framework.core.context.ActorType;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
-import com.lvpb.scorpio.framework.open.annotation.OpenApi;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.open.audit.OpenAuditPublisher;
 import com.lvpb.scorpio.framework.open.constant.OpenConstants;
+import com.lvpb.scorpio.framework.open.exception.OpenReason;
+import com.lvpb.scorpio.framework.open.idempotency.IdempotencyOutcome;
+import com.lvpb.scorpio.framework.open.idempotency.IdempotencyService;
+import com.lvpb.scorpio.framework.open.idempotency.IdempotencySnapshot;
 import com.lvpb.scorpio.framework.open.policy.OpenPolicyResolver;
 import com.lvpb.scorpio.framework.open.policy.OpenResolved;
 import com.lvpb.scorpio.framework.protection.constant.ProtectionConstants;
 import com.lvpb.scorpio.framework.protection.ratelimit.RateLimitService;
 import com.lvpb.scorpio.framework.protection.sign.SignAppCredentials;
-import com.lvpb.scorpio.framework.protection.sign.SignAppProvider;
 import com.lvpb.scorpio.framework.protection.sign.SignVerificationMaterial;
 import com.lvpb.scorpio.framework.protection.sign.SignatureService;
 import jakarta.servlet.FilterChain;
@@ -25,31 +28,19 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.security.MessageDigest;
 import java.time.Duration;
-import java.util.HexFormat;
 
 /**
- * 开放接口编排过滤器（28 号 Q2~Q7——防线组合链，序 HIGHEST+45）
+ * 开放接口编排过滤器（身份 Filter 之后；自设自清）。
  *
- * <p><b>编排序</b>（每环节失败即拒绝+审计，绝不降级放行）：</p>
- * <ol>
- *   <li>开放判定（注解/路径命中——非开放请求零开销直通）</li>
- *   <li>行为合成（Q3：动态&gt;注解&gt;路径——熔断覆盖即拒）</li>
- *   <li>验签+防重放（Q2 复用 protection SignatureService——body 预读回放真实入签）</li>
- *   <li>调用方配额（Q5 复用 RateLimitService——null 不限/0 熔断/超限 429+Retry-After）</li>
- *   <li>身份与租户（Q7：凭据即身份——serviceUserId 进 ExecutionIdentity[SERVICE]、
- *       tenantId 进 TenantContext，均覆盖先行值[防线身份权威]）</li>
- *   <li>chain → 业务</li>
- *   <li>finally：审计发布（Q6 拒绝也记）+ 上下文清理（自设自清）</li>
- * </ol>
- *
- * <p><b>P2-⑨ auth 缺席降级</b>：验签通过本身即身份证明——凭据档案的
- * serviceUserId/tenantId 照常注入（auth 只是身份消费方之一，注入逻辑归 core
- * 上下文不依赖 auth）。</p>
+ * <p>非开放请求直接放行。判定开放后立刻开审计槽（头里的 appId 即可，验签失败也记）。
+ * {@code sign=false} 匿名，不查凭据、不写身份。{@code sign=true} 验签成功后写
+ * {@code ActorType.OPENAPI} 与租户，{@code finally} 只清除本请求写入的槽。
+ * 幂等在 Filter 内做 HTTP 快照，回放直接写响应，不进 chain。</p>
  *
  * @author lvpb
  */
@@ -58,178 +49,240 @@ public class OpenApiFilter extends OncePerRequestFilter {
     private final OpenApiRegistry registry;
     private final OpenPolicyResolver policyResolver;
     private final SignatureService signatureService;
-    private final SignAppProvider signAppProvider;
-    private final RateLimitService rateLimitService;
+    private final ObjectProvider<RateLimitService> rateLimitService;
+    private final ObjectProvider<IdempotencyService> idempotencyService;
     private final OpenAuditPublisher auditPublisher;
 
     /**
-     * 构造注入。
+     * 构造注入。限流与幂等懒取，匿名路由不必在构造期绑定 Redis。
      *
-     * @param registry         声明登记表
-     * @param policyResolver    行为裁决合成器
-     * @param signatureService  验签内核（protection 复用）
-     * @param signAppProvider   凭据 SPI（protection 复用）
-     * @param rateLimitService  限流内核（protection 复用）
-     * @param auditPublisher    审计发布器（mq 事件+slf4j 双轨）
+     * @param registry           声明登记表
+     * @param policyResolver     行为合成
+     * @param signatureService   验签内核
+     * @param rateLimitService   限流（可缺席——用到时 503）
+     * @param idempotencyService 幂等（可缺席——用到时 503）
+     * @param auditPublisher     审计
      */
     public OpenApiFilter(OpenApiRegistry registry, OpenPolicyResolver policyResolver,
-                        SignatureService signatureService, SignAppProvider signAppProvider,
-                        RateLimitService rateLimitService, OpenAuditPublisher auditPublisher) {
+                         SignatureService signatureService,
+                         ObjectProvider<RateLimitService> rateLimitService,
+                         ObjectProvider<IdempotencyService> idempotencyService,
+                         OpenAuditPublisher auditPublisher) {
         this.registry = registry;
         this.policyResolver = policyResolver;
         this.signatureService = signatureService;
-        this.signAppProvider = signAppProvider;
         this.rateLimitService = rateLimitService;
+        this.idempotencyService = idempotencyService;
         this.auditPublisher = auditPublisher;
     }
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
                                     @NonNull FilterChain filterChain) throws ServletException, IOException {
-        String uri = normalizeUri(request);
-        if (!registry.isOpen(uri)) {
+        OpenMatch match = registry.resolve(request);
+        if (match == null) {
             filterChain.doFilter(request, response);
             return;
         }
-        OpenApi annotation = registry.annotationOf(uri);
-        OpenResolved resolved = policyResolver.resolve(annotation, uri, request.getMethod());
-        if (!resolved.enabled()) {
-            // 动态熔断（Q3 运营一键下线——无需重启）
-            response.sendError(404);
-            return;
-        }
-        // body 预读回放（验签真实入签——实现期修正：ContentCachingRequestWrapper 消费时缓存
-        // 在 chain 前拿不到 body）
-        OpenApiBodyCachingRequest wrapped = new OpenApiBodyCachingRequest(request);
+        OpenResolved resolved = policyResolver.resolve(match.annotation(), match.requestPath(), request.getMethod());
+        String headerAppId = StrUtil.trimToNull(request.getHeader(ProtectionConstants.HEADER_APP_ID));
+        auditPublisher.openContext(headerAppId, resolved, match.requestPath(), request.getMethod(),
+                request.getRemoteAddr());
+        WriteScope wrote = new WriteScope();
         try {
-            dispatch(wrapped, response, filterChain, uri, resolved);
+            dispatch(request, response, filterChain, match, resolved, wrote);
+        } catch (ServletException | IOException ex) {
+            auditPublisher.recordRejection(ex);
+            throw ex;
+        } catch (RuntimeException ex) {
+            auditPublisher.recordRejection(ex);
+            throw ex;
         } finally {
+            idempotency().abortIfPresent(wrote.lease);
+            if (wrote.tenant) {
+                TenantContext.clear();
+            }
+            if (wrote.identity) {
+                ExecutionIdentityContext.clear();
+            }
             auditPublisher.closeRequest();
         }
     }
 
-    private void dispatch(OpenApiBodyCachingRequest request, HttpServletResponse response,
-                          FilterChain filterChain, String uri, OpenResolved resolved)
+    private void dispatch(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain,
+                          OpenMatch match, OpenResolved resolved, WriteScope wrote)
             throws ServletException, IOException {
-        String appId = StrUtil.trimToNull(request.getHeader(ProtectionConstants.HEADER_APP_ID));
-        try {
-            assertBodyWithinLimit(request);
-            SignAppCredentials credentials = verifyAndLoad(request, uri, resolved, appId);
-            enforceRateLimit(request, response, resolved, credentials, appId);
-            establishIdentity(credentials);
-            request.setAttribute(OpenConstants.APP_ID_ATTRIBUTE, appId);
-            request.setAttribute(OpenConstants.RESOLVED_ATTRIBUTE, resolved);
-            auditPublisher.openContext(appId, resolved, uri, request.getMethod(),
-                    request.getRemoteAddr());
-            filterChain.doFilter(request, response);
-            auditPublisher.recordSuccess();
-        } catch (Exception e) {
-            auditPublisher.recordRejection(e);
-            throw e;
+        if (!resolved.enabled()) {
+            auditPublisher.recordRejection(new BusinessException(CoreExceptionCode.API_NOT_FOUND));
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
         }
+        if (!resolved.sign() && resolved.idempotent()) {
+            throw new FrameworkException(OpenReason.OPEN_POLICY_INVALID, "免签不能与幂等同时开启");
+        }
+        HttpServletRequest current = request;
+        OpenApiBodyCachingRequest cached = null;
+        if (resolved.sign() || resolved.idempotent()) {
+            cached = new OpenApiBodyCachingRequest(request);
+            if (cached.isOverflowed()) {
+                throw new BusinessException(CoreExceptionCode.REQUEST_BODY_TOO_LARGE);
+            }
+            current = cached;
+        }
+        SignAppCredentials credentials = null;
+        if (resolved.sign()) {
+            credentials = verify(cached, match);
+        }
+        enforceRateLimit(response, resolved, credentials, match);
+        if (resolved.idempotent()) {
+            serveIdempotent(current, response, filterChain, match, resolved, cached, credentials, wrote);
+            return;
+        }
+        establish(credentials, wrote);
+        stamp(current, resolved, credentials);
+        filterChain.doFilter(current, response);
+        auditPublisher.recordSuccess();
     }
 
-    /**
-     * 验签+防重放（Q2 复用——材料化组装：头协议 protection 既有四头）。
-     *
-     * @return 验签通过且加载的凭据（凭据即身份——Q7）
-     */
-    private SignAppCredentials verifyAndLoad(OpenApiBodyCachingRequest request, String uri,
-                                             OpenResolved resolved, @Nullable String appId) {
-        if (!resolved.sign()) {
-            // 显式降签（@OpenApi(sign=false)）——凭据可缺席（公开查询类接口）
-            return StrUtil.isNotBlank(appId) ? signAppProvider.findByAppId(appId) : null;
+    private void serveIdempotent(HttpServletRequest current, HttpServletResponse response, FilterChain filterChain,
+                                 OpenMatch match, OpenResolved resolved, OpenApiBodyCachingRequest cached,
+                                 SignAppCredentials credentials, WriteScope wrote)
+            throws ServletException, IOException {
+        String rawKey = current.getHeader(OpenConstants.IDEMPOTENCY_KEY_HEADER);
+        String bodyDigest = SignatureService.bodyDigest(cached.cachedBody());
+        IdempotencyOutcome outcome = idempotencyService().begin(
+                credentials.appId(), match.method(), match.pattern(), rawKey, bodyDigest);
+        wrote.lease = outcome;
+        establish(credentials, wrote);
+        if (outcome.replay()) {
+            writeReplay(response, outcome.replaySnapshot());
+            wrote.lease = null;
+            auditPublisher.recordSuccess();
+            return;
         }
-        if (StrUtil.isBlank(appId)) {
-            throw new BusinessException(CoreExceptionCode.CLIENT_UNAUTHORIZED);
-        }
+        stamp(current, resolved, credentials);
+        OpenResponseBuffer buffer = new OpenResponseBuffer(response);
+        filterChain.doFilter(current, buffer);
+        idempotencyService().commit(outcome, buffer.status(), buffer.getContentType(), buffer.body(), bodyDigest);
+        wrote.lease = null;
+        auditPublisher.recordSuccess();
+    }
+
+    private SignAppCredentials verify(OpenApiBodyCachingRequest request, OpenMatch match) {
+        String appId = StrUtil.trimToNull(request.getHeader(ProtectionConstants.HEADER_APP_ID));
         String timestamp = request.getHeader(ProtectionConstants.HEADER_TIMESTAMP);
         String nonce = request.getHeader(ProtectionConstants.HEADER_NONCE);
         String signature = request.getHeader(ProtectionConstants.HEADER_SIGNATURE);
-        if (StrUtil.isBlank(timestamp) || StrUtil.isBlank(nonce) || StrUtil.isBlank(signature)) {
+        if (appId == null || StrUtil.isBlank(timestamp) || StrUtil.isBlank(nonce) || StrUtil.isBlank(signature)) {
             throw new BusinessException(CoreExceptionCode.CLIENT_UNAUTHORIZED);
         }
+        long parsedTimestamp;
+        try {
+            parsedTimestamp = Long.parseLong(timestamp.trim());
+        } catch (NumberFormatException ex) {
+            throw new BusinessException(CoreExceptionCode.CLIENT_UNAUTHORIZED);
+        }
+        String uri = OpenSignUris.canonical(match.requestPath(), request.getQueryString());
         SignVerificationMaterial material = new SignVerificationMaterial(
-                appId, Long.parseLong(timestamp), nonce,
-                request.getMethod(), uri,
-                sha256Hex(request.cachedBody()), signature);
-        signatureService.verify(material);
-        return signAppProvider.findByAppId(appId);
+                appId, parsedTimestamp, nonce.trim(), request.getMethod(), uri,
+                SignatureService.bodyDigest(request.cachedBody()), signature.trim());
+        return signatureService.verify(material).credentials();
     }
 
-    /**
-     * 调用方配额（Q5——null 不限；0 熔断；超限 429+Retry-After）。
-     */
-    private void enforceRateLimit(OpenApiBodyCachingRequest request, HttpServletResponse response,
-                                  OpenResolved resolved, @Nullable SignAppCredentials credentials, String appId) {
-        if (!resolved.rateLimit() || ObjectUtil.isNull(credentials)) {
+    private void enforceRateLimit(HttpServletResponse response, OpenResolved resolved,
+                                  @Nullable SignAppCredentials credentials, OpenMatch match) {
+        if (!resolved.rateLimit()) {
             return;
         }
-        // Q3/Q5 裁决兑现（完整评审 P1 修正）：动态策略 qps 覆盖优先于凭据档案
-        Integer qps = ObjectUtil.isNotNull(resolved.qps()) ? resolved.qps() : credentials.rateLimitQps();
+        Integer qps = ObjectUtil.isNotNull(resolved.qps())
+                ? resolved.qps()
+                : (credentials == null ? null : credentials.rateLimitQps());
         if (ObjectUtil.isNull(qps)) {
             return;
         }
         if (qps == 0) {
-            // 显式熔断该调用方（Q5 0/null 分野）
+            response.setHeader("Retry-After", "1");
             throw new BusinessException(CoreExceptionCode.TOO_MANY_REQUESTS);
         }
-        if (!rateLimitService.tryAcquire(
-                OpenConstants.RATE_LIMIT_KEY_PREFIX + appId, qps, Duration.ofSeconds(1))) {
-            // Q5 承诺兑现（完整评审 P2）：429 补 Retry-After——调用方可编程退避
+        String appId = credentials == null ? OpenConstants.ANONYMOUS_APP_ID : credentials.appId();
+        RateLimitService limiter = rateLimitService.getIfAvailable();
+        if (limiter == null) {
+            throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
+        }
+        if (!limiter.tryAcquire(OpenRateLimitKeys.key(appId, match.method(), match.pattern()),
+                qps, Duration.ofSeconds(1))) {
             response.setHeader("Retry-After", "1");
             throw new BusinessException(CoreExceptionCode.TOO_MANY_REQUESTS);
         }
     }
 
-    /**
-     * body 超限清晰错（完整评审 P2）：预读超限不进验签（空体摘要必然
-     * SIGN_INVALID 的模糊错）——显式 OPEN_BODY_TOO_LARGE 拒绝+审计。
-     */
-    private void assertBodyWithinLimit(OpenApiBodyCachingRequest request) {
-        if (request.isOverflowed()) {
-            throw new BusinessException(CoreExceptionCode.REQUEST_BODY_TOO_LARGE);
-        }
-    }
-
-    /**
-     * 身份与租户建立（Q7——凭据即身份；防线身份覆盖先行 token 身份[P2-⑩]）。
-     */
-    private void establishIdentity(@Nullable SignAppCredentials credentials) {
-        if (ObjectUtil.isNull(credentials)) {
+    private void establish(@Nullable SignAppCredentials credentials, WriteScope wrote) {
+        if (credentials == null) {
             return;
         }
-        if (ObjectUtil.isNotNull(credentials.tenantId())) {
+        ExecutionIdentityContext.set(ExecutionIdentity.builder()
+                .actorType(ActorType.OPENAPI)
+                .serviceUserId(credentials.serviceUserId())
+                .build());
+        wrote.identity = true;
+        if (credentials.tenantId() != null) {
             TenantContext.setTenantId(credentials.tenantId());
+            wrote.tenant = true;
         }
-        if (ObjectUtil.isNotNull(credentials.serviceUserId())) {
-            ExecutionIdentityContext.set(ExecutionIdentity.builder()
-                    .actorType(ActorType.SERVICE)
-                    .serviceUserId(credentials.serviceUserId())
-                    .build());
+    }
+
+    private static void stamp(HttpServletRequest request, OpenResolved resolved,
+                              @Nullable SignAppCredentials credentials) {
+        request.setAttribute(OpenConstants.RESOLVED_ATTRIBUTE, resolved);
+        if (credentials != null) {
+            request.setAttribute(OpenConstants.APP_ID_ATTRIBUTE, credentials.appId());
+            request.setAttribute(ProtectionConstants.SIGN_VERIFIED_ATTRIBUTE, Boolean.TRUE);
         }
+    }
+
+    private static void writeReplay(HttpServletResponse response, IdempotencySnapshot snapshot) throws IOException {
+        response.setStatus(snapshot.status());
+        if (StrUtil.isNotBlank(snapshot.contentType())) {
+            response.setContentType(snapshot.contentType());
+        }
+        byte[] body = snapshot.body() == null ? new byte[0] : snapshot.body();
+        response.setContentLength(body.length);
+        if (body.length > 0) {
+            response.getOutputStream().write(body);
+        }
+    }
+
+    private IdempotencyService idempotencyService() {
+        IdempotencyService service = idempotencyService.getIfAvailable();
+        if (service == null) {
+            throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
+        }
+        return service;
     }
 
     /**
-     * contextPath 剥离归一化（26 号 Q7 姿势——registry 模式与策略路径均不含 contextPath）。
+     * finally 里释放尚未提交的幂等锁；服务缺席时忽略。
      */
-    private String normalizeUri(HttpServletRequest request) {
-        String requestUri = request.getRequestURI();
-        String contextPath = request.getContextPath();
-        if (StrUtil.isNotBlank(contextPath) && requestUri.startsWith(contextPath)) {
-            String stripped = requestUri.substring(contextPath.length());
-            return StrUtil.isEmpty(stripped) ? "/" : stripped;
-        }
-        return requestUri;
+    private IdempotencyAbort idempotency() {
+        return lease -> {
+            IdempotencyService service = idempotencyService.getIfAvailable();
+            if (service != null) {
+                service.abort(lease);
+            }
+        };
     }
 
-    private String sha256Hex(byte[] body) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(ObjectUtil.isNull(body) ? new byte[0] : body));
-        } catch (Exception e) {
-            throw new IllegalStateException("SHA-256 摘要算法不可用", e);
-        }
+    @FunctionalInterface
+    private interface IdempotencyAbort {
+        void abortIfPresent(@Nullable IdempotencyOutcome lease);
     }
 
+    /**
+     * 本请求是否写入了租户 / 身份，以及尚未释放的幂等锁。
+     */
+    private static final class WriteScope {
+        private boolean tenant;
+        private boolean identity;
+        private @Nullable IdempotencyOutcome lease;
+    }
 }

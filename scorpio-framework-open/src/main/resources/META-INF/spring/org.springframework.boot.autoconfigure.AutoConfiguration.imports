@@ -1,1 +1,2 @@
 com.lvpb.scorpio.framework.open.config.ScorpioOpenAutoConfiguration
+com.lvpb.scorpio.framework.open.config.OpenAuthExcludeConfiguration

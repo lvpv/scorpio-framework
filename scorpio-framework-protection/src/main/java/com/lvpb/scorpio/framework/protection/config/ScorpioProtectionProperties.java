@@ -127,7 +127,7 @@ public class ScorpioProtectionProperties {
             private String previousKey;
 
             /**
-             * 绑定租户（验签成功后注入 TenantContext——数据权限/缓存全链路正确）
+             * 绑定租户（验签成功后由拦截器或 open 注入 TenantContext）
              */
             private Long tenantId;
 

@@ -14,6 +14,7 @@ import com.lvpb.scorpio.framework.auth.spi.apikey.ApiKeyProvider;
 import com.lvpb.scorpio.framework.auth.spi.apikey.ApiKeyTokens;
 import com.lvpb.scorpio.framework.auth.spi.path.AuthExcludeList;
 import com.lvpb.scorpio.framework.auth.spi.path.ExcludePathContributor;
+import com.lvpb.scorpio.framework.auth.spi.path.LiveExcludePaths;
 import com.lvpb.scorpio.framework.auth.spi.policy.PolicyAuthDecider;
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
@@ -66,6 +67,10 @@ public class AuthGlobalLoginConfiguration {
                 .setAuth(obj -> SaRouter.match("/**")
                         .notMatch(excludes.toArray(String[]::new))
                         .check(r -> {
+                            if (LiveExcludePaths.matches(SaHolder.getRequest().getMethod(),
+                                    SaHolder.getRequest().getRequestPath())) {
+                                return;
+                            }
                             if (ObjectUtil.isNotNull(policyDecider) && policyDecider.skipAuth()) {
                                 return;
                             }
