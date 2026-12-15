@@ -1,21 +1,14 @@
 package com.lvpb.scorpio.framework.websocket.protocol;
 
-import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.exception.BusinessException;
-import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.core.util.JsonUtils;
+import com.lvpb.scorpio.framework.websocket.exception.WebsocketReason;
 import io.netty.buffer.ByteBuf;
-import io.netty.buffer.ByteBufUtil;
 import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
-import io.netty.handler.codec.http.websocketx.WebSocketFrame;
 
 /**
- * 帧编解码器（36 号 Q3——JSON 文本帧 ↔ RealtimeFrame）。
- *
- * <p><b>单帧上限</b>：64KB 可配（超限 WEBSOCKET_FRAME_TOO_LARGE——入站
- * 在此拦截，Netty 协议层的 maxFrameSize 是前道）。<b>解析失败</b>：
- * WEBSOCKET_PROTOCOL_INVALID（非法 JSON/未知 op——连接不断，回 ERROR
- * 帧，让客户端有机会修正；连续错误由限流兜底）。</p>
+ * JSON 文本帧与 {@link RealtimeFrame} 的转换。解析失败抛
+ * {@link com.lvpb.scorpio.framework.core.exception.FrameworkException}。
  *
  * @author lvpb
  */
@@ -25,23 +18,23 @@ public final class FrameCodec {
     }
 
     /**
-     * 解码（入站——TextWebSocketFrame → RealtimeFrame）。
+     * 解码入站文本帧。
      *
-     * @param frame       Netty 文本帧
+     * @param frame        Netty 文本帧
      * @param maxFrameSize 单帧上限（字节）
      * @return 实时帧
      */
     public static RealtimeFrame decode(TextWebSocketFrame frame, int maxFrameSize) {
         ByteBuf content = frame.content();
         if (content.readableBytes() > maxFrameSize) {
-            throw new BusinessException(CoreExceptionCode.REQUEST_BODY_TOO_LARGE);
+            throw new FrameworkException(WebsocketReason.WEBSOCKET_FRAME_TOO_LARGE);
         }
         String json = content.toString(java.nio.charset.StandardCharsets.UTF_8);
         return decodeJson(json);
     }
 
     /**
-     * JSON 解码（字符串 → 帧——未知 op/非法结构抛协议无效）。
+     * 解码 JSON。未知 op 或非法结构抛 {@link WebsocketReason#WEBSOCKET_PROTOCOL_INVALID}。
      *
      * @param json JSON 文本
      * @return 实时帧
@@ -50,41 +43,37 @@ public final class FrameCodec {
         RawFrame raw;
         try {
             raw = JsonUtils.fromJson(json, RawFrame.class);
-        } catch (Exception e) {
-            throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
+        } catch (RuntimeException ex) {
+            throw new FrameworkException(WebsocketReason.WEBSOCKET_PROTOCOL_INVALID, ex);
         }
-        if (ObjectUtil.isNull(raw) || ObjectUtil.isNull(raw.op())) {
-            throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
+        if (raw == null || raw.op() == null) {
+            throw new FrameworkException(WebsocketReason.WEBSOCKET_PROTOCOL_INVALID);
         }
         FrameOp op;
         try {
             op = FrameOp.valueOf(raw.op());
-        } catch (IllegalArgumentException e) {
-            throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
+        } catch (IllegalArgumentException ex) {
+            throw new FrameworkException(WebsocketReason.WEBSOCKET_PROTOCOL_INVALID, ex);
         }
-        int version = ObjectUtil.isNull(raw.version()) ? 1 : raw.version();
+        int version = raw.version() == null ? 1 : raw.version();
         return new RealtimeFrame(op, raw.id(), raw.type(), version,
                 raw.channel(), raw.payload(), raw.sessionId(), raw.heartbeat(), raw.messageId(),
                 raw.level(), raw.traceId(), raw.timestamp(), raw.sequence(),
-                ObjectUtil.isNotNull(raw.needAck()) && raw.needAck(), raw.errorCode(), raw.errorMessage());
+                raw.needAck() != null && raw.needAck(), raw.errorCode(), raw.errorMessage());
     }
 
     /**
-     * 编码（出站——RealtimeFrame → TextWebSocketFrame）。
+     * 编码出站帧。
      *
      * @param frame 实时帧
      * @return Netty 文本帧
      */
     public static TextWebSocketFrame encode(RealtimeFrame frame) {
-        String json = JsonUtils.toJson(frame);
-        return new TextWebSocketFrame(json);
+        return new TextWebSocketFrame(JsonUtils.toJson(frame));
     }
 
     /**
-     * 原始帧（Jackson 反序列化的宽松形态——可空字段全开+op 字符串；
-     * <b>version 用 Integer</b>：客户端帧常缺省 version 字段，原始 int 遇
-     * 缺失时 Jackson 3 FAIL_ON_NULL_FOR_PRIMITIVES 抛异常[批内消化坑]——
-     * 包装类型+构造期缺省 1）。
+     * Jackson 反序列化用的宽松形态。version 用包装类型，缺省时按 1 处理。
      */
     public record RawFrame(
             String op,

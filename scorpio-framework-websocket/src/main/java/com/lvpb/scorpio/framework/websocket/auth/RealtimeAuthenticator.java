@@ -3,42 +3,32 @@ package com.lvpb.scorpio.framework.websocket.auth;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 实时认证器 SPI（36 号 Q5——Token 校验归 auth 侧，websocket 零 auth 依赖）。
+ * 实时认证器。Token 校验由调用方实现，本模块不依赖 auth 包。
  *
- * <p><b>实现义务</b>（auth 模块适配器或业务自实现——二选一）：</p>
- * <ul>
- *   <li>{@link #authenticate}：CONNECT 首帧 Token 校验——返回 Principal
- *       （无效 Token 抛 BusinessException 或返回 null）；</li>
- *   <li>{@link #checkAlive}：心跳期 Token 生命周期检查（过期/登出/封禁
- *       返回 false——连接将被关闭[Q8 第一层]）；缺省实现恒 true
- *       （不检查生命周期——简单部署形态）；</li>
- *   <li><b>Token 禁 URL</b>——本 SPI 只接收首帧 payload 里的 token。</li>
- * </ul>
+ * <p>没有这个 Bean 时 Netty 不启动。若推送 Bean 仍在，每次投递和踢线都会抛
+ * {@code WEBSOCKET_AUTHENTICATOR_REQUIRED}。不会把整个 Spring 上下文启动失败。</p>
  *
- * <p><b>启动防线</b>：本 SPI Bean 缺席时模块启动失败（WEBSOCKET_
- * AUTHENTICATOR_REQUIRED——连接无认证不可降级，fail-closed）。</p>
+ * <p>{@link #checkAlive} 没有缺省实现。不检查生命周期的适配器必须在自己的类里 {@code return true}。</p>
  *
  * @author lvpb
  */
 public interface RealtimeAuthenticator {
 
     /**
-     * 首帧认证。
+     * 首帧认证。Token 只来自 CONNECT 载荷，不从 URL 读取。
      *
-     * @param token      Bearer Token（CONNECT 帧 payload）
+     * @param token      Bearer Token
      * @param clientCode 客户端标识
-     * @return 会话主体（null=认证失败——连接以 4403 关闭）
+     * @return 会话主体；null 表示认证失败，连接以 4403 关闭
      */
     @Nullable
     RealtimePrincipal authenticate(String token, String clientCode);
 
     /**
-     * Token 生命周期检查（心跳期调用——Q8 第一层）。
+     * 心跳时检查 Token 是否仍然有效。
      *
      * @param principal 会话主体
-     * @return true 存活；false 过期/登出/封禁（连接收 auth.kickout 后关闭）
+     * @return true 仍然有效；false 过期、登出或封禁，连接收到 auth.kickout 后以 4408 关闭
      */
-    default boolean checkAlive(RealtimePrincipal principal) {
-        return true;
-    }
+    boolean checkAlive(RealtimePrincipal principal);
 }

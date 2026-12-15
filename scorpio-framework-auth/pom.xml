@@ -39,6 +39,12 @@
             <artifactId>scorpio-framework-policy</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- 可选：在场时提供 Sa-Token RealtimeAuthenticator + 登出踢线；不把 sa-token 写进 websocket -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-websocket</artifactId>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-webmvc</artifactId>

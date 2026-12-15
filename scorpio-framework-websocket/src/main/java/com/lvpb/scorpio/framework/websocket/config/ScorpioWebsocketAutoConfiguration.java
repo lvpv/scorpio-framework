@@ -1,20 +1,23 @@
 package com.lvpb.scorpio.framework.websocket.config;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.IdUtil;
-import com.lvpb.scorpio.framework.core.exception.BusinessException;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.websocket.auth.RealtimeAuthenticator;
 import com.lvpb.scorpio.framework.websocket.channel.ChannelAuthorizer;
 import com.lvpb.scorpio.framework.websocket.constant.WebsocketConstants;
+import com.lvpb.scorpio.framework.websocket.exception.WebsocketReason;
+import com.lvpb.scorpio.framework.websocket.observe.LocalRealtimePresence;
+import com.lvpb.scorpio.framework.websocket.observe.WebsocketMetrics;
 import com.lvpb.scorpio.framework.websocket.push.RealtimePushService;
+import com.lvpb.scorpio.framework.websocket.push.RealtimeTypeRegistry;
+import com.lvpb.scorpio.framework.websocket.router.ClusterRouterFactory;
 import com.lvpb.scorpio.framework.websocket.router.LocalRealtimeRouter;
 import com.lvpb.scorpio.framework.websocket.router.RealtimeRouter;
-import com.lvpb.scorpio.framework.websocket.router.RedisRealtimeRouter;
 import com.lvpb.scorpio.framework.websocket.server.NettyRealtimeServer;
+import com.lvpb.scorpio.framework.websocket.session.NoOpRealtimeSessionIndex;
+import com.lvpb.scorpio.framework.websocket.session.RealtimeSessionIndex;
 import com.lvpb.scorpio.framework.websocket.session.RealtimeSessionRegistry;
 import com.lvpb.scorpio.framework.websocket.spi.RealtimeMessageType;
 import lombok.extern.slf4j.Slf4j;
-import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -24,38 +27,36 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import java.util.UUID;
 
 /**
- * websocket 模块自动装配（36 号 Q10 装配收口）。
+ * websocket 自动装配。{@code scorpio.websocket.enabled=true} 才创建 Bean。
  *
- * <p><b>装配链</b>：{@code scorpio.websocket.enabled=true} 才装配 → 会话注册表 → 认证器（<b>缺席
- * 启动失败</b>——WEBSOCKET_AUTHENTICATOR_REQUIRED，连接无认证不可降级
- * fail-closed）→ 频道授权器（缺席 DENY_ALL 保守缺省——ROOM/DEVICE 拒绝）→
- * 路由器分级（RedissonClient 在场 → Redis 路由；缺席 → 本地路由+WARN
- * [S-Degrade]）→ 推送服务（类型注册制：内置三+SPI 收集）→ Netty 服务器
- * （SmartLifecycle）→ 自知日志。</p>
+ * <p>没有 {@link RealtimeAuthenticator} 时不启动 Netty。推送 Bean 仍会暴露，
+ * 调用立即失败。路由档位见 {@link WebsocketRouterMode}。</p>
  *
  * @author lvpb
  */
 @Slf4j
-@AutoConfiguration
+@AutoConfiguration(afterName = {
+        "com.lvpb.scorpio.framework.auth.config.ScorpioAuthAutoConfiguration"
+})
 @ConditionalOnProperty(prefix = WebsocketConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ScorpioWebsocketProperties.class)
 public class ScorpioWebsocketAutoConfiguration implements SmartInitializingSingleton {
 
     private final ApplicationContext applicationContext;
     private final ScorpioWebsocketProperties properties;
+    private final String nodeId = UUID.randomUUID().toString().replace("-", "");
 
     /**
-     * 构造注入。
-     *
      * @param applicationContext 应用上下文
-     * @param properties         配置面
+     * @param properties         配置
      */
     public ScorpioWebsocketAutoConfiguration(ApplicationContext applicationContext,
                                              ScorpioWebsocketProperties properties) {
@@ -64,7 +65,18 @@ public class ScorpioWebsocketAutoConfiguration implements SmartInitializingSingl
     }
 
     /**
-     * 会话注册表。
+     * 进程内分项指标。
+     *
+     * @return 指标
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public WebsocketMetrics websocketMetrics() {
+        return new WebsocketMetrics();
+    }
+
+    /**
+     * 会话注册表。挤占锁在注册表的用户键上。
      *
      * @return 注册表
      */
@@ -75,124 +87,161 @@ public class ScorpioWebsocketAutoConfiguration implements SmartInitializingSingl
     }
 
     /**
-     * 路由器（分级装配——RedissonClient 在场 Redis/缺席本地）。
+     * 跨节点会话索引。本地档为空实现；Redis 档挂 Redis 集合。
      *
-     * @param registry        会话注册表
-     * @param redissonProvider Redisson Provider（可空——cache 缺席形态）
+     * @param cluster Redis 工厂
+     * @return 索引
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public RealtimeSessionIndex realtimeSessionIndex(ObjectProvider<ClusterRouterFactory> cluster) {
+        if (!useRedis(cluster.getIfAvailable())) {
+            return new NoOpRealtimeSessionIndex();
+        }
+        Duration ttl = properties.getIdleTimeout().multipliedBy(3);
+        return cluster.getObject().createIndex(nodeId, ttl);
+    }
+
+    /**
+     * 在线快照：本节点计数 + 可选索引 online 判定。
+     *
+     * @param registry 会话表
+     * @param index    索引
+     * @return 在线查询
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public LocalRealtimePresence localRealtimePresence(RealtimeSessionRegistry registry,
+                                                       RealtimeSessionIndex index) {
+        return new LocalRealtimePresence(registry, index);
+    }
+
+    /**
+     * 内置三类型加上业务 SPI。
+     *
+     * @param typeSpi 业务类型
+     * @return 类型表
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public RealtimeTypeRegistry realtimeTypeRegistry(ObjectProvider<RealtimeMessageType> typeSpi) {
+        List<String> names = new ArrayList<>();
+        names.add(WebsocketConstants.TYPE_AUTH_KICKOUT);
+        names.add(WebsocketConstants.TYPE_SYSTEM_NOTICE);
+        names.add(WebsocketConstants.TYPE_TASK_PROGRESS);
+        typeSpi.orderedStream().flatMap(spi -> spi.types().stream()).forEach(names::add);
+        return new RealtimeTypeRegistry(names);
+    }
+
+    /**
+     * 按 router 档位选择本地或 Redis。redis 档没有客户端时启动失败。
+     *
+     * @param registry 会话注册表
+     * @param metrics  指标
+     * @param index    会话索引
+     * @param cluster  Redis 工厂
      * @return 路由器
      */
     @Bean
     @ConditionalOnMissingBean(RealtimeRouter.class)
     public RealtimeRouter realtimeRouter(RealtimeSessionRegistry registry,
-                                         ObjectProvider<RedissonClient> redissonProvider) {
-        RedissonClient redisson = redissonProvider.getIfAvailable();
-        if (ObjectUtil.isNotNull(redisson)) {
-            return new RedisRealtimeRouter(registry, redisson, nodeId());
+                                         WebsocketMetrics metrics,
+                                         RealtimeSessionIndex index,
+                                         ObjectProvider<ClusterRouterFactory> cluster) {
+        ClusterRouterFactory factory = cluster.getIfAvailable();
+        if (!useRedis(factory)) {
+            if (properties.routerMode() == WebsocketRouterMode.AUTO) {
+                log.warn("[scorpio][websocket] router=auto 且 RedissonClient 缺席，使用本地路由");
+            } else if (factory != null && factory.clientAvailable()) {
+                log.info("[scorpio][websocket] router=local，不使用已存在的 RedissonClient");
+            }
+            return new LocalRealtimeRouter(registry, metrics);
         }
-        log.warn("[scorpio][websocket] cache/Redisson 缺席——本地路由单实例形态（S-Degrade：跨实例推送不可达其他节点）");
-        return new LocalRealtimeRouter(registry);
+        log.info("[scorpio][websocket] router={} ，使用 Redis 路由+会话索引 node={}",
+                properties.routerMode().name().toLowerCase(), nodeId);
+        return factory.createRouter(registry, metrics, nodeId, index);
     }
 
     /**
-     * 推送服务（类型注册制：内置三 + SPI 收集）。
+     * 推送服务。没有认证器时仍注册，但每次调用立即失败。
      *
-     * @param router    路由器
-     * @param typeSpi   消息类型 SPI 集
+     * @param router         路由器
+     * @param types          类型表
+     * @param metrics        指标
+     * @param authenticators 认证器
      * @return 推送服务
      */
     @Bean
     @ConditionalOnMissingBean
     public RealtimePushService realtimePushService(RealtimeRouter router,
-                                                   List<RealtimeMessageType> typeSpi) {
-        Set<String> types = Stream.concat(
-                Stream.of(WebsocketConstants.TYPE_AUTH_KICKOUT,
-                        WebsocketConstants.TYPE_SYSTEM_NOTICE,
-                        WebsocketConstants.TYPE_TASK_PROGRESS),
-                typeSpi.stream().flatMap(spi -> spi.types().stream()))
-                .collect(Collectors.toSet());
-        return new RealtimePushService(router, types);
+                                                   RealtimeTypeRegistry types,
+                                                   WebsocketMetrics metrics,
+                                                   ObjectProvider<RealtimeAuthenticator> authenticators) {
+        return new RealtimePushService(router, types, metrics, authenticators.getIfAvailable() != null);
+    }
+
+    @Override
+    public void afterSingletonsInstantiated() {
+        RealtimeRouter router = applicationContext.getBean(RealtimeRouter.class);
+        RealtimePushService push = applicationContext.getBean(RealtimePushService.class);
+        RealtimeAuthenticator authenticator = applicationContext
+                .getBeanProvider(RealtimeAuthenticator.class).getIfAvailable();
+        if (authenticator == null) {
+            log.warn("[scorpio][websocket] 已装配但未监听端口：没有 RealtimeAuthenticator，推送调用将失败 | 路由 {} | {}",
+                    router.mode(), push.stats());
+            return;
+        }
+        log.info("[scorpio][websocket] 已监听 {}:{}{} | 路由 {} | 节点 {} | {}",
+                properties.getHost(), properties.getPort(), properties.getPath(),
+                router.mode(), nodeId, push.stats());
+    }
+
+    private boolean useRedis(ClusterRouterFactory factory) {
+        WebsocketRouterMode mode = properties.routerMode();
+        boolean client = factory != null && factory.clientAvailable();
+        if (mode == WebsocketRouterMode.REDIS && !client) {
+            throw new FrameworkException(WebsocketReason.WEBSOCKET_REDIS_CLIENT_REQUIRED,
+                    "scorpio.websocket.router=redis 但没有可用的 RedissonClient");
+        }
+        return mode != WebsocketRouterMode.LOCAL && client;
     }
 
     /**
-     * Netty 服务器域（P1-5 评审重构——原认证器缺席返回 new Object() 占位：
-     * 返回类型 Object 丢失探测语义[业务无法 @ConditionalOnBean(NettyRealtimeServer)]
-     * +噪音 Bean+@ConditionalOnMissingBean 失效。重构为<b>嵌套条件装配</b>：
-     * 认证器在场才装配真服务器——缺席即无此 Bean[探测语义自然恢复，与
-     * trans G4 桥 ExcelBridgeConfiguration 同款形态——F14 评审 P1-4 同型]。
-     * S-Degrade 语义保留：缺席不炸上下文[传递依赖零打扰]，WARN 自知+推送
-     * 调用时报错）。
+     * 有认证器才监听端口。
      */
-    @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
+    @Configuration(proxyBeanMethods = false)
     @ConditionalOnBean(RealtimeAuthenticator.class)
     static class ServerConfiguration {
 
         /**
-         * Netty 服务器（SmartLifecycle 启停托管）。
+         * Netty 服务器。
          *
-         * @param authenticator      认证器（嵌套条件保证在位）
-         * @param authorizerProvider 授权器 Provider（缺席 DENY_ALL）
-         * @param registry           会话注册表
-         * @param wsProperties       配置面（外部实例字段经参数注入——static 嵌套类）
+         * @param authenticator 认证器
+         * @param authorizers   授权器
+         * @param registry      会话注册表
+         * @param router        路由器
+         * @param types         类型表
+         * @param metrics       指标
+         * @param sessionIndex  会话索引
+         * @param wsProperties  配置
          * @return 服务器
          */
         @Bean
         @ConditionalOnMissingBean
         public NettyRealtimeServer nettyRealtimeServer(RealtimeAuthenticator authenticator,
-                                                       ObjectProvider<ChannelAuthorizer> authorizerProvider,
+                                                       ObjectProvider<ChannelAuthorizer> authorizers,
                                                        RealtimeSessionRegistry registry,
+                                                       RealtimeRouter router,
+                                                       RealtimeTypeRegistry types,
+                                                       WebsocketMetrics metrics,
+                                                       RealtimeSessionIndex sessionIndex,
                                                        ScorpioWebsocketProperties wsProperties) {
-            ChannelAuthorizer authorizer = authorizerProvider.getIfAvailable();
-            if (ObjectUtil.isNull(authorizer)) {
+            ChannelAuthorizer authorizer = authorizers.getIfAvailable();
+            if (authorizer == null) {
                 authorizer = ChannelAuthorizer.DENY_ALL;
             }
-            return new NettyRealtimeServer(wsProperties, authenticator, authorizer, registry);
+            return new NettyRealtimeServer(wsProperties, authenticator, authorizer,
+                    registry, router, types, metrics, sessionIndex);
         }
-    }
-
-    /**
-     * 启动收口：自知。
-     */
-    @Override
-    public void afterSingletonsInstantiated() {
-        logSelfAwareness();
-    }
-
-    /**
-     * 节点标识（Redis 路由的回环丢弃锚——实例级随机）。
-     */
-    private String nodeId() {
-        return IdUtil.fastSimpleUUID();
-    }
-
-    /**
-     * 自知（启动日志——端口/路由形态/认证器/四限数值/类型数；认证器缺席
-     * 时自知"服务器未启动"形态[WARN 在装配期已发，此处 INFO 补齐形态]）。
-     */
-    private void logSelfAwareness() {
-        RealtimeRouter router = applicationContext.getBean(RealtimeRouter.class);
-        RealtimePushService push = applicationContext.getBean(RealtimePushService.class);
-        RealtimeAuthenticator authenticator = applicationContext.getBeanProvider(
-                RealtimeAuthenticator.class).getIfAvailable();
-        List<RealtimeMessageType> typeSpi = applicationContext.getBeanProvider(
-                RealtimeMessageType.class).orderedStream().toList();
-        if (ObjectUtil.isNull(authenticator)) {
-            log.warn("[scorpio] websocket 已装配但服务器未启动（RealtimeAuthenticator 缺席——请引入"
-                            + " scorpio-framework-auth 或自行注册认证器 Bean | 路由: {} | 消息类型: 内置3+SPI {}）",
-                    "redis".equals(router.mode()) ? "Redis 跨实例" : "本地单实例",
-                    typeSpi.stream().mapToInt(t -> t.types().size()).sum());
-            return;
-        }
-        log.info("[scorpio] websocket 已装配（端口: {} 路径: {} | 路由: {} | 认证器: {} | "
-                        + "四限: 心跳{} 空闲{} 用户连接{} 帧{}KB 速率{}条/s 水位{}/{} | "
-                        + "消息类型: 内置3+SPI {} | {}）",
-                properties.getPort(), properties.getPath(),
-                "redis".equals(router.mode()) ? "Redis 跨实例" : "本地单实例（S-Degrade）",
-                authenticator.getClass().getSimpleName(),
-                properties.getHeartbeatInterval(), properties.getIdleTimeout(),
-                properties.getMaxConnectionsPerUser(), properties.getMaxFrameSize() / 1024,
-                properties.getRateLimit().getMessagesPerSecond(),
-                properties.getHighWaterMark(), properties.getLowWaterMark(),
-                typeSpi.stream().mapToInt(t -> t.types().size()).sum(),
-                push.stats());
     }
 }

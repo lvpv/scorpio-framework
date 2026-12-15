@@ -4,14 +4,13 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * websocket 配置面（36 号 Q2/Q5/Q9——Server/Router/RateLimit 三段）。
+ * websocket 配置面。{@code enabled} 缺省 false，L3 显式打开。
  *
- * <p><b>数值语义</b>（对照卡 5.11/5.16）：四限数值是连接治理的缺省锚——
- * 心跳 10s/空闲 60s/每用户 5 连接/单帧 64KB/每连接 20 条每秒/出站水位
- * 1000·200。</p>
+ * <p>写缓冲水位的单位是<b>字节</b>，对应 Netty {@code WriteBufferWaterMark}，不是排队条数。</p>
  *
  * @author lvpb
  */
@@ -20,84 +19,113 @@ import java.util.List;
 public class ScorpioWebsocketProperties {
 
     /**
-     * 模块总开关。L3 能力，缺省关闭，须显式 {@code scorpio.websocket.enabled=true}。
+     * 模块总开关。缺省关闭，须显式 {@code scorpio.websocket.enabled=true}。
      */
     private boolean enabled = false;
 
     /**
-     * Netty 独立端口（36 号 Q2——MVC 18080 不动；缺省 18081）
+     * 路由档位：auto、local、redis。缺省 auto。
+     */
+    private String router = "auto";
+
+    /**
+     * 监听地址。缺省 {@code 0.0.0.0}；只对本机开放时可改为 {@code 127.0.0.1}。
+     */
+    private String host = "0.0.0.0";
+
+    /**
+     * Netty 独立端口。缺省 18081。
      */
     private int port = 18081;
 
     /**
-     * WebSocket 路径（缺省 /ws——生产经 Nginx 代理到本端口）
+     * WebSocket 路径。缺省 /ws。
      */
     private String path = "/ws";
 
     /**
-     * 首帧认证窗口（36 号 Q5——建立连接后必须在此窗口内发 CONNECT；缺省 5s）
+     * 允许的浏览器 Origin。空列表=不校验（原生客户端）。浏览器部署须显式填写。
+     */
+    private List<String> allowedOrigins = new ArrayList<>();
+
+    /**
+     * 首帧认证的绝对截止。连接建立后经过这段时间仍未 CONNECT 成功即关闭。缺省 5 秒。
+     * 截止前的非 CONNECT 帧不延长这个时间。
      */
     private Duration authTimeout = Duration.ofSeconds(5);
 
     /**
-     * 心跳间隔（36 号 Q9——客户端 PING/服务端 PONG；缺省 10s；
-     * 心跳期顺带查 Token 有效性[Q8 第一层]）
+     * 心跳间隔，写入 CONNECTED 帧。缺省 10 秒。
      */
     private Duration heartbeatInterval = Duration.ofSeconds(10);
 
     /**
-     * 空闲超时（无任何读事件即断开；缺省 60s）
+     * 读空闲超时。也用作慢客户端持续不可写后的关闭等待。缺省 60 秒。
      */
     private Duration idleTimeout = Duration.ofSeconds(60);
 
     /**
-     * 单帧上限（字节；缺省 64KB）
+     * 单帧上限（字节）。缺省 64KB。
      */
     private int maxFrameSize = 65536;
 
     /**
-     * 每用户最大连接数（超出关最旧——挤占语义；缺省 5）
+     * 每用户最大连接数。超出时关最旧的连接。缺省 5。0 表示不限制。
      */
     private int maxConnectionsPerUser = 5;
 
     /**
-     * 每租户最大连接数（0=不限；缺省不限）
+     * 每租户最大连接数。0 表示不限制。缺省不限制。
      */
     private int maxConnectionsPerTenant = 0;
 
     /**
-     * 每 session 最大订阅频道数（缺省 100）
+     * 尚未认证的连接上限。超出立即关闭。缺省 1024。0 表示不限制。
+     */
+    private int maxUnauthenticatedConnections = 1024;
+
+    /**
+     * 每条连接最大订阅频道数。缺省 100。
      */
     private int maxChannelsPerSession = 100;
 
     /**
-     * 出站队列高水位（超过则暂停读+标记慢客户端；缺省 1000）
+     * 出站写缓冲低水位（字节）。低于此值恢复读。缺省 32KB。
      */
-    private int highWaterMark = 1000;
+    private int lowWaterMark = 32 * 1024;
 
     /**
-     * 出站队列低水位（回落至此恢复读；缺省 200）
+     * 出站写缓冲高水位（字节）。达到后通道不可写并暂停读。缺省 64KB。必须大于等于低水位。
      */
-    private int lowWaterMark = 200;
+    private int highWaterMark = 64 * 1024;
 
     /**
-     * 限流段（36 号 Q9）
+     * 入站限流。固定 1 秒桶，不是滑动窗口。
      */
     private RateLimit rateLimit = new RateLimit();
 
     /**
-     * 限流配置（每连接维度）。
+     * 解析路由档位。
+     *
+     * @return 档位
+     */
+    public WebsocketRouterMode routerMode() {
+        return WebsocketRouterMode.parse(router);
+    }
+
+    /**
+     * 每连接入站限流。
      */
     @Data
     public static class RateLimit {
 
         /**
-         * 每秒消息数上限（缺省 20）
+         * 每秒消息数上限。缺省 20。
          */
         private int messagesPerSecond = 20;
 
         /**
-         * 每秒字节数上限（缺省 1MB）
+         * 每秒字节数上限。缺省 1MB。
          */
         private long bytesPerSecond = 1048576L;
     }

@@ -1,5 +1,6 @@
 package com.lvpb.scorpio.framework.websocket.protocol;
 
+import com.lvpb.scorpio.framework.core.exception.FrameworkReason;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
@@ -27,8 +28,8 @@ import java.util.Map;
  * @param timestamp 时间戳（服务端生成帧填写）
  * @param sequence  序号（IM 预留——首期 null）
  * @param needAck   需确认（IM 预留——首期 false）
- * @param errorCode 错误码（ERROR 帧）
- * @param errorMessage 错误消息（ERROR 帧）
+ * @param errorCode 错误码（ERROR 帧不再使用 11 位码，保持 null）
+ * @param errorMessage 错误消息（ERROR 帧的可读说明）
  * @author lvpb
  */
 public record RealtimeFrame(
@@ -113,15 +114,29 @@ public record RealtimeFrame(
     }
 
     /**
-     * ERROR 帧便捷构造。
+     * 订阅或退订回执。op 仍是 SUBSCRIBED，用 payload.subscribed 区分。
      *
-     * @param id      对应请求的幂等 ID（可空）
-     * @param code    错误码
-     * @param message 错误消息
+     * @param id         对应请求的幂等 ID
+     * @param channel    频道
+     * @param subscribed true 订阅成功，false 退订后不再订阅
      * @return 帧
      */
-    public static RealtimeFrame error(@Nullable String id, long code, String message) {
-        return new RealtimeFrame(FrameOp.ERROR, id, null, 1, null, null, null, null,
-                null, null, null, System.currentTimeMillis(), null, false, code, message);
+    public static RealtimeFrame subscription(@Nullable String id, @Nullable String channel, boolean subscribed) {
+        return new RealtimeFrame(FrameOp.SUBSCRIBED, id, null, 1, channel,
+                Map.of("subscribed", subscribed), null, null, null, null, null,
+                System.currentTimeMillis(), null, false, null, null);
+    }
+
+    /**
+     * ERROR 帧。type 是原因名 {@link FrameworkReason#reason()}，errorMessage 是可读说明。
+     * 不使用 11 位协议码。
+     *
+     * @param id     对应请求的幂等 ID，可空
+     * @param reason 机制原因
+     * @return 帧
+     */
+    public static RealtimeFrame error(@Nullable String id, FrameworkReason reason) {
+        return new RealtimeFrame(FrameOp.ERROR, id, reason.reason(), 1, null, null, null, null,
+                null, null, null, System.currentTimeMillis(), null, false, null, reason.message());
     }
 }
