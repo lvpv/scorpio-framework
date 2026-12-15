@@ -1,6 +1,9 @@
 package com.lvpb.scorpio.framework.plugin.delivery;
 
-import cn.hutool.core.util.ObjectUtil;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
+import com.lvpb.scorpio.framework.plugin.config.ScorpioPluginProperties;
+import com.lvpb.scorpio.framework.plugin.exception.PluginReason;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -48,23 +51,44 @@ public final class PluginZipReader {
      * @param maxTotalUnpacked 解压总量上限
      * @param maxFileSize 单文件上限
      * @param maxEntries 条目数上限
-     * @return ZIP 结构（条目清单+描述文件字节）
-     * @throws IllegalArgumentException 任何防线违规（消息含违规原因）
+     * @param limits 配置限额
+     * @return ZIP 结构
+     */
+    public static ZipStructure read(byte[] bytes, ScorpioPluginProperties.PackageLimits limits) {
+        if (limits == null) {
+            throw invalid("ZIP 限额未配置");
+        }
+        return read(bytes, limits.getMaxPackageSize(), limits.getMaxTotalUnpacked(),
+                limits.getMaxFileSize(), limits.getMaxEntries());
+    }
+
+    /**
+     * @return ZIP 结构
      */
     public static ZipStructure read(byte[] bytes, long maxPackageSize, long maxTotalUnpacked,
                                     long maxFileSize, int maxEntries) {
-        // 限额防线：包大小
-        if (ObjectUtil.isNull(bytes) || bytes.length == 0) {
-            throw new IllegalArgumentException("插件包为空");
+        try {
+            return readUnchecked(bytes, maxPackageSize, maxTotalUnpacked, maxFileSize, maxEntries);
+        } catch (FrameworkException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            throw invalid("插件包解析失败: " + ex.getMessage(), ex);
+        }
+    }
+
+    private static ZipStructure readUnchecked(byte[] bytes, long maxPackageSize, long maxTotalUnpacked,
+                                              long maxFileSize, int maxEntries) {
+        if (bytes == null || bytes.length == 0) {
+            throw invalid("插件包为空");
         }
         if (bytes.length > maxPackageSize) {
-            throw new IllegalArgumentException("插件包超过 " + maxPackageSize / 1024 / 1024 + " MiB 上限");
+            throw invalid("插件包超过 " + maxPackageSize / 1024 / 1024 + " MiB 上限");
         }
         java.nio.ByteBuffer buffer = java.nio.ByteBuffer.wrap(bytes);
         // 结构防线：EOCD 定位（末尾 22 字节最小 EOCD——拒 ZIP64 由 EOCD 字段校验承载）
         int eocdOffset = locateEocd(buffer);
         if (eocdOffset < 0) {
-            throw new IllegalArgumentException("ZIP 目录非法（无 EOCD）");
+            throw invalid("ZIP 目录非法（无 EOCD）");
         }
         buffer.position(eocdOffset + 4);
         int diskNumber = u16(buffer);
@@ -77,11 +101,11 @@ public final class PluginZipReader {
         if (diskNumber != 0 || centralDirDisk != 0
                 || entriesOnDisk == 0xFFFF || totalEntries == 0xFFFF
                 || centralDirSize == 0xFFFFFFFFL || centralDirOffset == -1) {
-            throw new IllegalArgumentException("ZIP64 不受支持（拒绝）");
+            throw invalid("ZIP64 不受支持（拒绝）");
         }
         // 限额防线：条目数
         if (totalEntries > maxEntries) {
-            throw new IllegalArgumentException("条目数超过上限 " + maxEntries);
+            throw invalid("条目数超过上限 " + maxEntries);
         }
         // 中央目录遍历（结构+路径+私有配置+限额累计）
         List<ZipStructure.ZipEntry> entries = new ArrayList<>(totalEntries);
@@ -91,14 +115,14 @@ public final class PluginZipReader {
         for (int i = 0; i < totalEntries; i++) {
             int sig = u32(buffer);
             if (sig != CENTRAL_DIR_ENTRY_SIG) {
-                throw new IllegalArgumentException("ZIP 目录非法（中央目录条目签名不符）");
+                throw invalid("ZIP 目录非法（中央目录条目签名不符）");
             }
             buffer.position(buffer.position() - 4);
             ZipStructure.ZipEntry entry = readCentralEntry(buffer, maxFileSize, normalizedPaths);
             if (!entry.directory()) {
                 totalUnpacked += entry.size();
                 if (totalUnpacked > maxTotalUnpacked) {
-                    throw new IllegalArgumentException(
+                    throw invalid(
                             "解压总量超过 " + maxTotalUnpacked / 1024 / 1024 + " MiB 上限（zip bomb 防护）");
                 }
             }
@@ -128,10 +152,10 @@ public final class PluginZipReader {
         int localHeaderOffset = (int) (u32(buffer) & 0xFFFFFFFFL);
         // 加密拒绝（标志位 0）
         if ((flags & 0x1) != 0) {
-            throw new IllegalArgumentException("加密条目不受支持: " + "(flags=0x" + Integer.toHexString(flags) + ")");
+            throw invalid("加密条目不受支持: " + "(flags=0x" + Integer.toHexString(flags) + ")");
         }
         if (nameLength <= 0 || nameLength > 512) {
-            throw new IllegalArgumentException("文件名长度非法");
+            throw invalid("文件名长度非法");
         }
         byte[] nameBytes = new byte[nameLength];
         buffer.get(nameBytes);
@@ -142,11 +166,11 @@ public final class PluginZipReader {
         boolean directory = name.endsWith("/");
         // 符号链接拒绝（Unix 外部属性高 16 位的 S_IFLNK 0xA000）
         if (!directory && (externalAttrs >>> 16 & 0xF000) == 0xA000) {
-            throw new IllegalArgumentException("符号链接不受支持: " + name);
+            throw invalid("符号链接不受支持: " + name);
         }
         // 限额防线：单文件
         if (!directory && size > maxFileSize) {
-            throw new IllegalArgumentException("单文件超过 " + maxFileSize / 1024 / 1024 + " MiB 上限: " + name);
+            throw invalid("单文件超过 " + maxFileSize / 1024 / 1024 + " MiB 上限: " + name);
         }
         // 私有配置防线
         if (!directory) {
@@ -157,30 +181,14 @@ public final class PluginZipReader {
     }
 
     /**
-     * 路径校验（穿越/绝对/保留路径/大小写与 NFC 冲突）。
+     * 路径段规则之后再拒绝 NFC / 大小写冲突。
      */
     private static void validatePath(String name, java.util.Set<String> normalizedPaths) {
-        if (name.isEmpty()) {
-            throw new IllegalArgumentException("空路径条目");
-        }
-        // 路径穿越（../ 与反斜杠形态）与绝对路径
-        if (name.contains("../") || name.contains("..\\") || name.startsWith("/")
-                || name.contains(":\\") || name.matches("^[A-Za-z]:.*")) {
-            throw new IllegalArgumentException("路径穿越或绝对路径: " + name);
-        }
-        // 保留设备名（Windows）
-        String fileName = name.contains("/") ? name.substring(name.lastIndexOf('/') + 1) : name;
-        String stem = fileName.contains(".") ? fileName.substring(0, fileName.indexOf('.')) : fileName;
-        String upper = stem.toUpperCase(java.util.Locale.ROOT);
-        if (upper.equals("CON") || upper.equals("PRN") || upper.equals("AUX") || upper.equals("NUL")
-                || upper.matches("COM[1-9]") || upper.matches("LPT[1-9]")) {
-            throw new IllegalArgumentException("Windows 保留设备名: " + name);
-        }
-        // 大小写与 NFC 冲突（规范化后查重——Linux 大小写敏感场景的路径混淆）
+        PackagePathRules.validate(name);
         String normalized = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFC)
                 .toLowerCase(java.util.Locale.ROOT);
         if (!normalizedPaths.add(normalized)) {
-            throw new IllegalArgumentException("路径规范化冲突（大小写或 NFC）: " + name);
+            throw invalid("路径规范化冲突（大小写或 NFC）: " + name);
         }
     }
 
@@ -191,21 +199,21 @@ public final class PluginZipReader {
         String lower = name.toLowerCase(java.util.Locale.ROOT);
         String fileName = lower.contains("/") ? lower.substring(lower.lastIndexOf('/') + 1) : lower;
         if (fileName.equals(".env")) {
-            throw new IllegalArgumentException("私有配置不受支持: " + name);
+            throw invalid("私有配置不受支持: " + name);
         }
         if (fileName.startsWith("application-")) {
             for (String profile : new String[]{"dev", "local", "test"}) {
                 if (fileName.equals("application-" + profile + ".yml")
                         || fileName.equals("application-" + profile + ".yaml")
                         || fileName.equals("application-" + profile + ".properties")) {
-                    throw new IllegalArgumentException("开发环境配置不受支持: " + name);
+                    throw invalid("开发环境配置不受支持: " + name);
                 }
             }
         }
         String[] segments = name.split("/");
         for (String segment : segments) {
             if (segment.equals("target") || segment.equals("node_modules") || segment.equals(".git")) {
-                throw new IllegalArgumentException("构建/依赖目录不受支持: " + name);
+                throw invalid("构建/依赖目录不受支持: " + name);
             }
         }
     }
@@ -240,5 +248,13 @@ public final class PluginZipReader {
         int b2 = buffer.get() & 0xFF;
         int b3 = buffer.get() & 0xFF;
         return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
+    }
+
+    private static FrameworkException invalid(String message) {
+        return new FrameworkException(PluginReason.PLUGIN_PACKAGE_INVALID, message);
+    }
+
+    private static FrameworkException invalid(String message, Throwable cause) {
+        return new FrameworkException(PluginReason.PLUGIN_PACKAGE_INVALID, message, cause);
     }
 }

@@ -10,6 +10,7 @@ import com.lvpb.scorpio.framework.job.exception.JobReason;
 import com.lvpb.scorpio.framework.job.execute.JobLogCleanService;
 import com.lvpb.scorpio.framework.job.execute.JobReconciliationService;
 import com.lvpb.scorpio.framework.job.execute.JobSkipTriggerListener;
+import com.lvpb.scorpio.framework.job.registry.JobFeatureGate;
 import com.lvpb.scorpio.framework.job.registry.JobHandlerRegistry;
 import com.lvpb.scorpio.framework.job.schedule.JobScheduleService;
 import com.lvpb.scorpio.framework.job.schedule.SchedulerManager;
@@ -65,8 +66,9 @@ public class ScorpioJobAutoConfiguration implements SmartInitializingSingleton {
      */
     @Bean
     @ConditionalOnMissingBean
-    public JobHandlerRegistry jobHandlerRegistry(ListableBeanFactory beanFactory) {
-        return new JobHandlerRegistry(beanFactory);
+    public JobHandlerRegistry jobHandlerRegistry(ListableBeanFactory beanFactory,
+                                                 ObjectProvider<JobFeatureGate> featureGate) {
+        return new JobHandlerRegistry(beanFactory, featureGate.getIfAvailable());
     }
 
     /**
@@ -266,6 +268,27 @@ public class ScorpioJobAutoConfiguration implements SmartInitializingSingleton {
             } catch (Exception ignored) {
                 // 下一轮
             }
+        }
+    }
+
+    /**
+     * plugin 在 classpath 时接入功能门禁。缺席则任务注册与执行与原来一致。
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "com.lvpb.scorpio.framework.plugin.feature.FeatureGateChecker")
+    static class PluginFeatureConfiguration {
+
+        /**
+         * @param checking STARTUP 快照；plugin 未启用时没有
+         * @param gates    原始门禁
+         * @return 任务门禁
+         */
+        @Bean
+        @ConditionalOnMissingBean(JobFeatureGate.class)
+        public JobFeatureGate pluginJobFeatureGate(
+                org.springframework.beans.factory.ObjectProvider<com.lvpb.scorpio.framework.plugin.feature.CheckingFeatureGate> checking,
+                org.springframework.beans.factory.ObjectProvider<com.lvpb.scorpio.framework.plugin.feature.FeatureGate> gates) {
+            return new PluginJobFeatureGate(checking, gates);
         }
     }
 }

@@ -1,8 +1,7 @@
 package com.lvpb.scorpio.framework.plugin.feature;
 
-import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.exception.BusinessException;
-import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
+import com.lvpb.scorpio.framework.plugin.exception.PluginReason;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.NonNull;
@@ -10,42 +9,34 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 /**
- * FeatureGate Web 拦截器（38 号 Q3 四点门禁之①——HTTP 入口）。
- *
- * <p><b>形态</b>：吸收 forge FeatureGateInterceptor（HandlerInterceptor）
- * ——拦 Controller/HandlerMethod 上的 {@link RequiresFeature}。
- * 未标注的 Handler 零感知直通。</p>
- *
- * @author lvpb
+ * HTTP 门禁。未标注 {@link RequiresFeature} 的处理器直接通过。
  */
 public class FeatureGateWebInterceptor implements HandlerInterceptor {
 
     private final FeatureGate featureGate;
 
     /**
-     * 构造注入。
-     *
-     * @param featureGate 功能门禁
+     * @param featureGate 有效门禁
      */
     public FeatureGateWebInterceptor(FeatureGate featureGate) {
         this.featureGate = featureGate;
     }
 
     @Override
-    public boolean preHandle(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull Object handler) {
+    public boolean preHandle(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
+                             @NonNull Object handler) {
         if (!(handler instanceof HandlerMethod handlerMethod)) {
             return true;
         }
-        // 方法注解优先于类注解（方法级细粒度）
         RequiresFeature requires = handlerMethod.getMethodAnnotation(RequiresFeature.class);
-        if (ObjectUtil.isNull(requires)) {
+        if (requires == null) {
             requires = handlerMethod.getBeanType().getAnnotation(RequiresFeature.class);
         }
-        if (ObjectUtil.isNull(requires)) {
+        if (requires == null) {
             return true;
         }
         if (!featureGate.isEnabled(requires.value())) {
-            throw new BusinessException(CoreExceptionCode.FORBIDDEN, "功能未开放: " + requires.value(), null);
+            throw new FrameworkException(PluginReason.PLUGIN_FEATURE_DISABLED, "功能未开放: " + requires.value());
         }
         return true;
     }

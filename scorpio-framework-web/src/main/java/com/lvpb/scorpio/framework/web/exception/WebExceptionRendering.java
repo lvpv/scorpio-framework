@@ -117,6 +117,9 @@ public final class WebExceptionRendering {
                 default -> HttpStatus.BAD_REQUEST.value();
             };
         }
+        if ("plugin".equals(module) && "PLUGIN_FEATURE_DISABLED".equals(reason)) {
+            return HttpStatus.FORBIDDEN.value();
+        }
         return HttpStatus.BAD_REQUEST.value();
     }
 

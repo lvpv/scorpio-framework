@@ -38,20 +38,12 @@ public final class PluginConstants {
     public static final String HISTORY_TABLE_PREFIX = "scorpio_plugin_";
 
     /**
-     * 插件路由前缀（38 号 Q5——/plugin/{pluginId}/** 转发子上下文）
+     * 插件路由前缀（/plugin/{pluginId}/**）。
      */
     public static final String ROUTE_PREFIX = "/plugin/";
 
     /**
-     * ClassLoader parent-first 白名单前缀（38 号 Q5——平台 API 强制走宿主防类身份分裂）
-     */
-    public static final String[] PARENT_FIRST_PREFIXES = {
-            "java.", "javax.", "jakarta.", "jdk.", "sun.", "com.lvpb.scorpio.",
-            "org.springframework.", "org.slf4j.", "org.jspecify."
-    };
-
-    /**
-     * 运行模式（38 号 Q5——描述 runtime 字段值）
+     * 运行模式。
      */
     public static final String RUNTIME_IN_PROCESS = "IN_PROCESS";
     public static final String RUNTIME_PROCESS = "PROCESS";

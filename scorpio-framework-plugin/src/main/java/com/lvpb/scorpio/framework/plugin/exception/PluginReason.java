@@ -3,10 +3,7 @@ package com.lvpb.scorpio.framework.plugin.exception;
 import com.lvpb.scorpio.framework.core.exception.FrameworkReason;
 
 /**
- * plugin 机制失败原因（非对外 11 位码；协议拒绝归 CoreExceptionCode）。
- *
- * @author lvpb
- * @since 2026-11-27
+ * plugin 机制失败原因。协议打不开、包不合法、签名失败、依赖不成立都用本枚举，不借业务码。
  */
 public enum PluginReason implements FrameworkReason {
 

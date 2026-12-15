@@ -369,4 +369,22 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
                     mqProperties, eventPublisher, registry);
         }
     }
+
+    /**
+     * plugin 在 classpath 时，按 {@code @RequiresFeature} 决定监听器是否留下。
+     */
+    @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "com.lvpb.scorpio.framework.plugin.feature.FeatureGateChecker")
+    static class PluginFeatureConfiguration {
+
+        /**
+         * @param applicationContext 上下文
+         * @return 订阅守卫
+         */
+        @Bean
+        @ConditionalOnMissingBean(MqFeatureSubscriptionGuard.class)
+        public MqFeatureSubscriptionGuard mqFeatureSubscriptionGuard(ApplicationContext applicationContext) {
+            return new MqFeatureSubscriptionGuard(applicationContext);
+        }
+    }
 }

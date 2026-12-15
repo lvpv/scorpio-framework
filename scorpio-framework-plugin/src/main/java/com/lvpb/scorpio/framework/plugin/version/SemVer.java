@@ -1,6 +1,8 @@
 package com.lvpb.scorpio.framework.plugin.version;
 
-import cn.hutool.core.util.ObjectUtil;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
+import com.lvpb.scorpio.framework.plugin.exception.PluginReason;
+
 import java.util.regex.Pattern;
 
 /**
@@ -22,28 +24,35 @@ public record SemVer(int major, int minor, int patch) implements Comparable<SemV
     private static final Pattern PATTERN = Pattern.compile("^\\d+\\.\\d+\\.\\d+$");
 
     /**
-     * 解析（非法格式抛 IllegalArgumentException）。
-     *
-     * @param text 版本串（如 1.2.3）
+     * @param text 版本串，例如 1.2.3
      * @return SemVer
      */
     public static SemVer parse(String text) {
-        if (ObjectUtil.isNull(text) || !PATTERN.matcher(text).matches()) {
-            throw new IllegalArgumentException("非法 SemVer: " + text);
+        if (text == null || !PATTERN.matcher(text).matches()) {
+            throw new FrameworkException(PluginReason.PLUGIN_DESCRIPTOR_VALIDATION_FAILED, "非法 SemVer: " + text);
         }
         String[] parts = text.split("\\.");
-        return new SemVer(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]),
-                Integer.parseInt(parts[2]));
+        try {
+            return new SemVer(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+        } catch (NumberFormatException ex) {
+            throw new FrameworkException(PluginReason.PLUGIN_DESCRIPTOR_VALIDATION_FAILED, "非法 SemVer: " + text, ex);
+        }
     }
 
     /**
-     * 是否合法。
-     *
      * @param text 版本串
-     * @return true 合法
+     * @return 是否为三段 SemVer
      */
     public static boolean isValid(String text) {
-        return ObjectUtil.isNotNull(text) && PATTERN.matcher(text).matches();
+        if (text == null || !PATTERN.matcher(text).matches()) {
+            return false;
+        }
+        try {
+            parse(text);
+            return true;
+        } catch (FrameworkException ex) {
+            return false;
+        }
     }
 
     @Override
