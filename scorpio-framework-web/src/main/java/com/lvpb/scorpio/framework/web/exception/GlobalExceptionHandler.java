@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.web.exception;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
@@ -103,7 +101,9 @@ public class GlobalExceptionHandler {
         Map<String, String> fieldErrors = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors()
                 .forEach(error -> fieldErrors.putIfAbsent(error.getField(),
-                        StrUtil.blankToDefault(error.getDefaultMessage(), CoreExceptionCode.INVALID_PARAM.message())));
+                        error.getDefaultMessage() == null || error.getDefaultMessage().isBlank()
+                                ? CoreExceptionCode.INVALID_PARAM.message()
+                                : error.getDefaultMessage()));
         log.warn("[scorpio] 数据校验未通过: {}", fieldErrors);
         BusinessException business = new BusinessException(CoreExceptionCode.DATA_VALIDATION_FAILED, fieldErrors);
         return ResponseEntity.badRequest().body(render(business));
@@ -153,7 +153,7 @@ public class GlobalExceptionHandler {
         }
         Throwable cause = ex.getCause();
         int depth = 0;
-        while (ObjectUtil.isNotNull(cause) && depth < 8) {
+        while (cause != null && depth < 8) {
             if (cause instanceof MaxUploadSizeExceededException max) {
                 return uploadTooLarge(max);
             }
@@ -252,7 +252,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(FrameworkException.class)
     public ResponseEntity<ActionResult<Object>> handleFrameworkException(@NonNull FrameworkException ex) {
         int status = WebExceptionRendering.httpStatusOfFramework(ex);
-        String message = StrUtil.blankToDefault(ex.getMessage(), ex.getReason().message());
+        String message = ex.getMessage() == null || ex.getMessage().isBlank()
+                ? ex.getReason().message()
+                : ex.getMessage();
         if (status >= 500) {
             log.error("[scorpio] 机制异常: module={}, reason={}",
                     ex.getReason().module(), ex.getReason().reason(), ex);
@@ -277,13 +279,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ActionResult<Object>> handleException(@NonNull Exception ex) {
         BusinessException wrappedBiz = WebExceptionRendering.findBusinessException(ex);
-        if (ObjectUtil.isNotNull(wrappedBiz) && wrappedBiz != ex) {
+        if (wrappedBiz != null && wrappedBiz != ex) {
             log.warn("[scorpio] 包装透传的业务异常（{} 包装）: code={}, message={}",
                     ex.getClass().getSimpleName(), wrappedBiz.getCode(), wrappedBiz.getMessage());
             return handleBusinessException(wrappedBiz);
         }
         FrameworkException wrappedFw = WebExceptionRendering.findFrameworkException(ex);
-        if (ObjectUtil.isNotNull(wrappedFw) && wrappedFw != ex) {
+        if (wrappedFw != null && wrappedFw != ex) {
             log.warn("[scorpio] 包装透传的机制异常（{} 包装）: module={}, reason={}",
                     ex.getClass().getSimpleName(),
                     wrappedFw.getReason().module(),
@@ -306,7 +308,7 @@ public class GlobalExceptionHandler {
     private static boolean isUploadSizeExceeded(@NonNull Throwable ex) {
         Throwable current = ex;
         int depth = 0;
-        while (ObjectUtil.isNotNull(current) && depth < 8) {
+        while (current != null && depth < 8) {
             if (current instanceof MaxUploadSizeExceededException) {
                 return true;
             }
@@ -330,7 +332,9 @@ public class GlobalExceptionHandler {
         String name = ex.getClass().getName();
         if (name.startsWith("cn.dev33.satoken.oauth2.exception.")
                 || "cn.dev33.satoken.exception.NotLoginException".equals(name)) {
-            String msg = StrUtil.blankToDefault(ex.getMessage(), CoreExceptionCode.UNAUTHORIZED.message());
+            String msg = ex.getMessage() == null || ex.getMessage().isBlank()
+                    ? CoreExceptionCode.UNAUTHORIZED.message()
+                    : ex.getMessage();
             log.warn("[scorpio] 认证/OAuth 协议异常: type={}, message={}", name, msg);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ActionResult.error(CoreExceptionCode.UNAUTHORIZED.code(), msg));
@@ -377,7 +381,7 @@ public class GlobalExceptionHandler {
     static boolean isDatabaseRelated(@Nullable Throwable ex) {
         Throwable current = ex;
         int depth = 0;
-        while (ObjectUtil.isNotNull(current) && depth < CAUSE_CHAIN_MAX_DEPTH) {
+        while (current != null && depth < CAUSE_CHAIN_MAX_DEPTH) {
             if (matchesDbClassName(current) || matchesDbMessage(current)) {
                 return true;
             }
@@ -405,7 +409,7 @@ public class GlobalExceptionHandler {
      */
     private static boolean matchesDbMessage(@NonNull Throwable ex) {
         String message = ex.getMessage();
-        if (StrUtil.isBlank(message)) {
+        if ((message == null || message.isBlank())) {
             return false;
         }
         String lowerCaseMessage = message.toLowerCase();
@@ -423,7 +427,7 @@ public class GlobalExceptionHandler {
     private static boolean isRequestBodyLimitExceeded(@NonNull Throwable ex) {
         Throwable current = ex;
         int depth = 0;
-        while (ObjectUtil.isNotNull(current) && depth < CAUSE_CHAIN_MAX_DEPTH) {
+        while (current != null && depth < CAUSE_CHAIN_MAX_DEPTH) {
             if (current instanceof RequestBodyLimitExceededException) {
                 return true;
             }

@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.web.filter;
 
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.StrUtil;
+import java.util.UUID;
+
 import com.lvpb.scorpio.framework.core.context.RequestContext;
 import com.lvpb.scorpio.framework.core.context.RequestInfo;
 import com.lvpb.scorpio.framework.core.context.TraceContext;
@@ -83,8 +83,8 @@ public class TraceContextFilter extends OncePerRequestFilter {
     }
 
     private String resolveTraceId(@NonNull HttpServletRequest request) {
-        String upstreamId = StrUtil.trim(request.getHeader(REQUEST_ID_HEADER));
-        return StrUtil.isNotBlank(upstreamId) ? upstreamId : IdUtil.fastSimpleUUID();
+        String upstreamId = blankToNull(request.getHeader(REQUEST_ID_HEADER));
+        return upstreamId != null ? upstreamId : UUID.randomUUID().toString().replace("-", "");
     }
 
     private static @NonNull RequestInfo buildRequestInfo(
@@ -105,10 +105,11 @@ public class TraceContextFilter extends OncePerRequestFilter {
      * （完整可信代理链校验仍为演进项。）
      */
     private static @Nullable String resolveClientIp(@NonNull HttpServletRequest request) {
-        String forwarded = StrUtil.trim(request.getHeader("X-Forwarded-For"));
-        if (StrUtil.isNotBlank(forwarded)) {
-            String first = StrUtil.trim(StrUtil.subBefore(forwarded, ',', false));
-            if (StrUtil.isNotBlank(first)) {
+        String forwarded = blankToNull(request.getHeader("X-Forwarded-For"));
+        if (forwarded != null) {
+            int comma = forwarded.indexOf(',');
+            String first = (comma >= 0 ? forwarded.substring(0, comma) : forwarded).trim();
+            if (!first.isEmpty()) {
                 return first;
             }
         }
@@ -116,6 +117,6 @@ public class TraceContextFilter extends OncePerRequestFilter {
     }
 
     private static @Nullable String blankToNull(@Nullable String value) {
-        return StrUtil.isBlank(value) ? null : value.trim();
+        return (value == null || value.isBlank()) ? null : value.trim();
     }
 }

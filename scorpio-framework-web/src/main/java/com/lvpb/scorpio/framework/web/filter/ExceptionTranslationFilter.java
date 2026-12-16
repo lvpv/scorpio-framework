@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.web.filter;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
+import java.util.Objects;
+
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
@@ -110,7 +110,7 @@ public class ExceptionTranslationFilter extends OncePerRequestFilter {
             writeActionResult(response, status, body);
         } catch (ServletException ex) {
             Throwable root = ex;
-            while (ObjectUtil.isNotNull(root.getCause()) && root.getCause() != root) {
+            while (root.getCause() != null && root.getCause() != root) {
                 root = root.getCause();
             }
             String rootName = root.getClass().getName();
@@ -141,7 +141,7 @@ public class ExceptionTranslationFilter extends OncePerRequestFilter {
             String name = ex.getClass().getName();
             if (name.startsWith("cn.dev33.satoken.oauth2.exception.")
                     || NOT_LOGIN_EXCEPTION.equals(name)) {
-                String msg = ObjectUtil.defaultIfNull(ex.getMessage(), CoreExceptionCode.UNAUTHORIZED.message());
+                String msg = Objects.requireNonNullElse(ex.getMessage(), CoreExceptionCode.UNAUTHORIZED.message());
                 log.warn("[scorpio] Filter 层认证/OAuth 异常: type={}, message={}", name, msg);
                 writeActionResult(response, HttpServletResponse.SC_UNAUTHORIZED,
                         ActionResult.error(CoreExceptionCode.UNAUTHORIZED.code(), msg));
@@ -160,7 +160,7 @@ public class ExceptionTranslationFilter extends OncePerRequestFilter {
     private static String readNotLoginType(Throwable notLogin) {
         try {
             Object type = notLogin.getClass().getMethod("getType").invoke(notLogin);
-            return ObjectUtil.isNull(type) ? null : String.valueOf(type);
+            return type == null ? null : String.valueOf(type);
         } catch (ReflectiveOperationException ex) {
             return null;
         }
@@ -178,7 +178,7 @@ public class ExceptionTranslationFilter extends OncePerRequestFilter {
         response.setStatus(status);
         response.setContentType("application/json;charset=UTF-8");
         String body = com.lvpb.scorpio.framework.core.util.JsonUtils.toJson(result);
-        if (StrUtil.isNotBlank(body)) {
+        if ((body != null && !body.isBlank())) {
             response.getWriter().write(body);
         }
     }
