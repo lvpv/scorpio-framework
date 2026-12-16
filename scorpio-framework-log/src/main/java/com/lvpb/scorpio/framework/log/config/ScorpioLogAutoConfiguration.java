@@ -43,9 +43,9 @@ import java.util.List;
  * + auth 在场（@ConditionalOnClass）/ LogService 随 security.enabled——
  * 开关是启动期装配决策（改配置需重启），缺省全开零负担起步。</p>
  *
- * <p><b>RELIABLE 装配</b>：EventBus Bean 在场（mq 模块装配且启用）才注册
- * ReliableDelivery——缺席时 Router 的 RELIABLE 路由落空降级 ASYNC
- * （Q4"降档不降功能"）。</p>
+ * <p><b>RELIABLE 装配</b>：只有 mq 可靠档打开（{@code scorpio.mq.profile=reliable}
+ * 或 {@code outbox.enabled=true}）才登记 ReliableDelivery。mq 缺省 local 时，
+ * 日志 RELIABLE 降级 ASYNC，避免每次操作日志把业务请求打成 10000005001。</p>
  *
  * @author lvpb
  */
@@ -100,21 +100,6 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
     @ConditionalOnMissingBean(AsyncBatchDelivery.class)
     public AsyncBatchDelivery asyncBatchDelivery(LogStore store, ScorpioLogProperties properties) {
         return new AsyncBatchDelivery(store, properties);
-    }
-
-    /**
-     * 可靠投递器（RELIABLE——Store 与 mq EventBus 双在场才装；缺席由 Router
-     * 降级 ASYNC。批 8 自评审补 LogStore 条件：Store 缺席时全部件不装配，
-     * 避免 Router 缺席而 ReliableDelivery 孤立在场的自知面失真）。
-     *
-     * @param eventBus 事件总线（mq 的 SpringEventBus）
-     * @return 投递器
-     */
-    @Bean
-    @ConditionalOnBean({LogStore.class, EventBus.class})
-    @ConditionalOnMissingBean(ReliableDelivery.class)
-    public ReliableDelivery reliableDelivery(EventBus eventBus) {
-        return new ReliableDelivery(eventBus);
     }
 
     // ==================== 业务辅助 ====================
@@ -217,9 +202,9 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
         LogDeliveryRouter router = applicationContext.getBeanProvider(LogDeliveryRouter.class).getIfAvailable();
         boolean reliableBean = ObjectUtil.isNotNull(
                 applicationContext.getBeanProvider(ReliableDelivery.class).getIfAvailable());
-        // 组件扫描会早于 mq 自动配置解析本类，@ConditionalOnBean(EventBus) 当时为假。
-        // 单例已全部创建后再补挂，登录/安全日志才能走 Outbox。
-        if (!reliableBean && ObjectUtil.isNotNull(eventBus) && ObjectUtil.isNotNull(router)) {
+        // 只在可靠档补挂。local 档有 EventBus 也不登记，否则缺省 RELIABLE 日志会抛 10000005001。
+        if (!reliableBean && ObjectUtil.isNotNull(eventBus) && ObjectUtil.isNotNull(router)
+                && mqReliableEnabled()) {
             router.register(new ReliableDelivery(eventBus));
             reliableBean = true;
         }
@@ -231,7 +216,7 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
                         + "队列: 容量 {} 批量 {} 间隔 {}ms | 脱敏: {} | crypto DesensitizeService: {}",
                 store.getClass().getSimpleName(),
                 operationEnabled, loginEnabled, securityEnabled,
-                reliableBean ? "在场（Outbox 可靠）" : "缺席（mq 未引入）",
+                reliableBean ? "在场（Outbox 可靠）" : "未开（profile=local 时降级 ASYNC）",
                 properties.getAsync().getQueueCapacity(),
                 properties.getAsync().getBatchSize(),
                 properties.getAsync().getFlushInterval().toMillis(),
@@ -242,6 +227,26 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
     /**
      * 绑定 crypto 脱敏门面（反射取 Bean——crypto optional，缺席不炸）。
      */
+    /**
+     * mq 可靠档是否打开。用反射读取，避免 log 在没引入 mq 时加载对方的类。
+     * 判定与 {@code ScorpioMqProperties.reliableEnabled} 相同。
+     *
+     * @return 可靠档已开
+     */
+    private boolean mqReliableEnabled() {
+        try {
+            Class<?> type = Class.forName("com.lvpb.scorpio.framework.mq.config.ScorpioMqProperties");
+            Object properties = applicationContext.getBeanProvider(type).getIfAvailable();
+            if (properties == null) {
+                return false;
+            }
+            Object enabled = type.getMethod("reliableEnabled").invoke(properties);
+            return Boolean.TRUE.equals(enabled);
+        } catch (ReflectiveOperationException ex) {
+            return false;
+        }
+    }
+
     private void bindCryptoDesensitize() {
         try {
             Class<?> type = Class.forName(

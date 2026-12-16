@@ -1,169 +1,120 @@
 package com.lvpb.scorpio.framework.mq.outbox;
 
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 /**
- * Outbox 存储 SPI（27 号 Q2——可选 SPI，官方 Mybatis 实现随 mq 条件装配）
+ * Outbox 存储 SPI。生产实现由使用方提供，框架不提供内存 Bean。
  *
- * <p><b>SPI 归属（B-5 裁决 m22265）</b>：官方 mybatis 实现已整体删除——本接口是
- * 纯 SPI，由能力中心（L2）提供实现 Bean；缺席时无 Bean——EventBus 的
- * RELIABLE 三方法按 Q1 双防线拒绝（运行时抛 core 钉死码）。
- * {@code scorpio.mq.outbox.enabled=true} 且无本 SPI → 启动失败（防线 1）。</p>
+ * <p>可靠档必须有本 SPI 和调度器，否则启动失败。local 档不落账。
+ * 管理查询见 {@link OutboxAdminStore}，没有它不影响投递。</p>
  *
- * <p><b>实现方契约</b>：</p>
+ * <p><b>认领行为</b>：</p>
  * <ul>
- *   <li>insert/insertBatch/nextSequence 必须在<b>调用方事务内</b>执行
- *       （EventBus 直接经 Mapper 走业务事务——官方实现不得自带事务边界）</li>
- *   <li>claimBatch 必须 FOR UPDATE SKIP LOCKED + 短事务（独立事务边界——
- *       认领与业务事务无关）+ 聚合阻塞过滤（同聚合序号更小且未 DELIVERED
- *       的记录存在则跳过——Q5 宁停勿乱）+ 租约过期重认领</li>
- *   <li>状态标记（markXxx）独立小事务，失败容错由调度器兜</li>
+ *   <li>同一行互斥认领；租约过期后可再认领</li>
+ *   <li>同聚合更小序号未 DELIVERED（含 PENDING/PROCESSING/FAILED/DEAD）时，较大序号不可认领</li>
+ *   <li>FAILED 未到 nextRetryTime 不可认领；DEAD 不被 claimBatch 领走</li>
+ *   <li>availableAt 未到不可认领</li>
+ *   <li>{@code mark*} 在租约不再属于该 owner 时返回 false，且不改状态</li>
  * </ul>
  *
  * @author lvpb
  */
 public interface OutboxStore {
 
-    // ==================== 写入（EventBus——调用方事务内） ====================
-
     /**
-     * 写入待投递记录（发布方业务事务内）。
+     * 写入一条。同一租户 + eventId 再次写入视为幂等，不新增行。主键为空时由实现分配，平台沿用已有 CosId。
      *
-     * @param record 记录（deliveryStatus 由调用方置 PENDING）
+     * @param record 记录
      */
     void insert(OutboxRecord record);
 
     /**
-     * 批量写入（Q3：全成全败——同调用方事务）。
+     * 批量写入，与调用方同一事务。
      *
-     * @param records 记录集
+     * @param records 记录
      */
     void insertBatch(List<OutboxRecord> records);
 
     /**
-     * 聚合序号分配（Q5——聚合维度单调递增、行锁防并发抢号；调用方事务内）。
-     * 实现细节（序号存储形态）归实现方——契约不暴露。
+     * 分配聚合序号。返回值是已分配的最后一个序号（从 1 起）。
+     * {@code tenantId} 允许 null，不得改写成平台租户。
      *
      * @param tenantId      租户
      * @param aggregateType 聚合类型
-     * @param aggregateId    聚合 ID
-     * @return 新序号（1 起）
+     * @param aggregateId   聚合 ID
+     * @return 新序号
      */
-    long nextSequence(Long tenantId, String aggregateType, Long aggregateId);
-
-    // ==================== 调度（独立短事务） ====================
+    long nextSequence(@Nullable Long tenantId, String aggregateType, Long aggregateId);
 
     /**
-     * 认领一批可投递记录（SKIP LOCKED + 租约 + 聚合阻塞过滤）。
+     * 认领一批可投递记录，并写成 PROCESSING + 当前 owner。
      *
-     * <p>认领即标记 PROCESSING + 写租约（owner/lockTime=now）——调用方拿到
-     * 的记录已持有租约。</p>
-     *
-     * @param owner 认领实例标识
-     * @param limit 批量上限
-     * @param lease 租约时长（过期可被他实例接管）
-     * @return 已认领记录（已标记 PROCESSING）
+     * @param owner 进程级认领者
+     * @param limit 上限
+     * @param lease 租约
+     * @return 已认领记录
      */
     List<OutboxRecord> claimBatch(String owner, int limit, Duration lease);
 
     /**
-     * 标记送达（DELIVERED + deliveredTime）。
+     * 仅当前 owner 且仍为 PROCESSING 时标 DELIVERED。
      *
-     * @param id 记录 ID
+     * @param id    主键
+     * @param owner 认领者
+     * @return 租约仍属于该 owner 时 true
      */
-    void markDelivered(Long id, String owner);
+    boolean markDelivered(Long id, String owner);
 
     /**
-     * 标记重试（FAILED + retryCount + nextRetryTime）。
+     * 仅当前 owner 且仍为 PROCESSING 时标 FAILED。
      *
-     * @param id            记录 ID
-     * @param retryCount     累计重试次数
-     * @param nextRetryTime 下次可重试时间（退避表计算）
-     * @param errorType     失败异常类型（不存原文）
+     * @param id            主键
+     * @param owner         认领者
+     * @param retryCount    累计次数
+     * @param nextRetryTime 下次可认领时间
+     * @param errorType     异常类型
+     * @return 租约仍属于该 owner 时 true
      */
-    void markRetry(Long id, String owner, int retryCount, LocalDateTime nextRetryTime, String errorType);
+    boolean markRetry(Long id, String owner, int retryCount, LocalDateTime nextRetryTime, String errorType);
 
     /**
-     * 标记死信（DEAD——阻塞同聚合，人工处置）。
+     * 仅当前 owner 且仍为 PROCESSING 时标 DEAD。
      *
-     * @param id        记录 ID
-     * @param retryCount 累计重试次数
-     * @param errorType 失败异常类型
+     * @param id         主键
+     * @param owner      认领者
+     * @param retryCount 累计次数
+     * @param errorType  异常类型
+     * @return 租约仍属于该 owner 时 true
      */
-    void markDead(Long id, String owner, int retryCount, String errorType);
+    boolean markDead(Long id, String owner, int retryCount, String errorType);
 
     /**
-     * 清理过期 DELIVERED 记录（retention 物理删除——Q4 小批自平衡）。
+     * 仅当前 owner 且 PROCESSING 时刷新 lock_time。
+     *
+     * @param id    主键
+     * @param owner 认领者
+     * @param lease 可见性超时
+     * @return 刷新成功 true；否则 false 且状态不变
+     */
+    boolean renewLease(Long id, String owner, Duration lease);
+
+    /**
+     * 清理过期 DELIVERED。
      *
      * @param before 此时间前送达的删除
-     * @param limit   批上限
-     * @return 实际清理行数
+     * @param limit  批上限
+     * @return 删除行数
      */
     int cleanupDelivered(LocalDateTime before, int limit);
 
-    // ==================== 管理（AdminService 门面） ====================
-
     /**
-     * 分页查询（门面显式租户过滤——Q9）。
+     * 账本是否可写。缺省认为可用。
      *
-     * @param query 查询条件
-     * @return 分页记录
-     */
-    List<OutboxRecord> page(OutboxQuery query);
-
-    /**
-     * 查询总数（分页配套）。
-     *
-     * @param query 查询条件
-     * @return 命中总数
-     */
-    long count(OutboxQuery query);
-
-    /**
-     * 按 eventId 查单条（管理端详情）。
-     *
-     * @param tenantId 租户
-     * @param eventId  事件 ID
-     * @return 记录（可空）
-     */
-    Optional<OutboxRecord> findByEventId(Long tenantId, String eventId);
-
-    /**
-     * 单条人工重试（FAILED/DEAD → PENDING，重置退避与计数——Q9 全新机会）。
-     *
-     * @param tenantId 租户
-     * @param eventId  事件 ID
-     * @return true 成功重置
-     */
-    boolean markPendingForRetry(Long tenantId, String eventId);
-
-    /**
-     * 死信批量重放（修复消费者后一键放行）。
-     *
-     * @param tenantId 租户
-     * @return 重放条数
-     */
-    int replayDead(Long tenantId);
-
-    /**
-     * 指标聚合（SQL 实时——Q9 零常驻状态）。
-     *
-     * @param tenantId 租户
-     * @return 指标快照
-     */
-    @NonNull
-    OutboxMetrics metrics(Long tenantId);
-
-    /**
-     * 账本是否可用（探测——装配期自动建表等前置动作的探针）。
-     *
-     * @return true 表在场可写
+     * @return true 可写
      */
     default boolean tablePresent() {
         return true;

@@ -31,7 +31,7 @@ public class OutboxRecord implements Serializable {
     public static final String TABLE_NAME = "scorpio_event_outbox";
 
     /**
-     * 主键（实现方自增分配——投递顺序天然有序）
+     * 主键（使用方分配，不是数据库自增）
      */
     private Long id;
 

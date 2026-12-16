@@ -53,6 +53,13 @@
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
 
+        <!-- Micrometer 可选，姿势与 websocket 相同。缺席时计数为空操作。 -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-core</artifactId>
+            <optional>true</optional>
+        </dependency>
+
         <!-- plugin 在场且监听器带 @RequiresFeature 时，注册期调用 FeatureGateChecker。 -->
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
@@ -71,6 +78,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

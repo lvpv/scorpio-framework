@@ -8,9 +8,11 @@ import java.util.List;
  *
  * <p><b>重要</b>：本接口的 Spring Bean 实现位于 {@code scorpio-framework-mq}
  * 模块（SpringEventBus）。<b>未引入 mq 模块时，注入本接口将无 Bean</b>——
- * 请补引 {@code scorpio-framework-mq} 依赖；可靠投递能力在无 mq 时调用
- * {@link #publishReliable(DomainEvent)} 将得到
- * {@code CoreExceptionCode.EVENT_RELIABLE_NOT_SUPPORTED}（10000005001L）语义。</p>
+ * 请补引 {@code scorpio-framework-mq} 依赖。可靠投递还要
+ * {@code scorpio.mq.profile=reliable} 和 {@code OutboxStore}。未引入、档位未开或没有 Store 时，
+ * {@link #publishReliable(DomainEvent)} 得到
+ * {@code CoreExceptionCode.EVENT_RELIABLE_NOT_SUPPORTED}（10000005001L）。
+ * 观测类调用方（日志、开放审计、出站审计）在这个码上降级，不打断业务。</p>
  *
  * <p>事务后语义（publish/publishBroadcast 在事务提交后真正发送）由 mq 实现。</p>
  *

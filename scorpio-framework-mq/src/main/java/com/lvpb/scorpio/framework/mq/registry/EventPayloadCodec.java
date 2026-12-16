@@ -1,70 +1,93 @@
 package com.lvpb.scorpio.framework.mq.registry;
 
 import cn.hutool.core.util.StrUtil;
-import com.lvpb.scorpio.framework.core.exception.FrameworkException;
-import com.lvpb.scorpio.framework.mq.exception.MqReason;
 import com.lvpb.scorpio.framework.core.event.DomainEvent;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
+import com.lvpb.scorpio.framework.core.util.Digests;
+import com.lvpb.scorpio.framework.mq.exception.MqReason;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ext.javatime.deser.LocalDateTimeDeserializer;
+import tools.jackson.databind.ext.javatime.ser.LocalDateTimeSerializer;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.HexFormat;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 /**
- * 事件 payload 协议（27 号 Q8——独立 Jackson 3 零定制 mapper）
+ * 事件 payload 协议（独立 Jackson 3 mapper，含 null 字段）。
  *
- * <p><b>协议纪律</b>：事件 JSON 是对外协议（进 DB/Redis/将来进 RocketMQ），不做
- * JsonUtils 的 Long→String/时间格式化定制（那是 HTTP 出参域）——cache 独立
- * mapper 先例同款。任何标准 JSON 工具可直读直解。</p>
- *
- * <p><b>安全红线</b>（35 号 §5.12）：序列化失败=拒绝发布（发布点抛码，事务回滚）；
- * 日志只打 eventId/eventType/tenantId/traceId 四元，payload 永不进日志。</p>
+ * <p>身份字段在序列化时显式写出。反序列化后调用
+ * {@link DomainEvent#rehydrateIdentity}，避免无参构造重新签发。
+ * 不走 {@code JsonUtils}：那边的时间格式是 {@code yyyy-MM-dd HH:mm:ss}，会截断纳秒，
+ * 事件身份往返要求 timestamp 原样。</p>
  *
  * @author lvpb
  */
 @Slf4j
 public final class EventPayloadCodec {
 
+    private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+
     /**
-     * 独立协议 mapper（零定制——与 JsonUtils 业务序列化治理分治）
+     * 协议 mapper。时间用 ISO-8601，不做 HTTP 出参的 Long→String 改写。null 不省略。
      */
-    private static final ObjectMapper MAPPER = JsonMapper.builder().build();
+    private static final ObjectMapper MAPPER = JsonMapper.builder()
+            .addModule(javaTimeModule())
+            .build();
 
     private EventPayloadCodec() {
     }
 
     /**
-     * 序列化事件（失败抛码——发布点拒绝，修"发了没人能解"）。
+     * 序列化事件。身份字段（含 null 租户）一定出现在 JSON 里。
      *
      * @param event 事件
      * @return payload JSON
      */
     public static String serialize(DomainEvent event) {
         try {
-            return MAPPER.writeValueAsString(event);
-        } catch (Exception e) {
+            ObjectNode node = (ObjectNode) MAPPER.valueToTree(event);
+            writeIdentity(node, event);
+            return MAPPER.writeValueAsString(node);
+        } catch (FrameworkException ex) {
+            throw ex;
+        } catch (Exception ex) {
             log.error("[scorpio][mq] 事件序列化失败拒绝发布（eventId: {} | eventType: {}）: {}",
-                    event.getEventId(), event.getEventType(), e.getMessage());
+                    event.getEventId(), event.getEventType(), ex.getMessage());
             throw new FrameworkException(MqReason.EVENT_SERIALIZATION_FAILED);
         }
     }
 
     /**
-     * 反序列化（投递端消费——失败异常由调用方按毒消息语义处置：调度投递直接 DEAD）。
+     * 反序列化后用 JSON 里的身份覆盖构造期默认值。
      *
-     * @param payload    payload JSON
-     * @param targetClass 目标事件类（Registry 映射）
-     * @param <T>        事件类型
+     * @param payload     payload JSON
+     * @param targetClass 目标事件类
+     * @param <T>         事件类型
      * @return 事件对象
      */
     public static <T extends DomainEvent> T deserialize(String payload, Class<? extends DomainEvent> targetClass) {
-        return (T) MAPPER.readValue(payload, targetClass);
+        JsonNode tree = MAPPER.readTree(payload);
+        T event = MAPPER.readValue(payload, MAPPER.constructType(targetClass));
+        event.rehydrateIdentity(
+                text(tree, "eventId"),
+                longOrNull(tree, "tenantId"),
+                longOrNull(tree, "userId"),
+                text(tree, "traceId"),
+                timestamp(tree),
+                text(tree, "eventType"),
+                intOrNull(tree, "eventVersion"));
+        return event;
     }
 
     /**
-     * 载荷上限校验（超限抛码——事件带 ID 不带快照）。
+     * 载荷上限校验。
      *
      * @param payload  payload JSON
      * @param maxBytes 上限字节
@@ -77,22 +100,17 @@ public final class EventPayloadCodec {
     }
 
     /**
-     * payload SHA-256（完整性入账——管理面排障校验用）。
+     * payload SHA-256。
      *
      * @param payload payload JSON
      * @return 十六进制摘要
      */
     public static String sha256(String payload) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(payload.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception e) {
-            throw new IllegalStateException("SHA-256 摘要算法不可用", e);
-        }
+        return Digests.sha256(payload);
     }
 
     /**
-     * 观测日志四元（安全红线——payload 不进日志）。
+     * 观测日志四元（payload 不进日志）。
      *
      * @param event 事件
      * @return 四元描述
@@ -103,7 +121,7 @@ public final class EventPayloadCodec {
     }
 
     /**
-     * 类型码非空校验（RELIABLE/BROADCAST 序列化链前置——Q7 三态扫描的发布端防线）。
+     * 类型码非空校验。
      *
      * @param event 事件
      */
@@ -114,17 +132,90 @@ public final class EventPayloadCodec {
     }
 
     /**
-     * 从裸 payload JSON 提取事件类型码（Stream/RocketMQ 消费端查注册表用——
-     * 消息体只有 payload，需先提码再定位类反序列化）。
+     * 从裸 payload 提取事件类型码。
      *
      * @param payload payload JSON
      * @return 类型码；解析失败 null
      */
-    public static @org.jspecify.annotations.Nullable String extractEventType(String payload) {
+    public static @Nullable String extractEventType(String payload) {
         try {
-            return MAPPER.readTree(payload).path("eventType").asString(null);
-        } catch (Exception e) {
+            return text(MAPPER.readTree(payload), "eventType");
+        } catch (Exception ex) {
             return null;
         }
+    }
+
+    private static void writeIdentity(ObjectNode node, DomainEvent event) {
+        putText(node, "eventId", event.getEventId());
+        putLong(node, "tenantId", event.getTenantId());
+        putLong(node, "userId", event.getUserId());
+        putText(node, "traceId", event.getTraceId());
+        if (event.getTimestamp() == null) {
+            node.putNull("timestamp");
+        } else {
+            node.put("timestamp", event.getTimestamp().format(TIMESTAMP));
+        }
+        putText(node, "eventType", event.getEventType());
+        if (event.getEventVersion() == null) {
+            node.putNull("eventVersion");
+        } else {
+            node.put("eventVersion", event.getEventVersion());
+        }
+    }
+
+    private static void putText(ObjectNode node, String field, @Nullable String value) {
+        if (value == null) {
+            node.putNull(field);
+        } else {
+            node.put(field, value);
+        }
+    }
+
+    private static void putLong(ObjectNode node, String field, @Nullable Long value) {
+        if (value == null) {
+            node.putNull(field);
+        } else {
+            node.put(field, value);
+        }
+    }
+
+    private static @Nullable String text(JsonNode tree, String field) {
+        JsonNode node = tree.path(field);
+        if (node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        String value = node.asString();
+        return StrUtil.isEmpty(value) ? null : value;
+    }
+
+    private static @Nullable Long longOrNull(JsonNode tree, String field) {
+        JsonNode node = tree.path(field);
+        if (node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        return node.asLong();
+    }
+
+    private static @Nullable Integer intOrNull(JsonNode tree, String field) {
+        JsonNode node = tree.path(field);
+        if (node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        return node.asInt();
+    }
+
+    private static @Nullable LocalDateTime timestamp(JsonNode tree) {
+        String value = text(tree, "timestamp");
+        if (value == null) {
+            return null;
+        }
+        return LocalDateTime.parse(value, TIMESTAMP);
+    }
+
+    private static SimpleModule javaTimeModule() {
+        SimpleModule module = new SimpleModule("scorpio-mq-event-time");
+        module.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer(TIMESTAMP));
+        module.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(TIMESTAMP));
+        return module;
     }
 }

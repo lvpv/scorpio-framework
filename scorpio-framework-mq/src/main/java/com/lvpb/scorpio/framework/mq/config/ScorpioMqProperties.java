@@ -11,9 +11,8 @@ import java.util.List;
 /**
  * mq 模块配置面（27 号 Q3/Q4/Q6 裁决——全键有消费点纪律）
  *
- * <p>outbox.enabled 缺省 <b>false</b>（06 号"LOCAL 默认可用"——可靠投递为显式
- * opt-in：声明 true 时装配期防线查 Store 在场，Q1 防线 1）；broadcast.enabled
- * 缺省 true（轻能力，Redis 缺席自动降级本地一发）。</p>
+ * <p>profile 缺省 local。outbox.enabled=true 只是 profile=reliable 的别名
+ * （即使 profile 仍取缺省 local）。broadcast.enabled 缺省 false。</p>
  *
  * <p>transport 二段式（追加裁决）：transport=local|redis|queue；queue.type=
  * rocketmq（缺省）——rabbitmq/kafka 经业务自定义 EventTransport Bean 扩展。</p>
@@ -30,7 +29,12 @@ public class ScorpioMqProperties {
     private boolean enabled = true;
 
     /**
-     * 投递通道类别：local（缺省——本实例 Spring）| redis（Stream 消费组跨实例）| queue（专业中间件）
+     * local：只做本进程 publish。reliable：落账并启动调度器。缺省 local。
+     */
+    private Profile profile = Profile.LOCAL;
+
+    /**
+     * 投递通道类别：local（缺省）| redis | queue
      */
     private TransportMode transport = TransportMode.LOCAL;
 
@@ -40,19 +44,44 @@ public class ScorpioMqProperties {
     private Queue queue = new Queue();
 
     /**
-     * 事件类型注册表扫描包（空=全 classpath 扫描——Q7 三态扫描）
+     * 事件类型扫描包。空 = 不扫描。
      */
     private List<String> eventPackages = new ArrayList<>();
 
     /**
-     * 可靠投递设施（Outbox）——缺省 false：LOCAL/BROADCAST 部署零负担；显式声明才启用
+     * Outbox 参数。enabled=true 只作为 profile=reliable 的别名。
      */
     private Outbox outbox = new Outbox();
 
     /**
-     * 广播（RTopic——Redis 缺席自动降级本地一发+WARN）
+     * 广播。缺省关闭；关闭时调用 publishBroadcast 直接拒绝。
      */
     private Broadcast broadcast = new Broadcast();
+
+    /**
+     * 是否按可靠档运行。profile=reliable，或 outbox.enabled=true。
+     *
+     * @return 可靠档返回 true
+     */
+    public boolean reliableEnabled() {
+        return profile == Profile.RELIABLE || outbox.isEnabled();
+    }
+
+    /**
+     * 投递档位。
+     */
+    public enum Profile {
+
+        /**
+         * 本进程事件。可靠三方法拒绝且不写账。
+         */
+        LOCAL,
+
+        /**
+         * 事务 Outbox。必须有 Store 和调度器。
+         */
+        RELIABLE
+    }
 
     /**
      * 投递通道类别（27 号追加裁决——三段阶梯）。
@@ -121,7 +150,7 @@ public class ScorpioMqProperties {
     public static class Outbox {
 
         /**
-         * 启用可靠投递（缺省 false——显式声明；true 时装配期防线查 Store）
+         * 可靠档别名。true 等同 profile=reliable，即使 profile 缺省仍是 local。
          */
         private boolean enabled = false;
         /**
@@ -172,8 +201,8 @@ public class ScorpioMqProperties {
     public static class Broadcast {
 
         /**
-         * 广播开关（缺省 true——Redis 缺席自动降级本地一发，无需 opt-in）
+         * 广播开关。缺省 false。
          */
-        private boolean enabled = true;
+        private boolean enabled = false;
     }
 }

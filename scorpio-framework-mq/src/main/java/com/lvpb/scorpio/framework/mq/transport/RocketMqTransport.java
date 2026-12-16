@@ -24,9 +24,8 @@ import java.nio.charset.StandardCharsets;
  * <p><b>技术选型</b>：不用 rocketmq-spring-boot-starter（规避 SB4 兼容风险）——
  * 原生 DefaultMQProducer/DefaultMQPushConsumer，装配期 start、销毁期 shutdown。</p>
  *
- * <p><b>投递语义</b>：deliver=同步发送 broker 成功（账本即 DELIVERED）；消费端
- * <b>专业机制不重造</b>——监听器抛异常返回 RECONSUME_LATER → broker 原生重试
- * 16 次（渐近退避）→ 超限进 %DLQ% 死信队列（RocketMQ 自有 DLQ 管理面）。</p>
+ * <p>同步发送成功不等于 Outbox DELIVERED。未知类型、反序列化失败、监听器异常都返回
+ * RECONSUME_LATER，不返回 CONSUME_SUCCESS。</p>
  *
  * <p><b>消息契约</b>：topic=scorpio.mq.queue.topic（统一 topic），tag=eventType，
  * keys=eventId——控制台按类型/事件 ID 可查。</p>
@@ -75,15 +74,15 @@ public class RocketMqTransport implements EventTransport, AutoCloseable {
         consumer.setConsumeMessageBatchMaxSize(1);
         consumer.subscribe(queue.getTopic(), "*");
         consumer.registerMessageListener((MessageListenerConcurrently) (messages, context) -> {
-            try {
-                messages.forEach(this::consumeOne);
-                return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
-            } catch (Exception e) {
-                // 显式重试信号（批 8 自评审——异常隐式冒泡改为显式 RECONSUME_LATER，
-                // broker 原生重试 16 次 + DLQ 兜底）
-                log.warn("[scorpio][mq] RocketMQ 消费异常转 broker 重试: {}", e.getMessage());
-                return ConsumeConcurrentlyStatus.RECONSUME_LATER;
+            for (MessageExt message : messages) {
+                try {
+                    consumeOne(message);
+                } catch (Exception ex) {
+                    log.warn("[scorpio][mq] RocketMQ 消费失败，返回 RECONSUME_LATER: {}", ex.getMessage());
+                    return ConsumeConcurrentlyStatus.RECONSUME_LATER;
+                }
             }
+            return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
         });
         consumer.start();
         log.info("[scorpio][mq] RocketMQ Transport 已启动（nameServer: {} | topic: {} | 消费重试交由 broker）",
@@ -91,7 +90,7 @@ public class RocketMqTransport implements EventTransport, AutoCloseable {
     }
 
     /**
-     * 投递=同步发送 broker（失败抛异常——账本走退避重试）。
+     * 同步发送。成功不等于 Outbox 已送达。
      */
     @Override
     public void deliver(DomainEvent event) {
@@ -108,22 +107,29 @@ public class RocketMqTransport implements EventTransport, AutoCloseable {
         }
     }
 
+    @Override
+    public boolean completesOutboxOnReturn() {
+        return false;
+    }
+
     /**
-     * 消费端：tag 提类型 → 注册表查类 → 反序列化 → 上下文重建 → 发 Spring。
-     *
-     * <p>监听器异常由外层 lambda 之外的业务监听器自行抛出——本通道不吞异常：
-     * 事件分发（publishEvent）中监听器抛错会传播出本方法，consumer lambda
-     * 需捕获返回 RECONSUME_LATER 交由 broker 重试。</p>
+     * 未知类型、反序列化失败、监听器异常都抛出，由外层返回 RECONSUME_LATER。
      */
     private void consumeOne(MessageExt messageExt) {
         String payload = new String(messageExt.getBody(), StandardCharsets.UTF_8);
         String eventType = messageExt.getTags();
         Class<? extends DomainEvent> type = registry.resolve(eventType);
         if (ObjectUtil.isNull(type)) {
-            log.error("[scorpio][mq] RocketMQ 事件类型未注册丢弃（eventType: {}）", eventType);
-            return;
+            throw new IllegalStateException("未知事件类型: " + eventType);
         }
-        DomainEvent event = EventPayloadCodec.deserialize(payload, type);
+        DomainEvent event;
+        try {
+            event = EventPayloadCodec.deserialize(payload, type);
+        } catch (RuntimeException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("反序列化失败", ex);
+        }
         EventContextRestorer.restore(event);
         try {
             eventPublisher.publishEvent(event);

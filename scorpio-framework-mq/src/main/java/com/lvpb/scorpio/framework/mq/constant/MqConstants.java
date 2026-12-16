@@ -44,6 +44,11 @@ public final class MqConstants {
     public static final String STREAM_CHANNEL = "scorpio:mq:stream:relay";
 
     /**
+     * 毒消息死信流（原流键 + :dead）。写入后再确认原消息，避免 PEL 被未知类型堵住。
+     */
+    public static final String STREAM_DEAD_CHANNEL = STREAM_CHANNEL + ":dead";
+
+    /**
      * Redis Stream 消费组名
      */
     public static final String STREAM_GROUP = "scorpio-mq-relay";

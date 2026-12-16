@@ -17,6 +17,12 @@
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
+        <!-- 可选：在场时把会话事件登记进 mq 注册表 -->
+        <dependency>
+            <groupId>com.lvpb.scorpio</groupId>
+            <artifactId>scorpio-framework-mq</artifactId>
+            <optional>true</optional>
+        </dependency>
         <!-- Sa-Token Boot4；jackson3 由 starter 传递 -->
         <dependency>
             <groupId>cn.dev33</groupId>
