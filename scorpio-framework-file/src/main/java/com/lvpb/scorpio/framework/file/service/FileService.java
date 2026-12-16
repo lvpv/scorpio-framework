@@ -47,6 +47,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
@@ -866,15 +867,43 @@ public class FileService {
         return UserContext.getUserId();
     }
 
+    /**
+     * 当前请求上下文。角色标识、角色 ID、组织 ID 供 ROLE / DEPT Grant 核对。
+     */
     private FileAccessContext currentContext() {
-        Set<String> permissions = UserContext.getPermissions();
-        List<String> list = permissions == null ? List.of() : List.copyOf(permissions);
-        Set<String> roles = UserContext.getRoleKeys();
-        boolean admin = list.contains("file:admin")
-                || list.contains("*")
-                || list.contains(UserInfo.PERMISSION_ALL)
-                || (roles != null && (roles.contains(UserInfo.ROLE_SUPER_ADMIN) || roles.contains("admin")));
-        return new FileAccessContext(TenantContext.getTenantId(), UserContext.getUserId(), admin, null, list);
+        Set<String> permissions = copyStrings(UserContext.getPermissions());
+        Set<String> roleKeys = copyStrings(UserContext.getRoleKeys());
+        Set<String> roleIds = copyLongIds(UserContext.getRoleIds());
+        Set<Long> orgIds = copyLongs(UserContext.getOrgIds());
+        boolean admin = permissions.contains("file:admin")
+                || permissions.contains("*")
+                || permissions.contains(UserInfo.PERMISSION_ALL)
+                || roleKeys.contains(UserInfo.ROLE_SUPER_ADMIN)
+                || roleKeys.contains("admin");
+        return new FileAccessContext(
+                TenantContext.getTenantId(), UserContext.getUserId(), admin, null,
+                roleKeys, roleIds, orgIds, permissions);
+    }
+
+    private static Set<String> copyStrings(Set<String> values) {
+        if (values == null || values.isEmpty()) {
+            return Set.of();
+        }
+        return values.stream().filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
+    }
+
+    private static Set<Long> copyLongs(Set<Long> values) {
+        if (values == null || values.isEmpty()) {
+            return Set.of();
+        }
+        return values.stream().filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
+    }
+
+    private static Set<String> copyLongIds(Set<Long> values) {
+        if (values == null || values.isEmpty()) {
+            return Set.of();
+        }
+        return values.stream().filter(Objects::nonNull).map(String::valueOf).collect(Collectors.toUnmodifiableSet());
     }
 
     private static String declaredMime(FileUploadCommand command) {
