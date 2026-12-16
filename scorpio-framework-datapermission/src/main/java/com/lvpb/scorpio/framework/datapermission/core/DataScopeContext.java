@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.datapermission.core;
 
-import cn.hutool.core.util.ObjectUtil;
 import lombok.Builder;
 import org.jspecify.annotations.Nullable;
 
@@ -45,6 +44,6 @@ public record DataScopeContext(
      * @return true=未登录/内部线程
      */
     public boolean isAnonymous() {
-        return ObjectUtil.isNull(userId);
+        return userId == null;
     }
 }

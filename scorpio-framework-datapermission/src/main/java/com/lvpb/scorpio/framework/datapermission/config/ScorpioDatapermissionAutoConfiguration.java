@@ -93,10 +93,14 @@ public class ScorpioDatapermissionAutoConfiguration implements SmartInitializing
      */
     @Bean
     @ConditionalOnMissingBean
-    public DataPermissionInterceptor dataPermissionInterceptor(DataScopeHandler handler) {
+    public DataPermissionInterceptor dataPermissionInterceptor(
+            DataScopeHandler handler, ScorpioDatapermissionProperties properties) {
         DataPermissionInterceptor interceptor = new DataPermissionInterceptor();
         interceptor.setDataPermissionHandler(handler);
         log.info("[scorpio] datapermission: MP 官方 DataPermissionInterceptor 已创建（待 mybatis 编排收集）");
+        if (properties.getUnconfiguredTablePolicy() == ScorpioDatapermissionProperties.UnconfiguredPolicy.WARN) {
+            log.warn("[scorpio][datapermission] unconfigured-table-policy=WARN：未配置表将放行，生产请改为 DENY");
+        }
         return interceptor;
     }
 

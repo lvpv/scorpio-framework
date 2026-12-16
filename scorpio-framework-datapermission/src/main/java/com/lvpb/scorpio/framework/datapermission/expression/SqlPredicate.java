@@ -1,8 +1,7 @@
 package com.lvpb.scorpio.framework.datapermission.expression;
 
-import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
+import java.util.Objects;
+
 import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.StringValue;
 import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
@@ -125,7 +124,7 @@ public final class SqlPredicate {
             case EQUALS -> buildEquals(qualifiedColumn);
             case IN -> buildIn(qualifiedColumn);
             case IN_SUBQUERY -> buildInSubquery(qualifiedColumn);
-            case RAW -> ObjectUtil.defaultIfNull(rawExpression, this::alwaysFalse);
+            case RAW -> Objects.requireNonNullElseGet(rawExpression, this::alwaysFalse);
         };
     }
 
@@ -142,7 +141,7 @@ public final class SqlPredicate {
      * 等值转译（值 null → 恒假兜底）。
      */
     private net.sf.jsqlparser.expression.Expression buildEquals(String qualifiedColumn) {
-        if (ObjectUtil.isNull(value)) {
+        if (value == null) {
             return alwaysFalse();
         }
         EqualsTo equalsTo = new EqualsTo();
@@ -152,18 +151,18 @@ public final class SqlPredicate {
     }
 
     /**
-     * IN 集合转译（判空经 hutool——CONVENTIONS；空集恒假）。
+     * IN 集合转译（判空经 JDK Objects/isEmpty——CONVENTIONS；空集恒假）。
      */
     private net.sf.jsqlparser.expression.Expression buildIn(String qualifiedColumn) {
         List<net.sf.jsqlparser.expression.Expression> list = new ArrayList<>();
-        if (CollUtil.isNotEmpty(values)) {
+        if ((values != null && !values.isEmpty())) {
             for (Object v : values) {
-                if (ObjectUtil.isNotNull(v)) {
+                if (v != null) {
                     list.add(toValueExpression(v));
                 }
             }
         }
-        if (CollUtil.isEmpty(list)) {
+        if ((list == null || list.isEmpty())) {
             // 空集合恒假（无部门/无下级的 fail-safe 兜底）
             return alwaysFalse();
         }
@@ -180,7 +179,7 @@ public final class SqlPredicate {
      * IN 子查询转译（解析失败 fail-closed 恒假——防注入红线）。
      */
     private net.sf.jsqlparser.expression.Expression buildInSubquery(String qualifiedColumn) {
-        if (StrUtil.isBlank(subquery)) {
+        if ((subquery == null || subquery.isBlank())) {
             return alwaysFalse();
         }
         try {

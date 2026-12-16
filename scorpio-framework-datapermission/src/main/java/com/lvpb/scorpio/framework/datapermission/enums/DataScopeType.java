@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.datapermission.enums;
 
-import cn.hutool.core.util.ObjectUtil;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -64,7 +63,7 @@ public enum DataScopeType {
      * @return 内置枚举；null=未配置或业务自定义码
      */
     public static DataScopeType fromCode(Integer code) {
-        if (ObjectUtil.isNull(code)) {
+        if (code == null) {
             return null;
         }
         for (DataScopeType type : values()) {
