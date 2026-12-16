@@ -22,4 +22,19 @@ class QuerySpecTest {
                 "SELECT \"id\", \"title\" FROM \"user_form\" WHERE \"tenant_id\" = ? AND \"status\" IN (?, ?) AND (\"dept_id\" IN (?)) ORDER BY \"id\" ASC LIMIT ? OFFSET ?");
         assertThat(compiled.params()).containsExactly(1L, 1, 2, 9L, 20, 40);
     }
+
+    @Test
+    void supportsRangePredicates() {
+        QuerySpec.Compiled compiled = QuerySpec.from("t")
+                .select("id")
+                .gte("n", 1)
+                .lte("n", 9)
+                .between("d", "a", "z")
+                .compile();
+        assertThat(compiled.sql()).contains("\"n\" >= ?")
+                .contains("\"n\" <= ?")
+                .contains("\"d\" BETWEEN ? AND ?");
+        assertThat(compiled.params()).containsExactly(1, 9, "a", "z");
+    }
 }
+
