@@ -79,6 +79,25 @@ public final class QuerySpec {
         return this;
     }
 
+    public @NonNull QuerySpec gte(@NonNull String column, @Nullable Object value) {
+        whereParts.add(SafeIdentifier.of(column).quoted() + " >= ?");
+        params.add(value);
+        return this;
+    }
+
+    public @NonNull QuerySpec lte(@NonNull String column, @Nullable Object value) {
+        whereParts.add(SafeIdentifier.of(column).quoted() + " <= ?");
+        params.add(value);
+        return this;
+    }
+
+    public @NonNull QuerySpec between(@NonNull String column, @Nullable Object from, @Nullable Object to) {
+        whereParts.add(SafeIdentifier.of(column).quoted() + " BETWEEN ? AND ?");
+        params.add(from);
+        params.add(to);
+        return this;
+    }
+
     /**
      * 框架注入点：已由 tenant/datapermission 生成的安全谓词（含 {@code ?}）。
      */
