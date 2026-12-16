@@ -1,17 +1,20 @@
 package com.lvpb.scorpio.framework.excel.service;
 
-import com.lvpb.scorpio.framework.excel.annotation.ExcelExport;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.context.UserContext;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
+import com.lvpb.scorpio.framework.excel.annotation.ExcelExport;
+import com.lvpb.scorpio.framework.excel.config.ExcelProfileSupport;
 import com.lvpb.scorpio.framework.excel.config.ScorpioExcelProperties;
+import com.lvpb.scorpio.framework.excel.constant.ExcelConstants;
 import com.lvpb.scorpio.framework.excel.engine.ExcelCellFormatter;
 import com.lvpb.scorpio.framework.excel.engine.FesodStreamReader;
 import com.lvpb.scorpio.framework.excel.engine.FesodStreamWriter;
 import com.lvpb.scorpio.framework.excel.exception.ExcelReason;
 import com.lvpb.scorpio.framework.excel.spi.ExcelColumnDefinition;
+import com.lvpb.scorpio.framework.excel.spi.ExcelFileChannel;
 import com.lvpb.scorpio.framework.excel.spi.ExcelImportContext;
 import com.lvpb.scorpio.framework.excel.spi.ExcelImportHandler;
 import com.lvpb.scorpio.framework.excel.spi.ExcelImportRow;
@@ -21,13 +24,14 @@ import com.lvpb.scorpio.framework.excel.task.ExcelTaskProgressListener;
 import com.lvpb.scorpio.framework.excel.template.ExcelTemplateGenerator;
 import com.lvpb.scorpio.framework.excel.validate.ExcelImportRule;
 import com.lvpb.scorpio.framework.excel.validate.ExcelValidationKernel;
-import com.lvpb.scorpio.framework.excel.spi.ExcelFileChannel;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -35,12 +39,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Excel 服务门面（32 号 Q1 机制内核——业务唯一依赖面）。
- *
- * <p><b>三入口导出</b>（Q3）：迭代器 supplier（主推）/Stream/List（&lt;阈值便捷）。
- * <b>裸写入门面</b>（Q3）：newWriter 动态列场景。 <b>导入编排</b>（Q5）：流式逐行
- * →校验→批量 handler→错误收集。 <b>产物存储</b>（评审 P2-3）：导出经临时文件
- * 传 file（双内存规避）；同步导出直返流不落存（P2-4）。</p>
+ * 同步导入导出门面。主写出是 {@link #write(OutputStream, List, Iterator, String)}。
  *
  * @author lvpb
  */
@@ -54,13 +53,11 @@ public class ExcelService {
     private final ExcelTemplateGenerator templateGenerator;
 
     /**
-     * 构造注入。
-     *
-     * @param properties        配置面
-     * @param fileChannel      产物通道（file 桥接或业务自定义）
-     * @param formatter         格式化器（脱敏/翻译/日期）
-     * @param validationKernel  导入校验内核（七层的 3~7 层）
-     * @param templateGenerator 模板生成器（六件）
+     * @param properties        配置
+     * @param fileChannel       产物通道（同步写出本身不使用它）
+     * @param formatter         单元格格式化
+     * @param validationKernel  行校验
+     * @param templateGenerator 模板
      */
     public ExcelService(ScorpioExcelProperties properties, ExcelFileChannel fileChannel,
                         ExcelCellFormatter formatter, ExcelValidationKernel validationKernel,
@@ -72,214 +69,168 @@ public class ExcelService {
         this.templateGenerator = templateGenerator;
     }
 
-    // ==================== 导出（Q3 三入口 + 裸写入） ====================
-
     /**
-     * 迭代器导出（主推——业务分页拉取，框架逐批写，内存恒定批次级）。
+     * 按列定义把行迭代器写到输出流。超过同步阈值或导出行硬顶即失败，不截断成功返回。
      *
-     * @param iteratorSupplier 迭代器供应（每批 next 一页）
-     * @param columns          列定义（注解式经 FesodStreamWriter.resolveColumns 或直给）
-     * @param sheetName        sheet 名
-     * @return 导出结果（字节数组——同步形态直返；fileId 为 null[同步不上传 file 评审 P2-4]）
+     * @param out       输出流
+     * @param columns   列
+     * @param rows      行（键为字段名）
+     * @param sheetName sheet 名
      */
-    public byte[] export(IteratorSupplier iteratorSupplier, List<ExcelColumnDefinition> columns,
-                         String sheetName) {
-        checkSyncRowLimit(columns);
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (FesodStreamWriter writer = new FesodStreamWriter(out, sheetName, columns, formatter)) {
-            Iterator<Map<String, Object>> iterator = iteratorSupplier.get();
-            // 本地计数（writer.written 批刷延迟 500 行——阈值与硬顶须逐行准确判定）
+    public void write(OutputStream out, List<ExcelColumnDefinition> columns,
+                      Iterator<Map<String, Object>> rows, @Nullable String sheetName) {
+        if (ObjectUtil.isEmpty(columns)) {
+            throw new FrameworkException(ExcelReason.EXCEL_COLUMNS_REQUIRED);
+        }
+        if (rows == null) {
+            throw new FrameworkException(ExcelReason.EXCEL_COLUMNS_REQUIRED, "导出行迭代器为空");
+        }
+        int maxExport = Math.max(properties.getMaxExportRows(), 1);
+        int syncLimit = Math.max(properties.getSyncExportRowThreshold(), 1);
+        try (FesodStreamWriter writer = openWriter(out, sheetName, columns)) {
             long count = 0;
-            while (iterator.hasNext()) {
-                writer.writeRow(iterator.next());
+            while (rows.hasNext()) {
+                Map<String, Object> row = rows.next();
                 count++;
-                // Q6 同步阈值（1 万——同步链超阈值引导走异步任务链，不偷偷转）
-                if (count > properties.getSyncExportRowThreshold()) {
-                    throw new FrameworkException(ExcelReason.EXCEL_SYNC_EXPORT_LIMIT);
+                if (count > maxExport) {
+                    throw new FrameworkException(ExcelReason.EXCEL_EXPORT_ROW_LIMIT_EXCEEDED,
+                            "导出行数超过上限 " + maxExport + "——请调大 scorpio.excel.max-export-rows");
                 }
-                // Q6 异步硬顶（100 万可配——显式报错不静默截断）
-                if (count > properties.getMaxExportRows()) {
-                    throw new FrameworkException(ExcelReason.EXCEL_EXPORT_ROW_LIMIT_EXCEEDED);
+                if (count > syncLimit) {
+                    throw new FrameworkException(ExcelReason.EXCEL_SYNC_EXPORT_LIMIT,
+                            "同步导出超过 " + syncLimit
+                                    + " 行——请调大 scorpio.excel.sync-export-row-threshold，或改用 profile=task");
                 }
+                writer.writeRow(row);
             }
             writer.finish();
         }
-        return out.toByteArray();
     }
 
     /**
-     * VO 注解式导出（@ExcelExport/@ExcelColumn——静态形态便捷入口）。
+     * 按注解把对象列表写到输出流。
      *
-     * @param data  数据（List 形态——超过 syncExportRowThreshold 报错引导分流）
-     * @param clazz VO 类
-     * @return 导出结果
+     * @param out     输出流
+     * @param rowType 带 {@link com.lvpb.scorpio.framework.excel.annotation.ExcelColumn} 的类型
+     * @param rows    行对象
      */
-    public byte[] export(List<?> data, Class<?> clazz) {
-        ExcelExport annotation =
-                clazz.getAnnotation(ExcelExport.class);
-        String sheetName = ObjectUtil.isNull(annotation) ? clazz.getSimpleName() : annotation.sheetName();
-        List<ExcelColumnDefinition> columns = FesodStreamWriter.resolveColumns(clazz);
-        IteratorSupplier supplier = () -> data.stream()
-                .map(row -> toRowMap(row, columns)).iterator();
-        return export(supplier, columns, StrUtil.blankToDefault(sheetName, clazz.getSimpleName()));
+    public void write(OutputStream out, Class<?> rowType, List<?> rows) {
+        List<ExcelColumnDefinition> columns = FesodStreamWriter.resolveColumns(rowType);
+        ExcelExport annotation = rowType.getAnnotation(ExcelExport.class);
+        String sheetName = annotation == null ? rowType.getSimpleName() : annotation.sheetName();
+        List<?> data = rows == null ? List.of() : rows;
+        write(out, columns, data.stream().map(row -> toRowMap(row, columns)).iterator(),
+                StrUtil.blankToDefault(sheetName, rowType.getSimpleName()));
     }
+
     /**
-     * 裸写入门面（编程式——动态列场景：newWriter → writeRow → finish）。
+     * 打开流式 writer。任务导出用它自行控行数，不套同步阈值。
      *
-     * @param columnNames 列名（单级表头）
-     * @param outputStream 输出流（调用方管理生命周期）
-     * @return 流式 writer
+     * @param out       输出流
+     * @param sheetName sheet 名
+     * @param columns   列
+     * @return writer（调用方 finish / close）
      */
-    public FesodStreamWriter newWriter(List<String> columnNames, java.io.OutputStream outputStream) {
-        List<ExcelColumnDefinition> columns = new ArrayList<>();
-        for (int i = 0; i < columnNames.size(); i++) {
-            String name = columnNames.get(i);
-            columns.add(new ExcelColumnDefinition(name, name, ExcelColumnDefinition.TYPE_TEXT,
-                    20, i, null, null, null, null, null));
-        }
-        return new FesodStreamWriter(outputStream, "Sheet1", columns, formatter);
+    public FesodStreamWriter openWriter(OutputStream out, @Nullable String sheetName,
+                                        List<ExcelColumnDefinition> columns) {
+        return new FesodStreamWriter(out, sheetName, columns, formatter);
     }
 
     /**
-     * 导出产物上传 file 中心（异步任务链——临时文件形态规避双内存[评审 P2-3]）。
+     * 按表头名导入。
      *
-     * @param bytes      导出内容
-     * @param fileName   文件名（含扩展名）
-     * @return 文件元数据（fileId 锚）
-     */
-    public String uploadExportArtifact(byte[] bytes, String fileName) {
-        return fileChannel.publishArtifact(new ByteArrayInputStream(bytes), fileName,
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    }
-
-    // ==================== 导入（Q5 九步编排 + Q8 校验 + Q5-Ext 分批） ====================
-
-    /**
-     * 导入（无规则形态——字典/格式两层仍生效，其余三层跳过）。
-     *
-     * @param inputStream Excel 流（file 中心下载所得或直传）
-     * @param columns     期望列（表头校验依据）
-     * @param handler     导入处理器
-     * @param params      业务参数（透传 handler）
+     * @param inputStream Excel 流
+     * @param columns     列
+     * @param handler     处理器实例（同步链直接传入）
      * @return 导入结果
      */
     public ImportResult importData(InputStream inputStream, List<ExcelColumnDefinition> columns,
-                                   ExcelImportHandler handler, Map<String, Object> params) {
-        return importData(inputStream, columns, List.of(), handler, params);
+                                   ExcelImportHandler handler) {
+        return importData(inputStream, columns, List.of(), handler, Map.of(), null, null);
     }
 
     /**
-     * 导入（流式逐行→校验→批量 handler→错误收集——同步形态）。
+     * 按表头名导入。
      *
-     * <p><b>校验编排</b>（Q8）：表头两层在流读前置；行级五层经校验内核——
-     * 失败行进错误清单跳过 handler（handler 只见有效行）。
-     * <b>分批分流</b>（Q5-Ext）：batch-import-enabled 开启时超限不拒——
-     * 流式顺序处理+段进度锚（每 maxImportRows 行一锚，批 6 任务链复用此边界做进度/取消）。</p>
-     *
-     * @param inputStream Excel 流（file 中心下载所得或直传）
-     * @param columns     期望列（表头校验依据）
-     * @param rules       导入规则（必填/正则/长度——空集只走列定义层）
-     * @param handler     导入处理器
-     * @param params      业务参数（透传 handler）
-     * @return 导入结果（成功/失败/错误清单——错误报告的生成由调用方决定是否触发）
+     * @param inputStream Excel 流
+     * @param columns     列
+     * @param rules       规则
+     * @param handler     处理器
+     * @param params      业务参数
+     * @return 导入结果
      */
     public ImportResult importData(InputStream inputStream, List<ExcelColumnDefinition> columns,
                                    List<ExcelImportRule> rules, ExcelImportHandler handler,
-                                   Map<String, Object> params) {
-        return importData(inputStream, columns, rules, handler, params, null);
+                                   @Nullable Map<String, Object> params) {
+        return importData(inputStream, columns, rules, handler, params, null, null);
     }
 
     /**
-     * 导入（流式逐行→校验→批量 handler→错误收集——同步/异步同构）。
+     * 按表头名导入。无租户时上下文租户为 null。取消在批次刷出之后生效。
      *
-     * <p><b>校验编排</b>（Q8）：表头两层在流读前置；行级五层经校验内核——
-     * 失败行进错误清单跳过 handler（handler 只见有效行）。
-     * <b>分批分流</b>（Q5-Ext）：batch-import-enabled 开启时超限不拒——
-     * 流式顺序处理+段进度锚。<b>任务链回调</b>（Q4）：批边界查取消
-     * （200 行一批的天然检查点——记录 7），段边界上报进度（任务执行器注入
-     * listener；同步链路 null 即无回调）。</p>
-     *
-     * @param inputStream Excel 流（file 中心下载所得或直传）
-     * @param columns     期望列（表头校验依据）
-     * @param rules       导入规则（必填/正则/长度——空集只走列定义层）
-     * @param handler     导入处理器
-     * @param params      业务参数（透传 handler）
-     * @param progress    进度监听（可空——异步任务链注入；同步链路无回调）
-     * @return 导入结果（成功/失败/错误清单——错误报告的生成由调用方决定是否触发）
+     * @param inputStream Excel 流
+     * @param columns     列
+     * @param rules       规则
+     * @param handler     处理器
+     * @param params      业务参数
+     * @param taskId      任务号；同步为 null
+     * @param progress    进度；同步可为 null
+     * @return 导入结果
      */
     public ImportResult importData(InputStream inputStream, List<ExcelColumnDefinition> columns,
-                                   List<ExcelImportRule> rules, ExcelImportHandler handler,
-                                   Map<String, Object> params,
+                                   @Nullable List<ExcelImportRule> rules, ExcelImportHandler handler,
+                                   @Nullable Map<String, Object> params, @Nullable String taskId,
                                    @Nullable ExcelTaskProgressListener progress) {
-        Long tenantId = currentTenant();
-        Long userId = UserContext.getUserId();
-        ExcelImportContext context = new ExcelImportContext(tenantId, userId, null, params);
+        if (ObjectUtil.isEmpty(columns)) {
+            throw new FrameworkException(ExcelReason.EXCEL_COLUMNS_REQUIRED);
+        }
+        if (handler == null) {
+            throw new FrameworkException(ExcelReason.EXCEL_IMPORT_HANDLER_NOT_FOUND, "导入处理器为空");
+        }
+        Map<String, Object> safeParams = params == null ? Map.of() : params;
+        ExcelImportContext context = new ExcelImportContext(
+                TenantContext.getTenantId(), UserContext.getUserId(), taskId, safeParams);
         ImportSummary summary = new ImportSummary();
         int batchSize = Math.max(properties.getBatchImportSize(), 1);
-        // Q5-Ext 分批分流：开分批导入则不限行数（超限自动顺序处理——手动拆分的框架化）
-        int maxRows = properties.isBatchImportEnabled() ? 0 : properties.getMaxImportRows();
-        long segmentSize = Math.max(properties.getMaxImportRows(), 1);
+        int maxRows = Math.max(properties.getMaxImportRows(), 1);
+        String unknown = ExcelProfileSupport.normalizeUnknownStrategy(properties.getUnknownColumnStrategy());
         List<ExcelImportRow> batch = new ArrayList<>(batchSize);
-        List<ExcelImportRule> safeRules = ObjectUtil.defaultIfNull(rules, List.of());
-        ExcelTaskProgressListener safeProgress =
-                ObjectUtil.defaultIfNull(progress, ExcelTaskProgressListener.NOOP);
-        // 流式逐行（行号全局——错误报告修剪重传锚）
-        FesodStreamReader.read(inputStream, columns, "ignore", maxRows,
-                (rowIndex, row) -> {
-                    summary.total++;
-                    // 行级校验（Q8 五层——失败行进错误清单跳过 handler）
-                    List<ExcelRowError> rowErrors =
-                            validationKernel.validateRow(rowIndex, row, columns, safeRules);
-                    if (!rowErrors.isEmpty()) {
-                        summary.failed++;
-                        summary.errors.addAll(rowErrors);
-                        return;
-                    }
-                    batch.add(new ExcelImportRow(rowIndex, row));
-                    if (batch.size() >= batchSize) {
-                        flushBatch(context, handler, batch, summary);
-                        // 批边界进度上报（批 200 一报——任务行计数与心跳；段边界仅运维日志锚）
-                        safeProgress.onSegment(summary.total, summary.success, summary.failed);
-                        // 批边界取消检查（Q4——200 行批的天然检查点，记录 7 同边界）
-                        if (safeProgress.isCanceled()) {
-                            throw new ExcelTaskCanceledException();
-                        }
-                    }
-                    // 段进度锚（Q5-Ext 批间检查点——运维日志锚）
-                    if (summary.total % segmentSize == 0) {
-                        log.info("[scorpio][excel] 导入检查点：已处理 {} 行（成功 {} / 失败 {}）",
-                                summary.total, summary.success, summary.failed);
-                    }
-                });
+        List<ExcelImportRule> safeRules = rules == null ? List.of() : rules;
+        ExcelTaskProgressListener safeProgress = progress == null ? ExcelTaskProgressListener.NOOP : progress;
+        FesodStreamReader.read(inputStream, columns, unknown, maxRows, (rowIndex, row) -> {
+            summary.total++;
+            List<ExcelRowError> rowErrors = validationKernel.validateRow(rowIndex, row, columns, safeRules);
+            if (!rowErrors.isEmpty()) {
+                summary.failed++;
+                summary.errors.addAll(rowErrors);
+                return;
+            }
+            batch.add(new ExcelImportRow(rowIndex, row));
+            if (batch.size() >= batchSize) {
+                flushBatch(context, handler, batch, summary);
+                safeProgress.onSegment(summary.total, summary.success, summary.failed);
+                if (safeProgress.isCanceled()) {
+                    throw new ExcelTaskCanceledException();
+                }
+            }
+        });
         if (!batch.isEmpty()) {
             flushBatch(context, handler, batch, summary);
-            // 尾批进度上报（评审 P0-1 连带发现：不足批阈值的最后一批 flush 后
-            // 无 onSegment 回调——任务行计数停在最后一个完整批边界，最后一行
-            // 永远不上报；taskListener 差值法下此处增量=尾批行数）
             safeProgress.onSegment(summary.total, summary.success, summary.failed);
+            if (safeProgress.isCanceled()) {
+                throw new ExcelTaskCanceledException();
+            }
         }
-        return new ImportResult(summary.total, summary.success, summary.failed, summary.errors);
-    }
-
-    // ==================== 模板（Q8 六件） ====================
-
-    /**
-     * 格式化器访问（任务执行器导出链复用——列定义直给场景与门面同源格式化）。
-     *
-     * @return 格式化器
-     */
-    public ExcelCellFormatter formatter() {
-        return formatter;
+        return new ImportResult(summary.total, summary.success, summary.failed, List.copyOf(summary.errors));
     }
 
     /**
-     * 生成导入模板（必填标记(*)/示例值/字段说明/字典下拉/格式提示/图片列说明——
-     * 列定义+规则合成，模板即导入规范文档）。
+     * 生成只有表头的导入模板。必填列名带 *，没有示例行。
      *
-     * @param columns   列定义集
-     * @param rules     导入规则（模板三件的来源）
+     * @param columns   列
+     * @param rules     规则
      * @param sheetName sheet 名
-     * @return 模板字节（xlsx——同步直返不落存，与同步导出同款裁决）
+     * @return xlsx 字节
      */
     public byte[] generateTemplate(List<ExcelColumnDefinition> columns, List<ExcelImportRule> rules,
                                    String sheetName) {
@@ -287,30 +238,39 @@ public class ExcelService {
     }
 
     /**
-     * 错误报告生成（上传 file 中心——行号/字段名/原因三件）。
+     * 错误报告上传到文件通道。
      *
-     * @param errors 错误清单
-     * @param templateName 源文件名（报告命名锚）
-     * @return 文件元数据
+     * @param errors       错误行
+     * @param templateName 命名锚
+     * @return 文件号
      */
-    public String uploadErrorReport(List<ExcelRowError> errors,
-                                   String templateName) {
+    public String publishErrorReport(List<ExcelRowError> errors, String templateName) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (FesodStreamWriter writer = new FesodStreamWriter(out, "导入错误报告",
-                List.of(column("行号", 10), column("字段", 20), column("原因", 60)), formatter)) {
+        List<ExcelColumnDefinition> columns = List.of(
+                ExcelColumnDefinition.text("行号", "行号"),
+                ExcelColumnDefinition.text("字段", "字段"),
+                ExcelColumnDefinition.text("原因", "原因"));
+        int maxExport = Math.max(properties.getMaxExportRows(), 1);
+        try (FesodStreamWriter writer = openWriter(out, "导入错误报告", columns)) {
+            long count = 0;
             for (ExcelRowError error : errors) {
-                writer.writeRow(Map.of("行号", String.valueOf(error.rowIndex()),
-                        "字段", StrUtil.nullToEmpty(error.fieldName()),
-                        "原因", StrUtil.nullToEmpty(error.message())));
+                count++;
+                if (count > maxExport) {
+                    throw new FrameworkException(ExcelReason.EXCEL_EXPORT_ROW_LIMIT_EXCEEDED,
+                            "错误报告超过上限 " + maxExport + "——请调大 scorpio.excel.max-export-rows");
+                }
+                Map<String, Object> row = new HashMap<>();
+                row.put("行号", String.valueOf(error.rowIndex()));
+                row.put("字段", StrUtil.nullToEmpty(error.fieldName()));
+                row.put("原因", StrUtil.nullToEmpty(error.message()));
+                writer.writeRow(row);
             }
             writer.finish();
         }
         return fileChannel.publishArtifact(new ByteArrayInputStream(out.toByteArray()),
                 "错误报告-" + StrUtil.nullToEmpty(templateName) + ".xlsx",
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                ExcelConstants.XLSX_MEDIA_TYPE);
     }
-
-    // ==================== 内部 ====================
 
     private void flushBatch(ExcelImportContext context, ExcelImportHandler handler,
                             List<ExcelImportRow> batch, ImportSummary summary) {
@@ -319,65 +279,59 @@ public class ExcelService {
             if (ObjectUtil.isNull(errors) || errors.isEmpty()) {
                 summary.success += batch.size();
             } else {
-                // 部分行失败：错误行计失败，其余计成功（单行失败不阻断）
-                summary.failed += errors.size();
-                summary.success += batch.size() - errors.size();
+                int failedInBatch = Math.min(errors.size(), batch.size());
+                summary.failed += failedInBatch;
+                summary.success += batch.size() - failedInBatch;
                 summary.errors.addAll(errors);
             }
-        } catch (Exception e) {
-            // handler 整批异常：整批计失败（错误原因记批级首行）
+        } catch (RuntimeException ex) {
             summary.failed += batch.size();
-            summary.errors.add(new ExcelRowError(
-                    batch.getFirst().rowIndex(), null, "批次处理异常: " + e.getClass().getSimpleName()));
+            summary.errors.add(new ExcelRowError(batch.getFirst().rowIndex(), null,
+                    "批次处理异常: " + ex.getClass().getSimpleName()));
             log.error("[scorpio][excel] 导入批次异常（行 {} 起 {} 行）: {}",
-                    batch.getFirst().rowIndex(), batch.size(), e.getMessage(), e);
+                    batch.getFirst().rowIndex(), batch.size(), ex.getMessage());
+            if (ex instanceof FrameworkException || ex instanceof ExcelTaskCanceledException) {
+                batch.clear();
+                throw ex;
+            }
         }
         batch.clear();
     }
 
-    private void checkSyncRowLimit(List<ExcelColumnDefinition> columns) {
-        // 列模型校验（空列模型无意义）
-        if (ObjectUtil.isEmpty(columns)) {
-            throw new FrameworkException(ExcelReason.EXCEL_CONFIG_NOT_FOUND);
-        }
-    }
-
     private Map<String, Object> toRowMap(Object row, List<ExcelColumnDefinition> columns) {
         Map<String, Object> map = new HashMap<>();
+        if (row == null) {
+            return map;
+        }
         for (ExcelColumnDefinition column : columns) {
+            Field field = findField(row.getClass(), column.fieldName());
+            if (field == null) {
+                map.put(column.fieldName(), null);
+                continue;
+            }
             try {
-                java.lang.reflect.Field field = row.getClass().getDeclaredField(column.fieldName());
                 field.setAccessible(true);
                 map.put(column.fieldName(), field.get(row));
-            } catch (ReflectiveOperationException e) {
+            } catch (ReflectiveOperationException ex) {
                 map.put(column.fieldName(), null);
             }
         }
         return map;
     }
 
-    private Long currentTenant() {
-        Long tenantId = TenantContext.getTenantId();
-        return ObjectUtil.isNull(tenantId) ? 1L : tenantId;
+    private static @Nullable Field findField(Class<?> type, String name) {
+        Class<?> current = type;
+        while (current != null && current != Object.class) {
+            try {
+                return current.getDeclaredField(name);
+            } catch (NoSuchFieldException ex) {
+                current = current.getSuperclass();
+            }
+        }
+        return null;
     }
 
-    private ExcelColumnDefinition column(String name, int width) {
-        return new ExcelColumnDefinition(name, name, ExcelColumnDefinition.TYPE_TEXT,
-                width, 0, null, null, null, null, null);
-    }
-
-    /**
-     * 迭代器供应（导出主入口的流式数据源）。
-     */
-    @FunctionalInterface
-    public interface IteratorSupplier {
-        Iterator<Map<String, Object>> get();
-    }
-
-    /**
-     * 导入汇总（内部计数）。
-     */
-    private static class ImportSummary {
+    private static final class ImportSummary {
         long total;
         long success;
         long failed;
@@ -385,9 +339,13 @@ public class ExcelService {
     }
 
     /**
-     * 导入结果（total/success/failed/errors 四件——错误报告由调用方决定生成）。
+     * 导入结果。
+     *
+     * @param total   读到的数据行
+     * @param success 成功行
+     * @param failed  失败行
+     * @param errors  错误明细
      */
-    public record ImportResult(long total, long success, long failed,
-                              List<ExcelRowError> errors) {
+    public record ImportResult(long total, long success, long failed, List<ExcelRowError> errors) {
     }
 }

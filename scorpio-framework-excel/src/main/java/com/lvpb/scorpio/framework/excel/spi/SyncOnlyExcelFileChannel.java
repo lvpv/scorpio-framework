@@ -2,11 +2,12 @@ package com.lvpb.scorpio.framework.excel.spi;
 
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.excel.exception.ExcelReason;
+
 import java.io.InputStream;
 import java.time.Duration;
 
 /**
- * 同步导入导出缺省通道（无 file 时：仅允许不落盘的同步字节流路径；任务/产物动作拒绝）。
+ * 同步档缺省通道。写出走调用方的 OutputStream；任务产物动作拒绝。
  *
  * @author lvpb
  * @since 2026-11-27
@@ -33,9 +34,14 @@ public final class SyncOnlyExcelFileChannel implements ExcelFileChannel {
         throw unsupported();
     }
 
+    @Override
+    public boolean supportsTaskArtifacts() {
+        return false;
+    }
+
     private static FrameworkException unsupported() {
-        return new FrameworkException(ExcelReason.EXCEL_TASK_STORE_REQUIRED,
-                "Excel 文件通道未就绪——同步字节导出可用；任务/产物请引入 scorpio-framework-file "
-                        + "或注册 ExcelFileChannel");
+        return new FrameworkException(ExcelReason.EXCEL_FILE_CHANNEL_REQUIRED,
+                "当前是同步占位通道，不能读写任务产物。请引入 scorpio-framework-file 且 "
+                        + "scorpio.file.profile=library|ops，或注册 ExcelFileChannel");
     }
 }

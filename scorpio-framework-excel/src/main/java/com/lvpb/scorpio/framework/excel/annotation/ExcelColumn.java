@@ -7,7 +7,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 导出列注解（32 号 Q3——注解式静态导出的列声明，参数面 forge 级吸收）。
+ * 导出列。字段权限不在此裁剪。{@link #maskType()} 非空时必须脱敏成功，否则导出失败。
  *
  * @author lvpb
  */
@@ -17,7 +17,7 @@ import java.lang.annotation.Target;
 public @interface ExcelColumn {
 
     /**
-     * 列名（表头显示——空取字段名）
+     * 表头名（空则取字段名）
      */
     String value() default "";
 
@@ -42,22 +42,22 @@ public @interface ExcelColumn {
     String dateFormat() default "yyyy-MM-dd HH:mm:ss";
 
     /**
-     * 数字格式
+     * 数字格式提示
      */
     String numberFormat() default "";
 
     /**
-     * 字典类型（DICT 翻译——ExcelDictProvider）
+     * 字典类型
      */
     String dictType() default "";
 
     /**
-     * 脱敏类型（mask-enabled 开启时经 crypto DesensitizeService 生效）
+     * 脱敏类型。非空则 crypto 必须在场且脱敏成功。
      */
     String maskType() default "";
 
     /**
-     * 字段权限码（permission-enabled 开启时校验）
+     * 按长整型文本写出。Long / BigInteger 字段即使不标也会按文本写出。
      */
-    String permissionCode() default "";
+    boolean longText() default false;
 }

@@ -31,11 +31,11 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- crypto 硬（ExcelCellFormatter 编译/运行均引用 DesensitizeService；
-             mask 关闭时 ObjectProvider 可空降级原值，但类必须在 classpath） -->
+        <!-- crypto optional：脱敏桥按类名条件装配，列上有 maskType 但服务不在则导出失败 -->
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-crypto</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <!-- Fesod 引擎（32 号 Q2——单实现不 SPI；BOM 钉 2.1.0-incubating） -->
@@ -61,6 +61,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

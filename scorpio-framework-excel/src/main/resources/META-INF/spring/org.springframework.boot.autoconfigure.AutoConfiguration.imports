@@ -1,2 +1,4 @@
+com.lvpb.scorpio.framework.excel.config.ScorpioExcelLegacyKeyConfiguration
+com.lvpb.scorpio.framework.excel.config.ScorpioExcelCryptoBridgeConfiguration
 com.lvpb.scorpio.framework.excel.config.ScorpioExcelFileBridgeConfiguration
 com.lvpb.scorpio.framework.excel.config.ScorpioExcelAutoConfiguration
