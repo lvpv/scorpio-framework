@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.auth.websocket;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.auth.event.AuthUserKickoutEvent;
 import com.lvpb.scorpio.framework.auth.event.AuthUserLogoutEvent;
 import com.lvpb.scorpio.framework.auth.event.AuthUserReplacedEvent;
@@ -45,7 +44,7 @@ public class WebsocketKickOnAuthEvents {
     }
 
     private void kick(Long tenantId, Long userId, String reason) {
-        if (ObjectUtil.isNull(tenantId) || ObjectUtil.isNull(userId)) {
+        if (tenantId == null || userId == null) {
             return;
         }
         try {

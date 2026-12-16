@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.auth.config;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.auth.spi.policy.PolicyAuthDecider;
 import com.lvpb.scorpio.framework.policy.web.RequestPolicyContext;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -23,7 +22,7 @@ public class AuthPolicyConfiguration {
     public PolicyAuthDecider scorpioPolicyAuthDecider() {
         return () -> {
             var policy = RequestPolicyContext.getPolicy();
-            return ObjectUtil.isNotNull(policy) && !policy.needAuth();
+            return policy != null && !policy.needAuth();
         };
     }
 }

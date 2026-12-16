@@ -3,7 +3,6 @@ package com.lvpb.scorpio.framework.auth.config;
 import cn.dev33.satoken.apikey.template.SaApiKeyUtil;
 import cn.dev33.satoken.interceptor.SaInterceptor;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.auth.constant.AuthFilterOrders;
 import com.lvpb.scorpio.framework.auth.exception.SaTokenExceptionAdvice;
 import com.lvpb.scorpio.framework.auth.filter.ExecuteIdentityFilter;
@@ -64,7 +63,7 @@ public class AuthWebConfiguration {
             ScorpioAuthProperties properties,
             ObjectProvider<PolicyAuthDecider> policyDeciderProvider,
             ObjectProvider<ApiKeyProvider> apiKeyProvider) {
-        boolean apiKeyEnabled = ObjectUtil.isNotNull(apiKeyProvider.getIfAvailable());
+        boolean apiKeyEnabled = (apiKeyProvider.getIfAvailable()) != null;
         PolicyAuthDecider policyDecider = policyDeciderProvider.getIfAvailable();
         SaInterceptor interceptor = new SaInterceptor();
         if (properties.isGlobalCheck()) {
@@ -76,7 +75,7 @@ public class AuthWebConfiguration {
                         return;
                     }
                 }
-                if (ObjectUtil.isNotNull(policyDecider) && policyDecider.skipAuth()) {
+                if (policyDecider != null && policyDecider.skipAuth()) {
                     return;
                 }
                 if (apiKeyEnabled) {

@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.auth.filter;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.constant.AuthConstant;
 import com.lvpb.scorpio.framework.auth.spi.ip.IpAccessRuleSource;
 import com.lvpb.scorpio.framework.core.context.RequestContext;
@@ -33,13 +31,13 @@ public class IpAccessFilter implements Filter {
             @NonNull ServletRequest request,
             @NonNull ServletResponse response,
             @NonNull FilterChain chain) throws IOException, ServletException {
-        if (ObjectUtil.isNull(ruleSource)) {
+        if (ruleSource == null) {
             chain.doFilter(request, response);
             return;
         }
         String ip = resolveClientIp((HttpServletRequest) request);
         IpAccessRuleSource.IpRules rules = ruleSource.load();
-        if (ObjectUtil.isNotNull(rules) && !rules.isAllowed(ip)) {
+        if (rules != null && !rules.isAllowed(ip)) {
             throw new BusinessException(CoreExceptionCode.FORBIDDEN);
         }
         chain.doFilter(request, response);
@@ -47,11 +45,11 @@ public class IpAccessFilter implements Filter {
 
     private static String resolveClientIp(HttpServletRequest request) {
         String fromContext = RequestContext.getClientIp();
-        if (StrUtil.isNotBlank(fromContext)) {
+        if ((fromContext != null && !fromContext.isBlank())) {
             return fromContext;
         }
         String forwarded = request.getHeader(AuthConstant.FORWARDED_HEADER_KEY);
-        if (StrUtil.isNotBlank(forwarded)) {
+        if ((forwarded != null && !forwarded.isBlank())) {
             return forwarded.split(",")[0].trim();
         }
         return request.getRemoteAddr();

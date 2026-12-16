@@ -1,9 +1,9 @@
 package com.lvpb.scorpio.framework.auth.websocket;
 
+import java.util.Objects;
+
 import cn.dev33.satoken.session.SaSession;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.session.LoginIds;
 import com.lvpb.scorpio.framework.auth.session.TokenSessionAttrs;
 import com.lvpb.scorpio.framework.websocket.auth.RealtimeAuthenticator;
@@ -24,22 +24,22 @@ public class SaTokenRealtimeAuthenticator implements RealtimeAuthenticator {
 
     @Override
     public @Nullable RealtimePrincipal authenticate(String token, String clientCode) {
-        if (StrUtil.isBlank(token)) {
+        if ((token == null || token.isBlank())) {
             return null;
         }
         try {
             Object loginId = StpUtil.getLoginIdByToken(token);
             Long userId = LoginIds.parseUserId(loginId);
-            if (ObjectUtil.isNull(userId)) {
+            if (userId == null) {
                 return null;
             }
             SaSession session = StpUtil.getTokenSessionByToken(token);
             Long tenantId = TokenSessionAttrs.tenantId(session);
-            if (ObjectUtil.isNull(tenantId)) {
+            if (tenantId == null) {
                 return null;
             }
-            String username = ObjectUtil.defaultIfNull(TokenSessionAttrs.username(session), "");
-            String client = StrUtil.blankToDefault(clientCode, "unknown");
+            String username = Objects.requireNonNullElse(TokenSessionAttrs.username(session), "");
+            String client = (clientCode == null || clientCode.isBlank() ? "unknown" : clientCode);
             return new RealtimePrincipal(tenantId, userId, username, client, token, Set.of());
         } catch (RuntimeException ex) {
             return null;
@@ -48,11 +48,11 @@ public class SaTokenRealtimeAuthenticator implements RealtimeAuthenticator {
 
     @Override
     public boolean checkAlive(RealtimePrincipal principal) {
-        if (principal == null || StrUtil.isBlank(principal.sessionId())) {
+        if (principal == null || (principal.sessionId() == null || principal.sessionId().isBlank())) {
             return false;
         }
         try {
-            return ObjectUtil.isNotNull(StpUtil.getLoginIdByToken(principal.sessionId()));
+            return StpUtil.getLoginIdByToken(principal.sessionId()) != null;
         } catch (RuntimeException ex) {
             return false;
         }

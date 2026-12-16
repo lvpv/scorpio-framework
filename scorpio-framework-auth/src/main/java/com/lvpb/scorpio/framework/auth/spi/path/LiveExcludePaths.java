@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.auth.spi.path;
 
-import cn.hutool.core.util.StrUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.server.PathContainer;
@@ -35,10 +34,10 @@ public final class LiveExcludePaths {
      * @param pattern Spring / PathPattern 路径
      */
     public static void add(@Nullable String method, @Nullable String pattern) {
-        if (StrUtil.isBlank(pattern) || pattern.contains("/**")) {
+        if ((pattern == null || pattern.isBlank()) || pattern.contains("/**")) {
             return;
         }
-        String httpMethod = StrUtil.blankToDefault(method, "*").trim().toUpperCase(Locale.ROOT);
+        String httpMethod = (method == null || method.isBlank() ? "*" : method).trim().toUpperCase(Locale.ROOT);
         PathPattern compiled;
         try {
             compiled = PARSER.parse(pattern);
@@ -68,10 +67,10 @@ public final class LiveExcludePaths {
      * @return true 免登录校验
      */
     public static boolean matches(@Nullable String method, @Nullable String path) {
-        if (StrUtil.isBlank(path) || RULES.isEmpty()) {
+        if ((path == null || path.isBlank()) || RULES.isEmpty()) {
             return false;
         }
-        String httpMethod = StrUtil.blankToDefault(method, "").trim().toUpperCase(Locale.ROOT);
+        String httpMethod = (method == null || method.isBlank() ? "" : method).trim().toUpperCase(Locale.ROOT);
         PathContainer container;
         try {
             container = PathContainer.parsePath(normalize(path));
@@ -98,7 +97,7 @@ public final class LiveExcludePaths {
     public static String servletPath(HttpServletRequest request) {
         String uri = request.getRequestURI();
         String contextPath = request.getContextPath();
-        if (StrUtil.isNotBlank(contextPath) && uri != null && uri.startsWith(contextPath)) {
+        if ((contextPath != null && !contextPath.isBlank()) && uri != null && uri.startsWith(contextPath)) {
             uri = uri.substring(contextPath.length());
         }
         return normalize(uri == null ? "/" : uri);
@@ -118,7 +117,7 @@ public final class LiveExcludePaths {
         if (semi >= 0) {
             value = value.substring(0, semi);
         }
-        if (StrUtil.isEmpty(value)) {
+        if ((value == null || value.isEmpty())) {
             return "/";
         }
         return value.startsWith("/") ? value : "/" + value;

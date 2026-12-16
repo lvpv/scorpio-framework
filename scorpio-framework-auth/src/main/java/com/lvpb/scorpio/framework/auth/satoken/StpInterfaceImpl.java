@@ -4,7 +4,6 @@ import cn.dev33.satoken.model.wrapperInfo.SaDisableWrapperInfo;
 import cn.dev33.satoken.session.SaSession;
 import cn.dev33.satoken.stp.StpInterface;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.auth.config.ScorpioAuthProperties;
 import com.lvpb.scorpio.framework.auth.session.LoginIds;
 import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
@@ -37,11 +36,11 @@ public class StpInterfaceImpl implements StpInterface {
     @Override
     public List<String> getPermissionList(Object loginId, String loginType) {
         Set<String> cached = readCached(loginId, SESSION_PERMISSION_KEY);
-        if (ObjectUtil.isNotNull(cached)) {
+        if (cached != null) {
             return new ArrayList<>(cached);
         }
         Long userId = LoginIds.parseUserId(loginId);
-        if (ObjectUtil.isNull(userId)) {
+        if (userId == null) {
             return new ArrayList<>();
         }
         List<String> permissions = new ArrayList<>(authProvider.findPermissions(userId));
@@ -52,11 +51,11 @@ public class StpInterfaceImpl implements StpInterface {
     @Override
     public List<String> getRoleList(Object loginId, String loginType) {
         Set<String> cached = readCached(loginId, SESSION_ROLE_KEY);
-        if (ObjectUtil.isNotNull(cached)) {
+        if (cached != null) {
             return new ArrayList<>(cached);
         }
         Long userId = LoginIds.parseUserId(loginId);
-        if (ObjectUtil.isNull(userId)) {
+        if (userId == null) {
             return new ArrayList<>();
         }
         List<String> roles = new ArrayList<>(authProvider.findRoles(userId));
@@ -67,11 +66,11 @@ public class StpInterfaceImpl implements StpInterface {
     @Override
     public SaDisableWrapperInfo isDisabled(Object loginId, String service, String loginType) {
         Long userId = LoginIds.parseUserId(loginId);
-        if (ObjectUtil.isNull(userId)) {
+        if (userId == null) {
             return SaDisableWrapperInfo.createNotDisabled();
         }
         Long remain = authProvider.findDisableRemainSeconds(userId, service);
-        if (ObjectUtil.isNull(remain)) {
+        if (remain == null) {
             return SaDisableWrapperInfo.createNotDisabled();
         }
         return SaDisableWrapperInfo.createDisabled(remain, 1);
@@ -84,11 +83,11 @@ public class StpInterfaceImpl implements StpInterface {
             return null;
         }
         SaSession session = StpUtil.getSessionByLoginId(loginId, false);
-        if (ObjectUtil.isNull(session)) {
+        if (session == null) {
             return null;
         }
         Object cached = session.get(key);
-        return ObjectUtil.isNotNull(cached) ? (Set<String>) cached : null;
+        return cached != null ? (Set<String>) cached : null;
     }
 
     private void writeCached(Object loginId, String key, Set<String> value) {
@@ -96,7 +95,7 @@ public class StpInterfaceImpl implements StpInterface {
             return;
         }
         SaSession session = StpUtil.getSessionByLoginId(loginId, false);
-        if (ObjectUtil.isNull(session)) {
+        if (session == null) {
             return;
         }
         session.set(key, value);

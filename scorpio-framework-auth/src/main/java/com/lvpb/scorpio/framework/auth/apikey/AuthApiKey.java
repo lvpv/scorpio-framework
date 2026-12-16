@@ -3,8 +3,6 @@ package com.lvpb.scorpio.framework.auth.apikey;
 import cn.dev33.satoken.apikey.model.ApiKeyModel;
 import cn.dev33.satoken.apikey.template.SaApiKeyUtil;
 import cn.dev33.satoken.dao.SaTokenDao;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.constant.AuthConstant;
 import com.lvpb.scorpio.framework.auth.spi.apikey.ApiKeyData;
 import java.util.ArrayList;
@@ -36,17 +34,17 @@ public final class AuthApiKey {
             @Nullable String actorType,
             @Nullable Long expiresTimeEpoch) {
         ApiKeyModel model = SaApiKeyUtil.createApiKeyModel(loginId);
-        if (StrUtil.isNotBlank(title)) {
+        if ((title != null && !title.isBlank())) {
             model.setTitle(title);
         }
-        if (ObjectUtil.isNotNull(scopes)) {
+        if (scopes != null) {
             model.setScopes(scopes);
         }
-        if (ObjectUtil.isNotNull(actorType)) {
+        if (actorType != null) {
             model.addExtra(AuthConstant.ACTOR_TYPE_KEY, actorType);
         }
         model.setIsValid(true);
-        model.setExpiresTime(ObjectUtil.isNotNull(expiresTimeEpoch) && expiresTimeEpoch >= 0
+        model.setExpiresTime(expiresTimeEpoch != null && expiresTimeEpoch >= 0
                 ? expiresTimeEpoch
                 : SaTokenDao.NEVER_EXPIRE);
         SaApiKeyUtil.saveApiKey(model);
@@ -68,12 +66,12 @@ public final class AuthApiKey {
     @Nullable
     public static ApiKeyData get(@NonNull String apiKey) {
         ApiKeyModel model = SaApiKeyUtil.getApiKey(apiKey);
-        return ObjectUtil.isNull(model) ? null : toData(model);
+        return model == null ? null : toData(model);
     }
 
     public static @NonNull List<ApiKeyData> listByLoginId(@NonNull Object loginId) {
         List<ApiKeyModel> models = SaApiKeyUtil.getApiKeyList(loginId);
-        if (ObjectUtil.isEmpty(models)) {
+        if ((models == null || models.isEmpty())) {
             return List.of();
         }
         List<ApiKeyData> list = new ArrayList<>(models.size());
@@ -96,15 +94,15 @@ public final class AuthApiKey {
         model.setApiKey(data.apiKey());
         model.setLoginId(data.loginId());
         model.setTitle(data.title());
-        if (ObjectUtil.isNotNull(data.scopes())) {
+        if ((data.scopes()) != null) {
             model.setScopes(data.scopes());
         }
         model.setIsValid(data.isValid());
         Long expires = data.expiresTimeEpoch();
-        model.setExpiresTime(ObjectUtil.isNotNull(expires) && expires >= 0
+        model.setExpiresTime(expires != null && expires >= 0
                 ? expires
                 : SaTokenDao.NEVER_EXPIRE);
-        if (ObjectUtil.isNotNull(data.actorType())) {
+        if ((data.actorType()) != null) {
             model.addExtra(AuthConstant.ACTOR_TYPE_KEY, data.actorType());
         }
         return model;
@@ -124,7 +122,7 @@ public final class AuthApiKey {
                 model.getTitle(),
                 model.getScopes(),
                 Boolean.TRUE.equals(model.getIsValid()),
-                ObjectUtil.isNull(actor) ? null : String.valueOf(actor),
+                actor == null ? null : String.valueOf(actor),
                 expires);
     }
 }

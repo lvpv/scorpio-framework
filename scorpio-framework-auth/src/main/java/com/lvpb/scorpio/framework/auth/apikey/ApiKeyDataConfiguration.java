@@ -3,7 +3,6 @@ package com.lvpb.scorpio.framework.auth.apikey;
 import cn.dev33.satoken.apikey.loader.SaApiKeyDataLoader;
 import cn.dev33.satoken.apikey.model.ApiKeyModel;
 import cn.dev33.satoken.dao.SaTokenDao;
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.auth.constant.AuthConstant;
 import com.lvpb.scorpio.framework.auth.spi.apikey.ApiKeyData;
 import com.lvpb.scorpio.framework.auth.spi.apikey.ApiKeyProvider;
@@ -32,21 +31,21 @@ public class ApiKeyDataConfiguration implements SaApiKeyDataLoader {
     @Nullable
     public ApiKeyModel getApiKeyModelFromDatabase(String namespace, String apiKey) {
         ApiKeyData data = apiKeyProvider.findByApiKey(apiKey);
-        if (ObjectUtil.isNull(data)) {
+        if (data == null) {
             return null;
         }
         ApiKeyModel model = new ApiKeyModel();
         model.setApiKey(data.apiKey());
         model.setLoginId(data.loginId());
         model.setTitle(data.title());
-        if (ObjectUtil.isNotNull(data.scopes())) {
+        if ((data.scopes()) != null) {
             model.setScopes(data.scopes());
         }
         model.setIsValid(data.isValid());
         Long expires = data.expiresTimeEpoch();
-        model.setExpiresTime(ObjectUtil.isNotNull(expires) && expires >= 0 ?
+        model.setExpiresTime(expires != null && expires >= 0 ?
                 expires : SaTokenDao.NEVER_EXPIRE);
-        if (ObjectUtil.isNotNull(data.actorType())) {
+        if ((data.actorType()) != null) {
             model.addExtra(AuthConstant.ACTOR_TYPE_KEY, data.actorType());
         }
         return model;

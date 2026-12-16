@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.auth.config;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.auth.exception.AuthReason;
 import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
@@ -23,7 +22,7 @@ public final class AuthProviders {
      */
     public static AuthProvider requireUnique(ObjectProvider<AuthProvider> provider) {
         AuthProvider unique = provider.getIfUnique();
-        if (ObjectUtil.isNotNull(unique)) {
+        if (unique != null) {
             return unique;
         }
         long count = provider.stream().count();

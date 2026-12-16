@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.auth.session;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -22,14 +20,14 @@ public final class LoginIds {
      */
     @Nullable
     public static Long parseUserId(@Nullable Object loginId) {
-        if (ObjectUtil.isNull(loginId)) {
+        if (loginId == null) {
             return null;
         }
         if (loginId instanceof Number number) {
             return number.longValue();
         }
         String raw = String.valueOf(loginId);
-        if (StrUtil.isBlank(raw)) {
+        if ((raw == null || raw.isBlank())) {
             return null;
         }
         try {

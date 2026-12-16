@@ -4,7 +4,6 @@ import cn.dev33.satoken.apikey.exception.ApiKeyException;
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.exception.NotPermissionException;
 import cn.dev33.satoken.exception.NotRoleException;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import com.lvpb.scorpio.framework.core.exception.ExceptionCode;
@@ -46,7 +45,9 @@ public class SaTokenExceptionAdvice {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(ActionResult.error(
                         CoreExceptionCode.TOKEN_INVALID.code(),
-                        StrUtil.blankToDefault(ex.getMessage(), CoreExceptionCode.TOKEN_INVALID.message())));
+                        ex.getMessage() == null || ex.getMessage().isBlank()
+                                ? CoreExceptionCode.TOKEN_INVALID.message()
+                                : ex.getMessage()));
     }
 
     @ExceptionHandler(NotPermissionException.class)
