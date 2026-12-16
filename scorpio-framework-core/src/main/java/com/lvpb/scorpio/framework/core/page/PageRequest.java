@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.core.page;
 
-import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.lvpb.scorpio.framework.core.constant.CommonConstants;
 import lombok.Data;
@@ -78,13 +76,13 @@ public class PageRequest {
      * @return 安全排序列表（永不为 null）
      */
     public List<SortField> getSafeSorts(@Nullable Set<String> allowedFields) {
-        if (CollUtil.isEmpty(sorts) || CollUtil.isEmpty(allowedFields)) {
+        if ((sorts == null || sorts.isEmpty()) || (allowedFields == null || allowedFields.isEmpty())) {
             return new ArrayList<>();
         }
         List<SortField> safe = new ArrayList<>(sorts.size());
         for (SortField sort : sorts) {
-            if (ObjectUtil.isNotNull(sort)
-                    && ObjectUtil.isNotNull(sort.getField())
+            if (sort != null
+                    && sort.getField() != null
                     && allowedFields.contains(sort.getField())) {
                 safe.add(sort);
             }

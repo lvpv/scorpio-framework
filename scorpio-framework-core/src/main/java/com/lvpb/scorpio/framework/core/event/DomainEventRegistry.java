@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.core.event;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import lombok.AccessLevel;
@@ -55,8 +53,8 @@ public final class DomainEventRegistry {
      * @param eventType 事件类
      */
     public static void validate(@NonNull Class<? extends DomainEvent> eventType) {
-        if (ObjectUtil.isNull(eventType.getAnnotation(DomainEventType.class))
-                || StrUtil.isBlank(resolveEventType(eventType))) {
+        if (eventType.getAnnotation(DomainEventType.class) == null
+                || (resolveEventType(eventType) == null || resolveEventType(eventType).isBlank())) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM,
                     "事件类缺少 @DomainEventType 注解或类型码为空: " + eventType.getName(), null);
         }
@@ -71,11 +69,11 @@ public final class DomainEventRegistry {
         Map<String, Class<? extends DomainEvent>> seen = new LinkedHashMap<>();
         for (Class<? extends DomainEvent> type : eventTypes) {
             String typeCode = resolveEventType(type);
-            if (ObjectUtil.isNull(typeCode)) {
+            if (typeCode == null) {
                 continue;
             }
             Class<? extends DomainEvent> prev = seen.put(typeCode, type);
-            if (ObjectUtil.isNotNull(prev)) {
+            if (prev != null) {
                 throw new BusinessException(CoreExceptionCode.INVALID_PARAM,
                         "事件类型码重复: '" + typeCode + "' 同时被 " + prev.getName()
                                 + " 与 " + type.getName() + " 使用", null);

@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.core.util;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.constant.CommonConstants;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import com.lvpb.scorpio.framework.core.exception.ServerException;
@@ -56,14 +54,14 @@ public final class JsonUtils {
     }
 
     public static <T> @Nullable T fromJson(@Nullable String json, @NonNull Class<T> type) {
-        if (StrUtil.isBlank(json) || "null".equals(StrUtil.trim(json))) {
+        if ((json == null || json.isBlank()) || "null".equals((json == null ? null : json.trim()))) {
             return null;
         }
         return readValue(json, OBJECT_MAPPER.constructType(type));
     }
 
     public static <T> @Nullable T fromJson(@Nullable String json, @NonNull TypeReference<T> typeRef) {
-        if (StrUtil.isBlank(json) || "null".equals(StrUtil.trim(json))) {
+        if ((json == null || json.isBlank()) || "null".equals((json == null ? null : json.trim()))) {
             return null;
         }
         return readValue(json, OBJECT_MAPPER.constructType(typeRef));
@@ -79,14 +77,14 @@ public final class JsonUtils {
     }
 
     public static Map<String, Object> toMap(@Nullable String json) {
-        if (StrUtil.isBlank(json) || "null".equals(StrUtil.trim(json))) {
+        if ((json == null || json.isBlank()) || "null".equals((json == null ? null : json.trim()))) {
             return new LinkedHashMap<>();
         }
         try {
             Map<String, Object> map = OBJECT_MAPPER.readValue(json,
                     new TypeReference<LinkedHashMap<String, Object>>() {
                     });
-            return ObjectUtil.isNull(map) ? new LinkedHashMap<>() : map;
+            return map == null ? new LinkedHashMap<>() : map;
         } catch (JacksonException ex) {
             throw new ServerException(CoreExceptionCode.INTERNAL_ERROR,
                     "JSON 转换 Map 失败: " + ex.getOriginalMessage(), ex);

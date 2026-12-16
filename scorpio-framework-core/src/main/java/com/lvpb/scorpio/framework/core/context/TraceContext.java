@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.core.context;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.annotation.FrameworkInternal;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -60,7 +59,7 @@ public final class TraceContext {
      * 写入 traceId（包私有原子操作，供 ContextScope 恢复用）。
      */
     static void doWrite(String traceId) {
-        if (ObjectUtil.isNull(traceId)) {
+        if (traceId == null) {
             doClear();
             return;
         }
