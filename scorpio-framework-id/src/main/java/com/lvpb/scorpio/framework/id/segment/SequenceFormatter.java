@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.id.segment;
 
-import cn.hutool.core.util.StrUtil;
 
 /**
  * 单号格式化器（37 号修订版——业务单号面向人读的格式层）。
@@ -26,7 +25,7 @@ public final class SequenceFormatter {
      * @return 单号（如 PO000123）
      */
     public static String format(String prefix, long value, int length) {
-        return StrUtil.nullToEmpty(prefix) + pad(value, length);
+        return (prefix == null ? "" : prefix) + pad(value, length);
     }
 
     /**
@@ -39,7 +38,7 @@ public final class SequenceFormatter {
      * @return 单号（如 SN-20261114-000123）
      */
     public static String formatPeriodic(String prefix, String period, long value, int length) {
-        String head = StrUtil.nullToEmpty(prefix);
+        String head = (prefix == null ? "" : prefix);
         if (head.isEmpty()) {
             return period + "-" + pad(value, length);
         }

@@ -54,6 +54,14 @@ final class ProcessLocalSnowflake {
         this.datacenterId = ThreadLocalRandom.current().nextLong(0, 1L << DATACENTER_BITS);
     }
 
+    long workerId() {
+        return workerId;
+    }
+
+    long datacenterId() {
+        return datacenterId;
+    }
+
     /**
      * 取下一个 ID。
      *

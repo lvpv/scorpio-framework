@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.id.service;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.id.config.ScorpioIdProperties;
 import com.lvpb.scorpio.framework.id.exception.IdReason;
@@ -51,9 +49,10 @@ public class ScorpioIdService {
         this.properties = properties;
         this.runtime = runtime;
         this.dynamicRegistry = dynamicRegistry;
-        if (ObjectUtil.isNull(runtime)) {
+        if (runtime == null) {
             log.warn("[scorpio][id] CosId 运行时缺席——nextId 走进程内纯雪花兜底"
-                    + "（单实例安全；多实例部署请配置 cosid.* 启用引擎）");
+                    + "（workerId={}, datacenterId={}；多实例可能撞号，请配置 cosid.* 或显式机器号）",
+                    fallbackSequence.workerId(), fallbackSequence.datacenterId());
         }
     }
 
@@ -64,7 +63,7 @@ public class ScorpioIdService {
      */
     public long nextId() {
         requireEnabled();
-        if (ObjectUtil.isNotNull(runtime)) {
+        if (runtime != null) {
             try {
                 return runtime.generator("default").generate();
             } catch (Exception e) {
@@ -144,7 +143,7 @@ public class ScorpioIdService {
     }
 
     private void requireDynamicRegistry() {
-        if (ObjectUtil.isNull(dynamicRegistry)) {
+        if (dynamicRegistry == null) {
             throw new FrameworkException(IdReason.ID_ENGINE_UNAVAILABLE,
                     "动态号段需 CosId 引擎与 JDBC store——请配置 cosid.stores.* 后重启");
         }
