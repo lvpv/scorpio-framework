@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.excel.spi;
 
-import cn.hutool.core.util.ObjectUtil;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
@@ -22,6 +21,6 @@ public record ExcelImportRow(int rowIndex, Map<String, Object> data) {
      */
     public @Nullable String getString(String fieldName) {
         Object value = data.get(fieldName);
-        return ObjectUtil.isNull(value) ? null : String.valueOf(value);
+        return value == null ? null : String.valueOf(value);
     }
 }

@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.core.page;
 
-import cn.hutool.core.collection.CollUtil;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -48,7 +47,7 @@ public class PageResult<T> {
         result.setPageNum(pageNum);
         result.setPageSize(pageSize);
         result.setTotal(total);
-        result.setList(CollUtil.isEmpty(list) ? new ArrayList<>() : list);
+        result.setList((list == null || list.isEmpty()) ? new ArrayList<>() : list);
         result.setTotalPages(calcTotalPages(total, pageSize));
         return result;
     }

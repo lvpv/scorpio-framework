@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.outbound.policy;
 
-import cn.hutool.core.thread.ThreadFactoryBuilder;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.outbound.exception.OutboundReason;
 import com.lvpb.scorpio.framework.outbound.scene.OutboundScene;
@@ -208,8 +206,7 @@ public class OutboundWhitelistSnapshot {
                 return;
             }
             ScheduledExecutorService created = Executors.newSingleThreadScheduledExecutor(
-                    ThreadFactoryBuilder.create().setNamePrefix("scorpio-outbound-whitelist-refresh")
-                            .setDaemon(true).build());
+                    r -> { Thread th = new Thread(r, "scorpio-outbound-whitelist-refresh"); th.setDaemon(true); return th; });
             created.scheduleWithFixedDelay(() -> reloadQuietly("定时校准"),
                     intervalMillis, intervalMillis, TimeUnit.MILLISECONDS);
             this.scheduler = created;
@@ -245,8 +242,8 @@ public class OutboundWhitelistSnapshot {
     }
 
     private static void validateRule(OutboundWhitelistRule rule) {
-        if (rule == null || StrUtil.isBlank(rule.scene()) || StrUtil.isBlank(rule.host())
-                || StrUtil.isBlank(rule.protocol())) {
+        if (rule == null || (rule.scene() == null || rule.scene().isBlank()) || (rule.host() == null || rule.host().isBlank())
+                || (rule.protocol() == null || rule.protocol().isBlank())) {
             throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID, "出站白名单行缺少 scene/host/protocol");
         }
         if (!"http".equals(rule.protocol()) && !"https".equals(rule.protocol())) {

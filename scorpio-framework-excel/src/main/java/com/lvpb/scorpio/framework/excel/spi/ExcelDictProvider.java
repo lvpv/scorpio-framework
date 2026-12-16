@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.excel.spi;
 
-import cn.hutool.core.util.ObjectUtil;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -42,7 +41,7 @@ public interface ExcelDictProvider {
      * @return 标签；未命中原值返回
      */
     default @Nullable String toLabel(String dictType, @Nullable String value) {
-        if (ObjectUtil.isNull(value)) {
+        if (value == null) {
             return null;
         }
         return labelValueMap(dictType).entrySet().stream()

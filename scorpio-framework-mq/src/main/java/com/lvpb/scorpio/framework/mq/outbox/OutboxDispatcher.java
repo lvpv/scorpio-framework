@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.mq.outbox;
 
-import cn.hutool.core.thread.ThreadFactoryBuilder;
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.event.DomainEvent;
 import com.lvpb.scorpio.framework.core.event.DomainEventRegistry;
 import com.lvpb.scorpio.framework.mq.config.ScorpioMqProperties;
@@ -74,10 +72,7 @@ public class OutboxDispatcher implements AutoCloseable {
         }
         long intervalMillis = properties.getOutbox().getDispatchInterval().toMillis();
         ScheduledExecutorService created = Executors.newSingleThreadScheduledExecutor(
-                ThreadFactoryBuilder.create()
-                        .setNamePrefix("scorpio-mq-dispatcher")
-                        .setDaemon(true)
-                        .build());
+                r -> { Thread th = new Thread(r, "scorpio-mq-dispatcher"); th.setDaemon(true); return th; });
         created.scheduleWithFixedDelay(this::dispatchRound, intervalMillis, intervalMillis, TimeUnit.MILLISECONDS);
         synchronized (lifecycleLock) {
             if (closed) {
@@ -159,7 +154,7 @@ public class OutboxDispatcher implements AutoCloseable {
                 throw new PoisonMessageException("CHECKSUM_MISMATCH", new IllegalStateException("checksum"));
             }
             Class<? extends DomainEvent> type = registry.resolve(record.getEventType());
-            if (ObjectUtil.isNull(type)) {
+            if (type == null) {
                 throw new PoisonMessageException("UNKNOWN_EVENT_TYPE",
                         new IllegalStateException(String.valueOf(record.getEventType())));
             }
@@ -178,7 +173,7 @@ public class OutboxDispatcher implements AutoCloseable {
     }
 
     private void markPoison(OutboxRecord record, PoisonMessageException poison) {
-        int retryCount = ObjectUtil.defaultIfNull(record.getRetryCount(), 0);
+        int retryCount = Objects.requireNonNullElse(record.getRetryCount(), 0);
         if (!store.markDead(record.getId(), owner, retryCount, poison.errorType())) {
             log.warn("[scorpio][mq] 毒消息未改写成死信，租约已不属于本进程（eventId: {}）", record.getEventId());
             return;
@@ -194,7 +189,7 @@ public class OutboxDispatcher implements AutoCloseable {
             log.warn("[scorpio][mq] 续租失败，不把行改成重试或死信（eventId: {}）", record.getEventId());
             return;
         }
-        int retryCount = ObjectUtil.defaultIfNull(record.getRetryCount(), 0) + 1;
+        int retryCount = Objects.requireNonNullElse(record.getRetryCount(), 0) + 1;
         String errorType = ex instanceof PoisonMessageException poison
                 ? poison.errorType()
                 : ex.getClass().getSimpleName();
@@ -222,7 +217,7 @@ public class OutboxDispatcher implements AutoCloseable {
     private ScheduledExecutorService startRenewer(Long id, Duration lease, AtomicBoolean lost) {
         long intervalMillis = Math.max(1L, lease.toMillis() / 3L);
         ScheduledExecutorService renewer = Executors.newSingleThreadScheduledExecutor(
-                ThreadFactoryBuilder.create().setNamePrefix("scorpio-mq-lease-").setDaemon(true).build());
+                r -> { Thread th = new Thread(r, "scorpio-mq-lease-"); th.setDaemon(true); return th; });
         renewer.scheduleWithFixedDelay(() -> {
             try {
                 if (!store.renewLease(id, owner, lease)) {
@@ -237,7 +232,7 @@ public class OutboxDispatcher implements AutoCloseable {
     }
 
     private Duration backoffOf(int retryCount, List<Duration> backoff) {
-        if (ObjectUtil.isEmpty(backoff)) {
+        if ((backoff == null || backoff.isEmpty())) {
             return Duration.ofSeconds(5);
         }
         int index = Math.min(Math.max(retryCount - 1, 0), backoff.size() - 1);
@@ -265,7 +260,7 @@ public class OutboxDispatcher implements AutoCloseable {
             closed = true;
             ScheduledExecutorService current = scheduler;
             scheduler = null;
-            if (ObjectUtil.isNotNull(current)) {
+            if (current != null) {
                 current.shutdownNow();
             }
         }

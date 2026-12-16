@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.websocket.channel;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.websocket.constant.WebsocketConstants;
 import org.jspecify.annotations.Nullable;
 
@@ -57,7 +56,7 @@ public record ChannelKey(
      * @return 频道 key；null=无法识别
      */
     public static @Nullable ChannelKey parse(String raw) {
-        if (ObjectUtil.isNull(raw) || raw.isEmpty()) {
+        if (raw == null || raw.isEmpty()) {
             return null;
         }
         if (WebsocketConstants.CHANNEL_PREFIX_PLATFORM.equals(raw)) {

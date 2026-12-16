@@ -17,8 +17,6 @@ import cn.dev33.satoken.oauth2.strategy.SaOAuth2Strategy;
 import cn.dev33.satoken.oauth2.template.SaOAuth2Template;
 import cn.dev33.satoken.oauth2.template.SaOAuth2Util;
 import cn.dev33.satoken.util.SaResult;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.session.LoginIds;
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.oauth.client.ClientAssertionAuthenticator;
@@ -80,10 +78,10 @@ public class OauthEndpoints {
         if (assertion != null) {
             assertion.authenticateIfPresent(req);
         }
-        String grantType = StrUtil.trim(req.getParam(OauthConstants.Param.GRANT_TYPE));
+        String grantType = (req.getParam(OauthConstants.Param.GRANT_TYPE) == null ? null : req.getParam(OauthConstants.Param.GRANT_TYPE).trim());
         if (OauthGrantTypes.AUTHORIZATION_CODE.equals(grantType)) {
             OauthPkceService pkce = pkceServices.getIfAvailable();
-            if (ObjectUtil.isNotNull(pkce)) {
+            if (pkce != null) {
                 pkce.validateBeforeToken(req.getParam(OauthConstants.Param.CODE));
             }
         }
@@ -115,30 +113,30 @@ public class OauthEndpoints {
      */
     @PostMapping(OauthConstants.Path.INTROSPECT)
     public Map<String, Object> introspect() {
-        String token = StrUtil.trim(SaHolder.getRequest().getParam(OauthConstants.Param.TOKEN));
-        if (StrUtil.isBlank(token)) {
-            token = StrUtil.trim(SaHolder.getRequest().getParam(OauthConstants.Param.ACCESS_TOKEN));
+        String token = (SaHolder.getRequest().getParam(OauthConstants.Param.TOKEN) == null ? null : SaHolder.getRequest().getParam(OauthConstants.Param.TOKEN).trim());
+        if ((token == null || token.isBlank())) {
+            token = (SaHolder.getRequest().getParam(OauthConstants.Param.ACCESS_TOKEN) == null ? null : SaHolder.getRequest().getParam(OauthConstants.Param.ACCESS_TOKEN).trim());
         }
         Map<String, Object> body = new LinkedHashMap<>();
-        if (StrUtil.isBlank(token)) {
+        if ((token == null || token.isBlank())) {
             body.put("active", false);
             return body;
         }
         AccessTokenModel model = SaOAuth2Util.getAccessToken(token);
-        if (ObjectUtil.isNull(model) || model.getExpiresIn() <= 0) {
+        if (model == null || model.getExpiresIn() <= 0) {
             body.put("active", false);
             return body;
         }
         body.put("active", true);
         body.put("client_id", model.clientId);
-        body.put("token_type", StrUtil.blankToDefault(model.tokenType, OauthConstants.BEARER));
+        body.put("token_type", (model.tokenType == null || model.tokenType.isBlank() ? OauthConstants.BEARER : model.tokenType));
         body.put("exp", model.expiresTime);
         body.put("iat", model.createTime > 0 ? model.createTime / 1000 : null);
         body.put("sub", model.loginId == null ? null : String.valueOf(model.loginId));
         if (model.scopes != null && !model.scopes.isEmpty()) {
             body.put("scope", String.join(" ", model.scopes));
         }
-        if (StrUtil.isNotBlank(model.grantType)) {
+        if ((model.grantType != null && !model.grantType.isBlank())) {
             body.put("grant_type", model.grantType);
         }
         return body;
@@ -201,7 +199,7 @@ public class OauthEndpoints {
     public Object userinfo() {
         AccessTokenModel token = SaOAuth2Util.currentAccessToken();
         Long userId = LoginIds.parseUserId(token.loginId);
-        if (ObjectUtil.isNull(userId) || userId <= 0L) {
+        if (userId == null || userId <= 0L) {
             return SaResult.error(OauthConstants.View.NO_USER);
         }
         List<String> scopes = token.scopes == null ? List.of() : List.copyOf(token.scopes);
@@ -211,7 +209,7 @@ public class OauthEndpoints {
             Map<String, Object> claims = loader.load(userId, scopes);
             if (Objects.nonNull(claims)) {
                 claims.forEach((key, value) -> {
-                    if (StrUtil.isNotBlank(key) && Objects.nonNull(value)) {
+                    if ((key != null && !key.isBlank()) && Objects.nonNull(value)) {
                         result.set(key, value);
                     }
                 });

@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.mq.registry;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.context.TraceContext;
 import com.lvpb.scorpio.framework.core.context.UserContext;
@@ -28,12 +26,12 @@ public final class EventContextRestorer {
      */
     public static void restore(DomainEvent event) {
         TenantContext.setTenantId(event.getTenantId());
-        if (ObjectUtil.isNotNull(event.getUserId())) {
+        if (event.getUserId() != null) {
             UserContext.set(UserInfo.builder().userId(event.getUserId()).build());
         } else {
             UserContext.clear();
         }
-        if (StrUtil.isNotBlank(event.getTraceId())) {
+        if ((event.getTraceId() != null && !event.getTraceId().isBlank())) {
             TraceContext.setTraceId(event.getTraceId());
         } else {
             TraceContext.clear();

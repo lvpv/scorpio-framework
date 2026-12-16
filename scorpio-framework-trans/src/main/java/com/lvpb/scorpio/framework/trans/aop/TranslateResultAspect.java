@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.trans.aop;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.trans.annotation.TranslateResult;
 import com.lvpb.scorpio.framework.trans.core.TranslationService;
@@ -41,7 +40,7 @@ public class TranslateResultAspect {
         MethodSignature signature = (MethodSignature) joinPoint.getSignature();
         Method method = signature.getMethod();
         TranslateResult annotation = method.getAnnotation(TranslateResult.class);
-        if (ObjectUtil.isNull(annotation) || !annotation.enabled() || ObjectUtil.isNull(result)) {
+        if (annotation == null || !annotation.enabled() || result == null) {
             return result;
         }
         try {

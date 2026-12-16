@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.mq.broadcast;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.event.DomainEvent;
 import com.lvpb.scorpio.framework.mq.constant.MqConstants;
 import com.lvpb.scorpio.framework.mq.registry.EventContextRestorer;
@@ -77,7 +75,7 @@ public class RedisEventBroadcaster implements EventBroadcaster, AutoCloseable {
      */
     @Override
     public void broadcast(DomainEvent event, String eventType, String payload) {
-        if (ObjectUtil.isNull(topic)) {
+        if (topic == null) {
             throw new IllegalStateException("广播通道不可用");
         }
         redisson.getTopic(MqConstants.BROADCAST_CHANNEL_PREFIX + eventType, StringCodec.INSTANCE)
@@ -89,9 +87,9 @@ public class RedisEventBroadcaster implements EventBroadcaster, AutoCloseable {
      */
     private void onMessage(String channel, String payload) {
         try {
-            String eventType = StrUtil.subAfter(channel, MqConstants.BROADCAST_CHANNEL_PREFIX, false);
+            String eventType = ((channel) == null ? null : ((channel).contains(MqConstants.BROADCAST_CHANNEL_PREFIX) ? (channel).substring((channel).indexOf(MqConstants.BROADCAST_CHANNEL_PREFIX) + (MqConstants.BROADCAST_CHANNEL_PREFIX).length()) : ""));
             Class<? extends DomainEvent> type = registry.resolve(eventType);
-            if (ObjectUtil.isNull(type)) {
+            if (type == null) {
                 log.error("[scorpio][mq] 广播事件类型未注册丢弃（eventType: {}）", eventType);
                 return;
             }
@@ -114,7 +112,7 @@ public class RedisEventBroadcaster implements EventBroadcaster, AutoCloseable {
     @Override
     public void close() {
         RPatternTopic current = topic;
-        if (ObjectUtil.isNotNull(current) && ObjectUtil.isNotNull(listenerId)) {
+        if (current != null && listenerId != null) {
             try {
                 current.removeListener(listenerId);
             } catch (Exception e) {

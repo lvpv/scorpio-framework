@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.websocket.auth;
 
-import cn.hutool.core.util.ObjectUtil;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Set;
@@ -35,6 +34,6 @@ public record RealtimePrincipal(
      * @return true 有（无权限快照时 false——fail-closed）
      */
     public boolean hasPermission(String permission) {
-        return ObjectUtil.isNotNull(permissions) && permissions.contains(permission);
+        return permissions != null && permissions.contains(permission);
     }
 }

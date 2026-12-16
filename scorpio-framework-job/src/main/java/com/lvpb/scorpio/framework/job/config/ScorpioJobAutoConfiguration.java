@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.job.config;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.job.alarm.JobAlarmChannel;
 import com.lvpb.scorpio.framework.job.alarm.JobAlarmDispatcher;
@@ -211,12 +210,12 @@ public class ScorpioJobAutoConfiguration implements SmartInitializingSingleton {
     public void afterSingletonsInstantiated() {
         JobProfile profile = properties.resolvedProfile();
         if (profile == JobProfile.JDBC
-                && ObjectUtil.isNull(applicationContext.getBeanProvider(javax.sql.DataSource.class).getIfAvailable())) {
+                && applicationContext.getBeanProvider(javax.sql.DataSource.class).getIfAvailable() == null) {
             throw new FrameworkException(JobReason.JOB_DATASOURCE_REQUIRED);
         }
         JobConfigStore configStore = applicationContext.getBeanProvider(JobConfigStore.class).getIfAvailable();
         JobLogStore logStore = applicationContext.getBeanProvider(JobLogStore.class).getIfAvailable();
-        if (ObjectUtil.isNull(configStore) || ObjectUtil.isNull(logStore)) {
+        if (configStore == null || logStore == null) {
             throw new FrameworkException(JobReason.JOB_STORE_REQUIRED);
         }
         int recovered = applicationContext.getBean(JobScheduleService.class).recoverHanging();
@@ -232,7 +231,7 @@ public class ScorpioJobAutoConfiguration implements SmartInitializingSingleton {
         try {
             Scheduler scheduler = applicationContext.getBean(Scheduler.class);
             org.quartz.JobKey key = org.quartz.JobKey.jobKey("scorpio-log-clean", JobConstants.SYSTEM_GROUP);
-            if (ObjectUtil.isNull(scheduler.getJobDetail(key))) {
+            if (scheduler.getJobDetail(key) == null) {
                 org.quartz.JobDetail detail = org.quartz.JobBuilder.newJob(JobLogCleanRunner.class)
                         .withIdentity(key)
                         .storeDurably()

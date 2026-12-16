@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.open.web;
 
-import cn.hutool.core.util.StrUtil;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
@@ -33,10 +32,10 @@ public final class OpenRequestPaths {
             uri = uri.substring(0, semi);
         }
         String contextPath = request.getContextPath();
-        if (StrUtil.isNotBlank(contextPath) && uri.startsWith(contextPath)) {
+        if ((contextPath != null && !contextPath.isBlank()) && uri.startsWith(contextPath)) {
             uri = uri.substring(contextPath.length());
         }
-        if (StrUtil.isEmpty(uri)) {
+        if ((uri == null || uri.isEmpty())) {
             return "/";
         }
         return uri.startsWith("/") ? uri : "/" + uri;

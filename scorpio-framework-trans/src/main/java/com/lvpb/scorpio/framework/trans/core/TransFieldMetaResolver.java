@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.trans.core;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.trans.annotation.TranslateField;
 import com.lvpb.scorpio.framework.trans.constant.TransConstants;
@@ -68,14 +67,14 @@ public final class TransFieldMetaResolver {
     private static List<TransFieldMeta> doResolve(Class<?> clazz) {
         List<TransFieldMeta> metas = new ArrayList<>();
         Class<?> current = clazz;
-        while (ObjectUtil.isNotNull(current) && current != Object.class) {
+        while (current != null && current != Object.class) {
             for (Field field : current.getDeclaredFields()) {
                 TranslateField annotation = field.getAnnotation(TranslateField.class);
-                if (ObjectUtil.isNull(annotation)) {
+                if (annotation == null) {
                     continue;
                 }
                 TransFieldMeta meta = buildMeta(clazz, field, annotation);
-                if (ObjectUtil.isNotNull(meta)) {
+                if (meta != null) {
                     metas.add(meta);
                 }
             }
@@ -97,7 +96,7 @@ public final class TransFieldMetaResolver {
         String targetName = annotation.target().isEmpty()
                 ? deriveTarget(sourceField.getName()) : annotation.target();
         Field targetField = findField(root, targetName);
-        if (ObjectUtil.isNull(targetField)) {
+        if (targetField == null) {
             log.warn("[scorpio][trans] 翻译目标字段不存在（跳过该字段）: {}.{} → {}",
                     root.getSimpleName(), sourceField.getName(), targetName);
             return null;
@@ -110,7 +109,7 @@ public final class TransFieldMetaResolver {
 
     private static Field findField(Class<?> clazz, String name) {
         Class<?> current = clazz;
-        while (ObjectUtil.isNotNull(current) && current != Object.class) {
+        while (current != null && current != Object.class) {
             try {
                 return current.getDeclaredField(name);
             } catch (NoSuchFieldException ignored) {

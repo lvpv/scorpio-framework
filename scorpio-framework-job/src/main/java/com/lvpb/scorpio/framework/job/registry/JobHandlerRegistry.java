@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.job.registry;
 
-import cn.hutool.core.util.ObjectUtil;
+import java.util.Objects;
+
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.job.exception.JobReason;
 import com.lvpb.scorpio.framework.job.spi.JobHandler;
@@ -65,7 +66,7 @@ public class JobHandlerRegistry implements SmartInitializingSingleton {
     public JobHandlerRegistry(List<JobHandler> handlers) {
         Map<String, JobHandler> map = new LinkedHashMap<>();
         int i = 0;
-        for (JobHandler handler : ObjectUtil.defaultIfNull(handlers, List.<JobHandler>of())) {
+        for (JobHandler handler : Objects.requireNonNullElse(handlers, List.<JobHandler>of())) {
             map.put("handler" + i++, handler);
         }
         this.beans = map;
@@ -90,7 +91,7 @@ public class JobHandlerRegistry implements SmartInitializingSingleton {
                 return;
             }
             JobHandler previous = directory.putIfAbsent(code, handler);
-            if (ObjectUtil.isNotNull(previous)) {
+            if (previous != null) {
                 throw new FrameworkException(JobReason.JOB_HANDLER_DUPLICATE);
             }
         });
@@ -108,14 +109,14 @@ public class JobHandlerRegistry implements SmartInitializingSingleton {
      * @return 处理器
      */
     public @Nullable JobHandler handlerOf(@Nullable String code) {
-        return ObjectUtil.isNull(code) ? null : directory.get(code);
+        return code == null ? null : directory.get(code);
     }
 
     /**
      * @param code 配置引用
      */
     public void assertRegistered(@Nullable String code) {
-        if (ObjectUtil.isNull(code) || !directory.containsKey(code)) {
+        if (code == null || !directory.containsKey(code)) {
             throw new FrameworkException(JobReason.JOB_HANDLER_NOT_FOUND);
         }
     }

@@ -1,8 +1,7 @@
 package com.lvpb.scorpio.framework.file.storage;
 
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.StrUtil;
+import java.util.UUID;
+
 import com.lvpb.scorpio.framework.file.constant.FileConstants;
 import com.lvpb.scorpio.framework.file.exception.FileReason;
 import com.lvpb.scorpio.framework.file.security.FilePathContract;
@@ -49,21 +48,25 @@ public class LocalObjectStorage implements ObjectStorage {
     public void init(StorageConfig config) {
         // normalize+toAbsolutePath：相对 basePath 与 resolve 后的 normalize 形态对齐——
         // 否则 startsWith 前缀判定误报穿越（实测坑：./ 前缀在 resolve().normalize() 后被剥离）
-        this.basePath = Paths.get(StrUtil.blankToDefault(config.basePath(), "./data/file"))
+        this.basePath = Paths.get((config.basePath() == null || config.basePath().isBlank() ? "./data/file" : config.basePath()))
                 .toAbsolutePath().normalize();
-        FileUtil.mkdir(basePath.toFile());
+        try {
+            Files.createDirectories(basePath);
+        } catch (IOException e) {
+            throw new IllegalStateException("本地存储目录创建失败: " + e.getMessage(), e);
+        }
     }
 
     @Override
     public void upload(String bucket, String objectKey, InputStream stream, long size, String contentType) {
         Path target = resolveSecure(bucket, objectKey);
-        Path temp = target.resolveSibling(target.getFileName() + ".tmp-" + IdUtil.fastSimpleUUID());
+        Path temp = target.resolveSibling(target.getFileName() + ".tmp-" + UUID.randomUUID().toString().replace("-", ""));
         try {
-            FileUtil.mkdir(target.getParent().toFile());
+            Files.createDirectories(target.getParent());
             Files.copy(stream, temp, StandardCopyOption.REPLACE_EXISTING);
             Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
-            FileUtil.del(temp.toFile());
+            deleteRecursively(temp);
             throw new IllegalStateException("本地存储写入失败: " + e.getMessage(), e);
         }
     }
@@ -79,7 +82,7 @@ public class LocalObjectStorage implements ObjectStorage {
 
     @Override
     public void delete(String bucket, String objectKey) {
-        FileUtil.del(resolveSecure(bucket, objectKey).toFile());
+        deleteRecursively(resolveSecure(bucket, objectKey));
     }
 
     @Override
@@ -96,8 +99,8 @@ public class LocalObjectStorage implements ObjectStorage {
     @Override
     public boolean testConnection(StorageConfig config) {
         try {
-            Path probe = Paths.get(StrUtil.blankToDefault(config.basePath(), "./data/file"));
-            FileUtil.mkdir(probe.toFile());
+            Path probe = Paths.get((config.basePath() == null || config.basePath().isBlank() ? "./data/file" : config.basePath()));
+            Files.createDirectories(probe);
             return Files.isDirectory(probe) && Files.isWritable(probe);
         } catch (Exception e) {
             return false;
@@ -108,8 +111,12 @@ public class LocalObjectStorage implements ObjectStorage {
 
     @Override
     public String initMultipart(String bucket, String objectKey) {
-        String uploadId = IdUtil.fastSimpleUUID();
-        FileUtil.mkdir(multipartDir(uploadId).toFile());
+        String uploadId = UUID.randomUUID().toString().replace("-", "");
+        try {
+            Files.createDirectories(multipartDir(uploadId));
+        } catch (IOException e) {
+            throw new IllegalStateException("分片目录创建失败: " + e.getMessage(), e);
+        }
         return uploadId;
     }
 
@@ -131,7 +138,7 @@ public class LocalObjectStorage implements ObjectStorage {
         Path temp = target.resolveSibling(target.getFileName() + ".tmp-" + uploadId);
         Path dir = multipartDir(uploadId);
         try {
-            FileUtil.mkdir(target.getParent().toFile());
+            Files.createDirectories(target.getParent());
             // 按序号拼接（partETags 是序号占位——排序目录内 .part 文件保证顺序）
             List<Path> parts;
             try (var stream = Files.list(dir)) {
@@ -149,18 +156,18 @@ public class LocalObjectStorage implements ObjectStorage {
                 }
             }
             Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            FileUtil.del(dir.toFile());
+            deleteRecursively(dir);
         } catch (FrameworkException e) {
             throw e;
         } catch (IOException e) {
-            FileUtil.del(temp.toFile());
+            deleteRecursively(temp);
             throw new IllegalStateException("分片合并失败: " + e.getMessage(), e);
         }
     }
 
     @Override
     public void abortMultipart(String bucket, String objectKey, String uploadId) {
-        FileUtil.del(multipartDir(uploadId).toFile());
+        deleteRecursively(multipartDir(uploadId));
     }
 
     // ==================== 内部 ====================
@@ -174,5 +181,26 @@ public class LocalObjectStorage implements ObjectStorage {
 
     private Path multipartDir(String uploadId) {
         return basePath.resolve(FileConstants.MULTIPART_DIR).resolve(uploadId);
+    }
+
+    private static void deleteRecursively(Path path) {
+        if (path == null || !Files.exists(path)) {
+            return;
+        }
+        try {
+            if (Files.isDirectory(path)) {
+                try (var stream = Files.walk(path)) {
+                    stream.sorted(Comparator.reverseOrder()).forEach(p -> {
+                        try {
+                            Files.deleteIfExists(p);
+                        } catch (IOException ignored) {
+                        }
+                    });
+                }
+            } else {
+                Files.deleteIfExists(path);
+            }
+        } catch (IOException ignored) {
+        }
     }
 }

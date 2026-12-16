@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.log.listener;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.event.AuthLoginFailureEvent;
 import com.lvpb.scorpio.framework.auth.event.AuthLoginSuccessEvent;
 import com.lvpb.scorpio.framework.auth.event.AuthUserKickoutEvent;
@@ -147,35 +145,35 @@ public class AuthEventListener {
         }
         try {
             UserInfo user = UserContext.getUser();
-            String ua = StrUtil.nullToEmpty(userAgent);
-            String clientIp = StrUtil.blankToDefault(ip, RequestContext.getClientIp());
-            clientIp = StrUtil.emptyToNull(StrUtil.trim(clientIp));
-            String resolvedUa = StrUtil.blankToDefault(ua, RequestContext.getUserAgent());
-            resolvedUa = StrUtil.emptyToNull(StrUtil.trim(resolvedUa));
+            String ua = (userAgent == null ? "" : userAgent);
+            String clientIp = (ip == null || ip.isBlank() ? RequestContext.getClientIp() : ip);
+            clientIp = ((clientIp == null ? null : clientIp.trim()) == null || (clientIp == null ? null : clientIp.trim()).isEmpty() ? null : (clientIp == null ? null : clientIp.trim()));
+            String resolvedUa = (ua == null || ua.isBlank() ? RequestContext.getUserAgent() : ua);
+            resolvedUa = ((resolvedUa == null ? null : resolvedUa.trim()) == null || (resolvedUa == null ? null : resolvedUa.trim()).isEmpty() ? null : (resolvedUa == null ? null : resolvedUa.trim()));
             LoginLogEntry entry = new LoginLogEntry(
                     null,
                     tenantId,
                     userId,
-                    StrUtil.isNotBlank(eventUsername)
+                    (eventUsername != null && !eventUsername.isBlank())
                             ? eventUsername
-                            : (ObjectUtil.isNotNull(user) ? user.getUsername() : null),
+                            : (user != null ? user.getUsername() : null),
                     loginType.name(),
                     success,
-                    StrUtil.emptyToNull(failureCode),
-                    StrUtil.emptyToNull(failureReason),
+                    (failureCode == null || failureCode.isEmpty() ? null : failureCode),
+                    (failureReason == null || failureReason.isEmpty() ? null : failureReason),
                     clientIp,
                     LogRequestCollector.locate(clientIp),
-                    parseBrowser(StrUtil.nullToEmpty(resolvedUa)),
-                    parseOs(StrUtil.nullToEmpty(resolvedUa)),
+                    parseBrowser((resolvedUa == null ? "" : resolvedUa)),
+                    parseOs((resolvedUa == null ? "" : resolvedUa)),
                     resolvedUa,
-                    StrUtil.emptyToNull(clientId),
-                    StrUtil.emptyToNull(clientType),
+                    (clientId == null || clientId.isEmpty() ? null : clientId),
+                    (clientType == null || clientType.isEmpty() ? null : clientType),
                     null,
-                    StrUtil.emptyToNull(grantType),
-                    StrUtil.emptyToNull(TraceContext.getTraceId()),
+                    (grantType == null || grantType.isEmpty() ? null : grantType),
+                    (TraceContext.getTraceId() == null || TraceContext.getTraceId().isEmpty() ? null : TraceContext.getTraceId()),
                     LocalDateTime.now());
             LogDelivery delivery = router.route(LogDeliveryMode.valueOf(properties.getLogin().getDelivery()));
-            if (ObjectUtil.isNull(delivery)) {
+            if (delivery == null) {
                 log.warn("[scorpio][log] 登录日志无可用投递器，丢弃 type={}", loginType);
                 return;
             }
@@ -187,7 +185,7 @@ public class AuthEventListener {
     }
 
     private static @Nullable String parseBrowser(String ua) {
-        if (StrUtil.isBlank(ua)) {
+        if ((ua == null || ua.isBlank())) {
             return null;
         }
         String lower = ua.toLowerCase(Locale.ROOT);
@@ -210,7 +208,7 @@ public class AuthEventListener {
     }
 
     private static @Nullable String parseOs(String ua) {
-        if (StrUtil.isBlank(ua)) {
+        if ((ua == null || ua.isBlank())) {
             return null;
         }
         String lower = ua.toLowerCase(Locale.ROOT);

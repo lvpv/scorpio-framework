@@ -1,11 +1,11 @@
 package com.lvpb.scorpio.framework.oauth.strategy;
 
+import java.util.Objects;
+
 import cn.dev33.satoken.oauth2.data.model.RefreshTokenModel;
 import cn.dev33.satoken.oauth2.function.strategy.SaOAuth2ScopeWorkAccessTokenFunction;
 import cn.dev33.satoken.oauth2.strategy.SaOAuth2Strategy;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.oauth.constant.OauthConstants;
 import com.lvpb.scorpio.framework.oauth.constant.OauthExceptionCode;
@@ -35,14 +35,14 @@ public class OauthServerStrategy {
     public OauthServerStrategy(@NonNull OauthSessionService oauthSessionService) {
         SaOAuth2Strategy.instance.createAccessToken = (clientId, loginId, scopes) -> {
             RefreshTokenModel refresh = OauthRefreshContext.current();
-            if (ObjectUtil.isNotNull(refresh)) {
+            if (refresh != null) {
                 return oauthSessionService.establishSessionForRefresh(refresh);
             }
             Object current = StpUtil.getLoginIdDefaultNull();
-            if (ObjectUtil.isNotNull(current)
-                    && StrUtil.equals(String.valueOf(current), String.valueOf(loginId))) {
+            if (current != null
+                    && Objects.equals(String.valueOf(current), String.valueOf(loginId))) {
                 return Optional.ofNullable(StpUtil.getTokenValue())
-                        .filter(StrUtil::isNotBlank)
+                        .filter(s -> s != null && !s.isBlank())
                         .orElseGet(() -> StpUtil.getOrCreateLoginSession(loginId));
             }
             return StpUtil.getOrCreateLoginSession(loginId);

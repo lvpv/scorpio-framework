@@ -6,7 +6,6 @@ import cn.dev33.satoken.oauth2.data.generate.SaOAuth2DataGenerate;
 import cn.dev33.satoken.oauth2.data.resolver.SaOAuth2DataResolver;
 import cn.dev33.satoken.oauth2.granttype.handler.SaOAuth2GrantTypeHandlerInterface;
 import cn.dev33.satoken.oauth2.strategy.SaOAuth2Strategy;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.satoken.SaTokenConfigCustomizer;
 import com.lvpb.scorpio.framework.auth.session.AuthSession;
 import com.lvpb.scorpio.framework.auth.spi.path.ExcludePathContributor;
@@ -148,7 +147,7 @@ public class ScorpioOauthAutoConfiguration {
             if (discovery != null) {
                 return discovery.resolveIssuer();
             }
-            return StrUtil.blankToDefault(properties.getOidc().getIssuer(), "http://127.0.0.1");
+            return (properties.getOidc().getIssuer() == null || properties.getOidc().getIssuer().isBlank() ? "http://127.0.0.1" : properties.getOidc().getIssuer());
         });
     }
 
@@ -261,7 +260,7 @@ public class ScorpioOauthAutoConfiguration {
 
             SaOAuth2ServerConfig serverConfig = SaOAuth2Manager.getServerConfig();
             if (properties.getOidc().isEnabled()) {
-                if (StrUtil.isNotBlank(properties.getOidc().getIssuer())) {
+                if ((properties.getOidc().getIssuer() != null && !properties.getOidc().getIssuer().isBlank())) {
                     serverConfig.getOidc().setIss(properties.getOidc().getIssuer().trim());
                 }
                 serverConfig.getOidc().setIdTokenTimeout(properties.getOidc().getIdTokenTimeout());

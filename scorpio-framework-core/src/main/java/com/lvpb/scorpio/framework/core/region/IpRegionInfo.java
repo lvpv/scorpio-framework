@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.core.region;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -26,7 +24,7 @@ public record IpRegionInfo(String country, String region, String province, Strin
      * @return 结构化信息
      */
     public static IpRegionInfo fromRaw(@Nullable String raw) {
-        String[] parts = ObjectUtil.isNull(raw) ? new String[0] : raw.split("\\|");
+        String[] parts = raw == null ? new String[0] : raw.split("\\|");
         return new IpRegionInfo(
                 part(parts, 0), part(parts, 1), part(parts, 2), part(parts, 3), part(parts, 4));
     }
@@ -42,7 +40,7 @@ public record IpRegionInfo(String country, String region, String province, Strin
 
     private static String part(String[] parts, int index) {
         if (index < parts.length) {
-            return StrUtil.nullToEmpty(parts[index]);
+            return (parts[index] == null ? "" : parts[index]);
         }
         return "";
     }

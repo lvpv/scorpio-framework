@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.outbound.config;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.event.DomainEventRegistry;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.outbound.audit.OutboundAuditEvent;
@@ -236,10 +235,10 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
                         + "签名场景: {} 个 | 审计: {}（自报注册 {} 条） | bulkhead: {} | 超时: {}/{}/{}/{}）",
                 profile,
                 source,
-                ObjectUtil.isNotNull(applicationContext.getBeanProvider(CircuitBreakerManager.class)
-                        .getIfAvailable()) ? "protection" : "缺席（放行）",
+                applicationContext.getBeanProvider(CircuitBreakerManager.class)
+                        .getIfAvailable() != null ? "protection" : "缺席（放行）",
                 properties.getSignedScenes().size(),
-                ObjectUtil.isNotNull(mqPresent) ? "mq 事件+日志双轨" : "纯日志降级",
+                mqPresent != null ? "mq 事件+日志双轨" : "纯日志降级",
                 registered,
                 properties.getBulkhead().getMaxConcurrent(),
                 properties.getConnectTimeout(), properties.getReadTimeout(),

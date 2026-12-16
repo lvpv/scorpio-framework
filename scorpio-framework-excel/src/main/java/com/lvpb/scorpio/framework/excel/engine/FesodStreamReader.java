@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.excel.engine;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.excel.exception.ExcelReason;
 import com.lvpb.scorpio.framework.excel.spi.ExcelColumnDefinition;
@@ -39,7 +38,7 @@ public final class FesodStreamReader {
     public static void read(InputStream inputStream, @Nullable List<ExcelColumnDefinition> expectedColumns,
                             @Nullable String unknownColumnStrategy, int maxRows,
                             BiConsumer<Integer, Map<String, Object>> rowConsumer) {
-        boolean errorOnUnknown = "error".equalsIgnoreCase(StrUtil.nullToEmpty(unknownColumnStrategy));
+        boolean errorOnUnknown = "error".equalsIgnoreCase((unknownColumnStrategy == null ? "" : unknownColumnStrategy));
         Map<String, ExcelColumnDefinition> byName = index(expectedColumns);
         Map<Integer, String> headIndex = new HashMap<>();
         int limit = maxRows > 0 ? maxRows : 1;

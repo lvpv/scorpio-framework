@@ -1,9 +1,8 @@
 package com.lvpb.scorpio.framework.job.execute;
 
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
+import java.util.UUID;
+
 import com.lvpb.scorpio.framework.job.constant.JobIds;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.context.ActorType;
 import com.lvpb.scorpio.framework.core.context.ExecutionIdentity;
 import com.lvpb.scorpio.framework.core.context.ExecutionIdentityContext;
@@ -72,15 +71,14 @@ public class JobHandlerInvoker extends QuartzJobBean {
         String handlerCode = data.getString("handlerCode");
         String params = data.getString("params");
         int retryCount = data.containsKey("retryCount") ? data.getInt("retryCount") : 0;
-        String triggerType = StrUtil.blankToDefault(data.getString("triggerType"),
-                Boolean.TRUE.equals(data.get(JobConstants.RETRY_FLAG))
-                        ? JobLogRecord.TRIGGER_RETRY : JobLogRecord.TRIGGER_SCHEDULED);
+        String triggerType = (data.getString("triggerType") == null || data.getString("triggerType").isBlank() ? Boolean.TRUE.equals(data.get(JobConstants.RETRY_FLAG))
+                        ? JobLogRecord.TRIGGER_RETRY : JobLogRecord.TRIGGER_SCHEDULED : data.getString("triggerType"));
         String operator = data.getString("triggerOperator");
         String appId = data.getString("triggerAppId");
         this.executionContextAlarmTargets = data.getString("alarmTargets");
         int retried = data.containsKey(JobConstants.RETRY_ATTEMPT_KEY)
                 ? data.getInt(JobConstants.RETRY_ATTEMPT_KEY) : 1;
-        String traceId = IdUtil.fastSimpleUUID();
+        String traceId = UUID.randomUUID().toString().replace("-", "");
         LocalDateTime scheduledFire = toLocal(executionContext.getScheduledFireTime());
 
         if (tenantId != null && tenantId > 0) {
@@ -105,7 +103,7 @@ public class JobHandlerInvoker extends QuartzJobBean {
 
             JobResult result;
             JobHandler handler = handlerRegistry.handlerOf(handlerCode);
-            if (ObjectUtil.isNull(handler)) {
+            if (handler == null) {
                 throw new FrameworkException(JobReason.JOB_HANDLER_NOT_FOUND);
             }
             com.lvpb.scorpio.framework.job.registry.JobFeatureGate featureGate =
@@ -121,16 +119,16 @@ public class JobHandlerInvoker extends QuartzJobBean {
             long duration = System.currentTimeMillis() - startTime;
             if (result.success()) {
                 logStore.markTerminal(executionId, JobLogRecord.STATUS_SUCCESS,
-                        StrUtil.nullToEmpty(result.message()), null, LocalDateTime.now(), duration);
+                        (result.message() == null ? "" : result.message()), null, LocalDateTime.now(), duration);
                 restoreOriginalSchedule(executionContext);
                 return;
             }
             logStore.markTerminal(executionId, JobLogRecord.STATUS_FAILED,
-                    StrUtil.nullToEmpty(result.message()), result.message(), LocalDateTime.now(), duration);
+                    (result.message() == null ? "" : result.message()), result.message(), LocalDateTime.now(), duration);
             handleFailure(executionContext, retried, retryCount, result.message(), jobName, tenantId, executionId);
         } catch (Exception e) {
             long duration = System.currentTimeMillis() - startTime;
-            if (ObjectUtil.isNotNull(executionId)) {
+            if (executionId != null) {
                 logStore.markTerminal(executionId, JobLogRecord.STATUS_FAILED,
                         null, e.getMessage(), LocalDateTime.now(), duration);
             }
@@ -215,7 +213,7 @@ public class JobHandlerInvoker extends QuartzJobBean {
     }
 
     private void dispatchAlarm(String jobName, Long tenantId, @Nullable Long executionId, @Nullable String reason) {
-        if (ObjectUtil.isNull(alarmDispatcher)) {
+        if (alarmDispatcher == null) {
             return;
         }
         try {

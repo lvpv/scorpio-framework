@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.open.policy;
 
-import cn.hutool.core.thread.ThreadFactoryBuilder;
-import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.redisson.api.RTopic;
@@ -63,7 +61,7 @@ public class OpenPolicySnapshot {
         RTopic created = null;
         Integer registered = null;
         RedissonClient redisson = redissonProvider.getIfAvailable();
-        if (ObjectUtil.isNotNull(redisson) && ObjectUtil.isNotNull(store)) {
+        if (redisson != null && store != null) {
             try {
                 created = redisson.getTopic(REFRESH_CHANNEL, StringCodec.INSTANCE);
                 registered = created.addListener(String.class, (channel, message) -> {
@@ -92,7 +90,7 @@ public class OpenPolicySnapshot {
      * 严格启动加载（装配期——Store 数据非法 fail-fast）。
      */
     public void reloadStrict() {
-        if (ObjectUtil.isNull(store)) {
+        if (store == null) {
             return;
         }
         List<OpenPolicyOverride> loaded = store.listOverrides();
@@ -106,7 +104,7 @@ public class OpenPolicySnapshot {
      * @param trigger 触发源描述
      */
     public void reloadQuietly(String trigger) {
-        if (ObjectUtil.isNull(store)) {
+        if (store == null) {
             return;
         }
         try {
@@ -125,7 +123,7 @@ public class OpenPolicySnapshot {
     public void refresh() {
         reloadQuietly("手动");
         RTopic current = topic;
-        if (ObjectUtil.isNotNull(current)) {
+        if (current != null) {
             try {
                 current.publish(sourceId);
             } catch (Exception e) {
@@ -139,16 +137,15 @@ public class OpenPolicySnapshot {
      */
     public void startCalibration() {
         long intervalMillis = refreshInterval.toMillis();
-        if (intervalMillis <= 0 || ObjectUtil.isNotNull(scheduler)) {
+        if (intervalMillis <= 0 || scheduler != null) {
             return;
         }
         synchronized (this) {
-            if (ObjectUtil.isNotNull(scheduler)) {
+            if (scheduler != null) {
                 return;
             }
             ScheduledExecutorService created = Executors.newSingleThreadScheduledExecutor(
-                    ThreadFactoryBuilder.create().setNamePrefix("scorpio-open-policy-refresh")
-                            .setDaemon(true).build());
+                    r -> { Thread th = new Thread(r, "scorpio-open-policy-refresh"); th.setDaemon(true); return th; });
             created.scheduleWithFixedDelay(() -> reloadQuietly("定时校准"),
                     intervalMillis, intervalMillis, TimeUnit.MILLISECONDS);
             this.scheduler = created;
@@ -161,10 +158,10 @@ public class OpenPolicySnapshot {
     public void close() {
         ScheduledExecutorService current = scheduler;
         scheduler = null;
-        if (ObjectUtil.isNotNull(current)) {
+        if (current != null) {
             current.shutdownNow();
         }
-        if (ObjectUtil.isNotNull(topic) && ObjectUtil.isNotNull(listenerId)) {
+        if (topic != null && listenerId != null) {
             try {
                 topic.removeListener(listenerId);
             } catch (Exception e) {

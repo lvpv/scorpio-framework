@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.outbound.scene;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.outbound.exception.OutboundReason;
 import lombok.extern.slf4j.Slf4j;
@@ -33,9 +31,9 @@ public class OutboundSceneRegistry {
         for (OutboundScene builtin : OutboundScene.values()) {
             definitions.put(builtin.scene(), builtin);
         }
-        if (ObjectUtil.isNotEmpty(businessDefinitions)) {
+        if ((businessDefinitions != null && !businessDefinitions.isEmpty())) {
             for (OutboundSceneDefinition definition : businessDefinitions) {
-                if (definition == null || StrUtil.isBlank(definition.scene())) {
+                if (definition == null || (definition.scene() == null || definition.scene().isBlank())) {
                     throw new FrameworkException(OutboundReason.OUTBOUND_SCENE_UNKNOWN);
                 }
                 if (definition.allowPrivateByPlatformRule()) {

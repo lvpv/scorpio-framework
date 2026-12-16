@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.mq.transport;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.event.DomainEvent;
 import com.lvpb.scorpio.framework.mq.config.ScorpioMqProperties;
 import com.lvpb.scorpio.framework.mq.registry.EventContextRestorer;
@@ -119,7 +118,7 @@ public class RocketMqTransport implements EventTransport, AutoCloseable {
         String payload = new String(messageExt.getBody(), StandardCharsets.UTF_8);
         String eventType = messageExt.getTags();
         Class<? extends DomainEvent> type = registry.resolve(eventType);
-        if (ObjectUtil.isNull(type)) {
+        if (type == null) {
             throw new IllegalStateException("未知事件类型: " + eventType);
         }
         DomainEvent event;

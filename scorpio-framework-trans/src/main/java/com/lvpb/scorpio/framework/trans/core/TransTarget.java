@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.trans.core;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.trans.core.TransFieldMetaResolver.TransFieldMeta;
 
 import java.util.List;
@@ -51,7 +50,7 @@ public record TransTarget(
      * JSON 数组字符串不解析）。
      */
     static List<String> normalize(Object rawValue, String joinSeparator) {
-        if (ObjectUtil.isNull(rawValue)) {
+        if (rawValue == null) {
             return List.of();
         }
         // String：有分隔符拆值；无分隔符单元素（JSON 数组串不解析——TypeHandler 职责）
@@ -65,7 +64,7 @@ public record TransTarget(
         // Collection：直接迭代
         if (rawValue instanceof java.util.Collection<?> collection) {
             return collection.stream()
-                    .map(v -> ObjectUtil.isNull(v) ? null : String.valueOf(v))
+                    .map(v -> v == null ? null : String.valueOf(v))
                     .filter(java.util.Objects::nonNull)
                     .toList();
         }
@@ -75,7 +74,7 @@ public record TransTarget(
             int length = java.lang.reflect.Array.getLength(rawValue);
             for (int i = 0; i < length; i++) {
                 Object element = java.lang.reflect.Array.get(rawValue, i);
-                if (ObjectUtil.isNotNull(element)) {
+                if (element != null) {
                     values.add(String.valueOf(element));
                 }
             }

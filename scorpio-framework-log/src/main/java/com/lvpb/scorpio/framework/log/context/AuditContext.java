@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.log.context;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.log.constant.LogConstants;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
@@ -124,7 +123,7 @@ public final class AuditContext {
     private static Snapshot snapshot() {
         HttpServletRequest request = currentRequest();
         Object existing = request.getAttribute(LogConstants.AUDIT_CONTEXT_ATTRIBUTE);
-        if (ObjectUtil.isNotNull(existing)) {
+        if (existing != null) {
             return (Snapshot) existing;
         }
         Snapshot snapshot = new Snapshot();

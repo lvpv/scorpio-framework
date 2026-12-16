@@ -1,5 +1,7 @@
 package com.lvpb.scorpio.framework.oauth.session;
 
+import java.util.Objects;
+
 import cn.dev33.satoken.oauth2.SaOAuth2Manager;
 import cn.dev33.satoken.oauth2.data.model.AccessTokenModel;
 import cn.dev33.satoken.oauth2.data.model.RefreshTokenModel;
@@ -7,9 +9,6 @@ import cn.dev33.satoken.oauth2.data.model.loader.SaClientModel;
 import cn.dev33.satoken.oauth2.data.model.request.RequestAuthModel;
 import cn.dev33.satoken.session.SaSession;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.enums.ClientType;
 import com.lvpb.scorpio.framework.auth.session.AuthSession;
 import com.lvpb.scorpio.framework.auth.session.LoginIds;
@@ -54,13 +53,13 @@ public class OauthSessionService {
             @NonNull OauthAuthenticatedUser user,
             @NonNull String grantType,
             boolean rememberMe) {
-        String cid = StrUtil.trim(clientId);
+        String cid = (clientId == null ? null : clientId.trim());
         long accessSeconds = OauthClientPolicy.accessSeconds(cid);
         OauthClientPolicy.SessionConcurrency concurrency = OauthClientPolicy.sessionConcurrency(cid);
         authSession.login(new SessionLoginRequest(
                 user.userId(),
                 null,
-                StrUtil.emptyToNull(cid),
+                (cid == null || cid.isEmpty() ? null : cid),
                 ClientType.ADMIN_WEB,
                 null,
                 null,
@@ -83,12 +82,12 @@ public class OauthSessionService {
      */
     public @NonNull String establishSessionForRefresh(@NonNull RefreshTokenModel refreshToken) {
         Long userId = LoginIds.parseUserId(refreshToken.loginId);
-        if (ObjectUtil.isNull(userId)) {
+        if (userId == null) {
             throw new IllegalStateException("refresh_token 缺少 loginId");
         }
-        String clientId = StrUtil.trim(refreshToken.clientId);
+        String clientId = (refreshToken.clientId == null ? null : refreshToken.clientId.trim());
         Map<String, Object> extra =
-                ObjectUtil.defaultIfNull(refreshToken.extraData, Map.of());
+                Objects.requireNonNullElse(refreshToken.extraData, Map.of());
         String username = OauthTokenExtra.username(extra);
         Long tenantId = OauthTokenExtra.tenantId(extra);
         boolean rememberMe = OauthTokenExtra.rememberMe(extra);
@@ -99,7 +98,7 @@ public class OauthSessionService {
         authSession.login(new SessionLoginRequest(
                 userId,
                 tenantId,
-                StrUtil.emptyToNull(clientId),
+                (clientId == null || clientId.isEmpty() ? null : clientId),
                 ClientType.ADMIN_WEB,
                 loginIp,
                 null,
@@ -114,7 +113,7 @@ public class OauthSessionService {
         writeRememberMe(rememberMe);
         restoreLoginAuditAttrs(loginIp, loginTime);
         String token = StpUtil.getTokenValue();
-        if (StrUtil.isBlank(token)) {
+        if ((token == null || token.isBlank())) {
             throw new IllegalStateException("刷新建会话失败：无 token");
         }
         return token;
@@ -143,11 +142,11 @@ public class OauthSessionService {
      * 将 refresh_token 写入 TokenSession，并把会话快照写入 AT/RT extra。
      */
     public void bindRefreshToken(@Nullable AccessTokenModel accessToken) {
-        if (ObjectUtil.isNull(accessToken) || StrUtil.isBlank(accessToken.accessToken)) {
+        if (accessToken == null || (accessToken.accessToken == null || accessToken.accessToken.isBlank())) {
             return;
         }
         fillAccessTokenExtraFromSession(accessToken);
-        if (StrUtil.isNotBlank(accessToken.refreshToken)) {
+        if ((accessToken.refreshToken != null && !accessToken.refreshToken.isBlank())) {
             writeRefreshTokenToSession(accessToken.accessToken, accessToken.refreshToken);
             persistRefreshExtra(accessToken);
         }
@@ -159,7 +158,7 @@ public class OauthSessionService {
             return;
         }
         String refreshToken = readRefreshToken(StpUtil.getTokenValue());
-        if (StrUtil.isBlank(refreshToken)) {
+        if ((refreshToken == null || refreshToken.isBlank())) {
             authSession.logout();
             return;
         }
@@ -173,17 +172,17 @@ public class OauthSessionService {
      * @param userIdHint  已知 userId
      */
     public void revokeByAccessToken(@Nullable String accessToken, @Nullable Long userIdHint) {
-        if (StrUtil.isBlank(accessToken)) {
+        if ((accessToken == null || accessToken.isBlank())) {
             return;
         }
         String refreshToken = readRefreshToken(accessToken);
-        if (StrUtil.isBlank(refreshToken)) {
+        if ((refreshToken == null || refreshToken.isBlank())) {
             AccessTokenModel at = SaOAuth2Manager.getDao().getAccessToken(accessToken.trim());
-            if (ObjectUtil.isNotNull(at)) {
+            if (at != null) {
                 refreshToken = at.refreshToken;
             }
         }
-        if (StrUtil.isNotBlank(refreshToken)) {
+        if ((refreshToken != null && !refreshToken.isBlank())) {
             revokeByRefreshToken(refreshToken, userIdHint);
         }
     }
@@ -195,20 +194,20 @@ public class OauthSessionService {
      * @param userIdHint   已知 userId 时可省一次 RT 查询
      */
     public void revokeByRefreshToken(@NonNull String refreshToken, @Nullable Long userIdHint) {
-        String rt = StrUtil.trim(refreshToken);
-        if (StrUtil.isBlank(rt)) {
+        String rt = (refreshToken == null ? null : refreshToken.trim());
+        if ((rt == null || rt.isBlank())) {
             return;
         }
         Long userId = userIdHint;
-        if (ObjectUtil.isNull(userId)) {
+        if (userId == null) {
             RefreshTokenModel model = SaOAuth2Manager.getDao().getRefreshToken(rt);
-            if (ObjectUtil.isNotNull(model)) {
+            if (model != null) {
                 userId = LoginIds.parseUserId(model.loginId);
             }
         }
-        if (ObjectUtil.isNotNull(userId)) {
+        if (userId != null) {
             List<String> tokens = StpUtil.getTokenValueListByLoginId(userId);
-            if (CollUtil.isNotEmpty(tokens)) {
+            if ((tokens != null && !tokens.isEmpty())) {
                 for (String token : tokens) {
                     if (rt.equals(readRefreshToken(token))) {
                         try {
@@ -231,7 +230,7 @@ public class OauthSessionService {
      */
     @Nullable
     public static String readRefreshToken(@Nullable String tokenValue) {
-        if (StrUtil.isBlank(tokenValue)) {
+        if ((tokenValue == null || tokenValue.isBlank())) {
             return null;
         }
         try {
@@ -250,15 +249,15 @@ public class OauthSessionService {
             return;
         }
         Object current = StpUtil.getLoginIdDefaultNull();
-        if (ObjectUtil.isNull(current)
-                || !StrUtil.equals(String.valueOf(current), String.valueOf(accessToken.loginId))) {
+        if (current == null
+                || !Objects.equals(String.valueOf(current), String.valueOf(accessToken.loginId))) {
             return;
         }
         SaSession session = StpUtil.getTokenSession();
-        if (ObjectUtil.isNull(session)) {
+        if (session == null) {
             return;
         }
-        Map<String, Object> extra = ObjectUtil.isNotNull(accessToken.extraData)
+        Map<String, Object> extra = accessToken.extraData != null
                 ? new HashMap<>(accessToken.extraData)
                 : new HashMap<>();
         OauthTokenExtra.putUsername(extra, TokenSessionAttrs.username(session));
@@ -272,14 +271,14 @@ public class OauthSessionService {
     }
 
     private void persistRefreshExtra(@NonNull AccessTokenModel accessToken) {
-        if (StrUtil.isBlank(accessToken.refreshToken) || ObjectUtil.isNull(accessToken.extraData)) {
+        if ((accessToken.refreshToken == null || accessToken.refreshToken.isBlank()) || accessToken.extraData == null) {
             return;
         }
         RefreshTokenModel rt = SaOAuth2Manager.getDao().getRefreshToken(accessToken.refreshToken);
-        if (ObjectUtil.isNull(rt)) {
+        if (rt == null) {
             return;
         }
-        Map<String, Object> merged = ObjectUtil.isNotNull(rt.extraData)
+        Map<String, Object> merged = rt.extraData != null
                 ? new HashMap<>(rt.extraData)
                 : new HashMap<>();
         merged.putAll(accessToken.extraData);
@@ -291,16 +290,16 @@ public class OauthSessionService {
             @NonNull String tokenValue, @NonNull String refreshToken) {
         try {
             SaSession session = StpUtil.getTokenSessionByToken(tokenValue);
-            if (ObjectUtil.isNotNull(session)) {
+            if (session != null) {
                 TokenSessionAttrs.setRefreshToken(session, refreshToken);
             }
         } catch (RuntimeException ignored) {
             // ignore
         }
         try {
-            if (StpUtil.isLogin() && StrUtil.equals(StpUtil.getTokenValue(), tokenValue)) {
+            if (StpUtil.isLogin() && Objects.equals(StpUtil.getTokenValue(), tokenValue)) {
                 SaSession current = StpUtil.getTokenSession();
-                if (ObjectUtil.isNotNull(current)) {
+                if (current != null) {
                     TokenSessionAttrs.setRefreshToken(current, refreshToken);
                 }
             }
@@ -311,15 +310,15 @@ public class OauthSessionService {
 
     private static void deleteOauthTokensByRefresh(@NonNull String refreshToken) {
         RefreshTokenModel rt = SaOAuth2Manager.getDao().getRefreshToken(refreshToken);
-        if (ObjectUtil.isNotNull(rt)
-                && ObjectUtil.isNotNull(rt.loginId)
-                && StrUtil.isNotBlank(rt.clientId)) {
+        if (rt != null
+                && rt.loginId != null
+                && (rt.clientId != null && !rt.clientId.isBlank())) {
             List<String> accessTokens = SaOAuth2Manager.getDao()
                     .getAccessTokenValueList_FromAdjustAfter(rt.clientId, rt.loginId);
-            if (CollUtil.isNotEmpty(accessTokens)) {
+            if ((accessTokens != null && !accessTokens.isEmpty())) {
                 for (String at : accessTokens) {
                     AccessTokenModel model = SaOAuth2Manager.getDao().getAccessToken(at);
-                    if (ObjectUtil.isNotNull(model) && refreshToken.equals(model.refreshToken)) {
+                    if (model != null && refreshToken.equals(model.refreshToken)) {
                         SaOAuth2Manager.getDao().deleteAccessToken(at);
                     }
                 }
@@ -330,11 +329,11 @@ public class OauthSessionService {
 
     private static @NonNull List<String> resolveScopes(
             @NonNull String clientId, @Nullable List<String> requestScopes) {
-        if (CollUtil.isNotEmpty(requestScopes)) {
+        if ((requestScopes != null && !requestScopes.isEmpty())) {
             return new ArrayList<>(requestScopes);
         }
         SaClientModel client = SaOAuth2Manager.getDataLoader().getClientModel(clientId);
-        if (ObjectUtil.isNotNull(client) && CollUtil.isNotEmpty(client.getContractScopes())) {
+        if (client != null && (client.getContractScopes() != null && !client.getContractScopes().isEmpty())) {
             return new ArrayList<>(client.getContractScopes());
         }
         return List.of(OauthConstants.Scope.PROFILE);
@@ -342,17 +341,17 @@ public class OauthSessionService {
 
     private static @NonNull String firstRedirectUri(@NonNull String clientId) {
         SaClientModel client = SaOAuth2Manager.getDataLoader().getClientModel(clientId);
-        if (ObjectUtil.isNull(client) || CollUtil.isEmpty(client.getAllowRedirectUris())) {
+        if (client == null || (client.getAllowRedirectUris() == null || client.getAllowRedirectUris().isEmpty())) {
             return "http://127.0.0.1/oauth/callback";
         }
         String first = client.getAllowRedirectUris().getFirst();
-        return StrUtil.blankToDefault(first, "http://127.0.0.1/oauth/callback");
+        return (first == null || first.isBlank() ? "http://127.0.0.1/oauth/callback" : first);
     }
 
     private static void writeRememberMe(boolean rememberMe) {
         try {
             SaSession session = StpUtil.getTokenSession();
-            if (ObjectUtil.isNotNull(session)) {
+            if (session != null) {
                 TokenSessionAttrs.setRememberMe(session, rememberMe);
             }
         } catch (RuntimeException ignored) {
@@ -364,13 +363,13 @@ public class OauthSessionService {
     private static void restoreLoginAuditAttrs(@Nullable String loginIp, @Nullable Long loginTime) {
         try {
             SaSession session = StpUtil.getTokenSession();
-            if (ObjectUtil.isNull(session)) {
+            if (session == null) {
                 return;
             }
-            if (StrUtil.isNotBlank(loginIp)) {
+            if ((loginIp != null && !loginIp.isBlank())) {
                 session.set(SessionKeys.LOGIN_IP, loginIp.trim());
             }
-            if (ObjectUtil.isNotNull(loginTime)) {
+            if (loginTime != null) {
                 session.set(SessionKeys.LOGIN_TIME, loginTime);
             }
         } catch (RuntimeException ignored) {
@@ -380,16 +379,16 @@ public class OauthSessionService {
 
     @Nullable
     private static String readSessionLoginIp(@Nullable SaSession session) {
-        if (ObjectUtil.isNull(session)) {
+        if (session == null) {
             return null;
         }
         Object value = session.get(SessionKeys.LOGIN_IP);
-        return ObjectUtil.isNull(value) ? null : StrUtil.trim(String.valueOf(value));
+        return value == null ? null : (String.valueOf(value) == null ? null : String.valueOf(value).trim());
     }
 
     @Nullable
     private static Long readSessionLoginTime(@Nullable SaSession session) {
-        if (ObjectUtil.isNull(session)) {
+        if (session == null) {
             return null;
         }
         Object value = session.get(SessionKeys.LOGIN_TIME);

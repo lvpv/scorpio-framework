@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.job.schedule;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.job.constant.JobIds;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.job.config.ScorpioJobProperties;
@@ -288,7 +287,7 @@ public class JobScheduleService {
         if (JobConfig.SCHEDULE_ONCE.equals(config.scheduleType()) && config.fireOnceTime() == null) {
             throw new FrameworkException(JobReason.JOB_SCHEDULE_FAILED, "ONCE 任务缺触发时间");
         }
-        if (StrUtil.isBlank(config.jobName()) || StrUtil.isBlank(config.jobGroup())) {
+        if ((config.jobName() == null || config.jobName().isBlank()) || (config.jobGroup() == null || config.jobGroup().isBlank())) {
             throw new FrameworkException(JobReason.JOB_SCHEDULE_FAILED, "任务名与分组必填");
         }
     }

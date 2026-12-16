@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.websocket.session;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.websocket.auth.RealtimePrincipal;
 import com.lvpb.scorpio.framework.websocket.protocol.FrameCodec;
 import com.lvpb.scorpio.framework.websocket.protocol.RealtimeFrame;
@@ -85,7 +84,7 @@ public final class RealtimeSession {
      * @return true 已认证
      */
     public boolean isAuthenticated() {
-        return ObjectUtil.isNotNull(principal);
+        return principal != null;
     }
 
     /**

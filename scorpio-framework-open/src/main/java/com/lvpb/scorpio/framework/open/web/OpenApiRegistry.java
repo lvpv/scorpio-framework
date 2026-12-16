@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.open.web;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.open.annotation.OpenApi;
 import com.lvpb.scorpio.framework.open.config.ScorpioOpenProperties;
@@ -142,7 +140,7 @@ public class OpenApiRegistry {
     private void collectHandler(RequestMappingInfo info, HandlerMethod handlerMethod,
                                 List<Declaration> found, List<OpenWhitelistRule> rules) {
         OpenApi annotation = findAnnotation(handlerMethod);
-        if (ObjectUtil.isNull(annotation)) {
+        if (annotation == null) {
             return;
         }
         if (!annotation.sign() && annotation.idempotent()) {
@@ -169,7 +167,7 @@ public class OpenApiRegistry {
         List<PathPattern> compiled = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
         for (String raw : properties.getPaths()) {
-            if (StrUtil.isBlank(raw)) {
+            if ((raw == null || raw.isBlank())) {
                 throw new FrameworkException(OpenReason.OPEN_POLICY_INVALID, "scorpio.open.paths 含空路径");
             }
             rejectDoubleStar(raw);
@@ -214,7 +212,7 @@ public class OpenApiRegistry {
 
     private static String patternOf(HttpServletRequest request, String requestPath) {
         Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-        if (pattern == null || StrUtil.isBlank(pattern.toString())) {
+        if (pattern == null || (pattern.toString() == null || pattern.toString().isBlank())) {
             return requestPath;
         }
         return pattern.toString();
@@ -236,7 +234,7 @@ public class OpenApiRegistry {
     private static @Nullable OpenApi findAnnotation(HandlerMethod handlerMethod) {
         Method method = handlerMethod.getMethod();
         OpenApi methodLevel = AnnotatedElementUtils.findMergedAnnotation(method, OpenApi.class);
-        if (ObjectUtil.isNotNull(methodLevel)) {
+        if (methodLevel != null) {
             return methodLevel;
         }
         return AnnotatedElementUtils.findMergedAnnotation(handlerMethod.getBeanType(), OpenApi.class);

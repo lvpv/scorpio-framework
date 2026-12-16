@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.plugin.feature;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.plugin.constant.PluginConstants;
 
 /**
@@ -15,7 +14,7 @@ public class CommunityFeatureGate implements FeatureGate {
 
     @Override
     public boolean isEnabled(String featureCode) {
-        return ObjectUtil.isNull(featureCode) || !featureCode.startsWith(PluginConstants.ENTERPRISE_FEATURE_PREFIX);
+        return featureCode == null || !featureCode.startsWith(PluginConstants.ENTERPRISE_FEATURE_PREFIX);
     }
 
     @Override

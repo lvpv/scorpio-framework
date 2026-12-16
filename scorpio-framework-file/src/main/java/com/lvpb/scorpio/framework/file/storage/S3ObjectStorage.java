@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.file.storage;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.file.exception.FileReason;
 import com.lvpb.scorpio.framework.file.spi.ObjectStorage;
 import com.lvpb.scorpio.framework.file.store.StorageConfig;
@@ -54,18 +53,18 @@ public class S3ObjectStorage implements ObjectStorage {
 
     @Override
     public void init(StorageConfig config) {
-        this.region = Region.of(StrUtil.blankToDefault(config.region(), "us-east-1"));
+        this.region = Region.of((config.region() == null || config.region().isBlank() ? "us-east-1" : config.region()));
         this.resolvedEndpoint = config.endpoint();
         this.useHttps = config.useHttps();
-        this.accessKey = StrUtil.nullToEmpty(config.accessKey());
-        this.secretKey = StrUtil.nullToEmpty(config.secretKeyCipher());
+        this.accessKey = (config.accessKey() == null ? "" : config.accessKey());
+        this.secretKey = (config.secretKeyCipher() == null ? "" : config.secretKeyCipher());
         var builder = S3Client.builder()
                 .region(region)
                 .credentialsProvider(StaticCredentialsProvider.create(
                         AwsBasicCredentials.create(
                                 accessKey,
                                 secretKey)));
-        if (StrUtil.isNotBlank(resolvedEndpoint)) {
+        if ((resolvedEndpoint != null && !resolvedEndpoint.isBlank())) {
             // S3 兼容（MinIO/RustFS）——endpointOverride + path-style 访问
             builder = builder.endpointOverride(URI.create(
                     (config.useHttps() ? "https://" : "http://") + resolvedEndpoint))
@@ -78,7 +77,7 @@ public class S3ObjectStorage implements ObjectStorage {
     public void upload(String bucket, String objectKey, InputStream stream, long size, String contentType) {
         client.putObject(PutObjectRequest.builder()
                         .bucket(bucket).key(objectKey)
-                        .contentType(StrUtil.nullToEmpty(contentType))
+                        .contentType((contentType == null ? "" : contentType))
                         .build(),
                 RequestBody.fromInputStream(stream, size));
     }
@@ -162,7 +161,7 @@ public class S3ObjectStorage implements ObjectStorage {
                 // IMDS）——开发机无 AWS 配置时 presign 直接炸
                 .credentialsProvider(StaticCredentialsProvider.create(
                         AwsBasicCredentials.create(accessKey, secretKey)));
-        if (StrUtil.isNotBlank(resolvedEndpoint)) {
+        if ((resolvedEndpoint != null && !resolvedEndpoint.isBlank())) {
             // 41 号遗留⑦实测修复①：endpoint 配置惯例是 host:port 裸形（与 init 同源——
             // init 拼了 http(s):// 前缀，这里漏拼 → 无 scheme 端点 presign 必炸
             // URISyntaxException Illegal character in scheme name）

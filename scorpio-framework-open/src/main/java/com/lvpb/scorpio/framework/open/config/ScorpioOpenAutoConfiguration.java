@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.open.config;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.open.audit.OpenApiAuditEvent;
 import com.lvpb.scorpio.framework.open.audit.OpenAuditPublisher;
@@ -166,7 +165,7 @@ public class ScorpioOpenAutoConfiguration implements SmartInitializingSingleton 
         OpenPolicySnapshot snapshot = applicationContext.getBean(OpenPolicySnapshot.class);
         snapshot.reloadStrict();
         if (redisRequired(openApiRegistry, snapshot)
-                && ObjectUtil.isNull(applicationContext.getBeanProvider(RedissonClient.class).getIfAvailable())) {
+                && applicationContext.getBeanProvider(RedissonClient.class).getIfAvailable() == null) {
             throw new FrameworkException(OpenReason.OPEN_REDIS_REQUIRED);
         }
         snapshot.startCalibration();
@@ -179,7 +178,7 @@ public class ScorpioOpenAutoConfiguration implements SmartInitializingSingleton 
                 Class<?> registryType = Class.forName(
                         "com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry");
                 Object registry = applicationContext.getBeanProvider(registryType).getIfAvailable();
-                if (ObjectUtil.isNotNull(registry)) {
+                if (registry != null) {
                     java.lang.reflect.Method register = registryType.getMethod(
                             "register", String.class, Class.class);
                     registered = (int) register.invoke(registry,
@@ -196,10 +195,10 @@ public class ScorpioOpenAutoConfiguration implements SmartInitializingSingleton 
         log.info("[scorpio] open 已装配（防线: 验签+防重放+配额+身份 | 幂等: HTTP 快照 TTL {} | "
                         + "审计: {}（自报注册 {} 条） | 动态策略: {} | Redis: {}）",
                 properties.getIdempotency().getSnapshotTtl(),
-                ObjectUtil.isNotNull(mqPresent) ? "mq 事件+日志双轨" : "纯日志降级（mq 缺席 WARN）",
+                mqPresent != null ? "mq 事件+日志双轨" : "纯日志降级（mq 缺席 WARN）",
                 registered,
-                ObjectUtil.isNotNull(applicationContext.getBeanProvider(
-                        com.lvpb.scorpio.framework.open.policy.OpenApiPolicyStore.class).getIfAvailable())
+                applicationContext.getBeanProvider(
+                        com.lvpb.scorpio.framework.open.policy.OpenApiPolicyStore.class).getIfAvailable() != null
                         ? "在场（Store SPI）" : "缺席（纯静态形态）",
                 redisRequired(openApiRegistry, snapshot) ? "必需" : "匿名路由可缺席");
     }

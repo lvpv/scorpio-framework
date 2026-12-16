@@ -1,8 +1,7 @@
 package com.lvpb.scorpio.framework.file.service;
 
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.StrUtil;
-import cn.hutool.crypto.SecureUtil;
+import java.util.UUID;
+
 import com.lvpb.scorpio.framework.file.config.ScorpioFileProperties;
 import com.lvpb.scorpio.framework.file.constant.FileConstants;
 
@@ -58,12 +57,12 @@ public final class PresignTokenFactory {
      */
     public static PresignTokenFactory of(ScorpioFileProperties properties) {
         String configured = properties.getPresignHmacSecret();
-        if (StrUtil.isNotBlank(configured)) {
+        if ((configured != null && !configured.isBlank())) {
             return new PresignTokenFactory(
                     FileConstants.PRESIGN_HMAC_SALT + ":" + configured, true);
         }
         return new PresignTokenFactory(
-                FileConstants.PRESIGN_HMAC_SALT + ":" + IdUtil.fastSimpleUUID(), false);
+                FileConstants.PRESIGN_HMAC_SALT + ":" + UUID.randomUUID().toString().replace("-", ""), false);
     }
 
     /**
@@ -95,7 +94,7 @@ public final class PresignTokenFactory {
      * @return fileId；无效 null
      */
     public String verify(String token) {
-        if (StrUtil.isBlank(token)) {
+        if ((token == null || token.isBlank())) {
             return null;
         }
         String[] parts = token.split("\\.");
@@ -116,7 +115,17 @@ public final class PresignTokenFactory {
     }
 
     private String hmac(String fileId, long expiry) {
-        return SecureUtil.hmacSha256(secret.getBytes(StandardCharsets.UTF_8))
-                .digestHex(fileId + ":" + expiry);
+        return hmacSha256Hex(secret.getBytes(StandardCharsets.UTF_8), fileId + ":" + expiry);
+    }
+
+    private static String hmacSha256Hex(byte[] key, String body) {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"));
+            return java.util.HexFormat.of().formatHex(
+                    mac.doFinal(body.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException("HmacSHA256 unavailable", e);
+        }
     }
 }

@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.excel.engine;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.excel.annotation.ExcelColumn;
 import com.lvpb.scorpio.framework.excel.exception.ExcelReason;
@@ -45,7 +43,7 @@ public class FesodStreamWriter implements AutoCloseable {
      */
     public FesodStreamWriter(OutputStream outputStream, String sheetName,
                              List<ExcelColumnDefinition> columns, ExcelCellFormatter formatter) {
-        if (ObjectUtil.isEmpty(columns)) {
+        if ((columns == null || columns.isEmpty())) {
             throw new FrameworkException(ExcelReason.EXCEL_COLUMNS_REQUIRED);
         }
         this.columns = List.copyOf(columns);
@@ -57,7 +55,7 @@ public class FesodStreamWriter implements AutoCloseable {
             }
         });
         this.writer = builder.build();
-        this.sheet = FesodSheet.writerSheet(StrUtil.blankToDefault(sheetName, "Sheet1")).build();
+        this.sheet = FesodSheet.writerSheet((sheetName == null || sheetName.isBlank() ? "Sheet1" : sheetName)).build();
     }
 
     /**
@@ -149,10 +147,10 @@ public class FesodStreamWriter implements AutoCloseable {
                         || field.getType() == long.class
                         || field.getType() == BigInteger.class;
                 String columnType = longText ? ExcelColumnDefinition.TYPE_TEXT : resolveType(field.getType());
-                if (!longText && StrUtil.isNotBlank(annotation.dictType())) {
+                if (!longText && (annotation.dictType() != null && !annotation.dictType().isBlank())) {
                     columnType = ExcelColumnDefinition.TYPE_DICT;
                 }
-                String columnName = StrUtil.blankToDefault(annotation.value(), field.getName());
+                String columnName = (annotation.value() == null || annotation.value().isBlank() ? field.getName() : annotation.value());
                 columns.add(new ExcelColumnDefinition(field.getName(), columnName, columnType,
                         annotation.width(), annotation.order(), annotation.dateFormat(),
                         blankToNull(annotation.numberFormat()), blankToNull(annotation.dictType()),
@@ -168,7 +166,7 @@ public class FesodStreamWriter implements AutoCloseable {
     }
 
     private static String blankToNull(String value) {
-        return StrUtil.isBlank(value) ? null : value;
+        return (value == null || value.isBlank()) ? null : value;
     }
 
     private static String resolveType(Class<?> type) {

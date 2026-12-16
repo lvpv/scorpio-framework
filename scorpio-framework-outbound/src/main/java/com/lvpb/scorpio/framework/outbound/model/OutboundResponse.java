@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.outbound.model;
 
-import cn.hutool.core.util.ObjectUtil;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
@@ -33,6 +32,6 @@ public record OutboundResponse(
      * @return body 字符串；空体空串
      */
     public String bodyAsString() {
-        return ObjectUtil.isNull(body) ? "" : new String(body, java.nio.charset.StandardCharsets.UTF_8);
+        return body == null ? "" : new String(body, java.nio.charset.StandardCharsets.UTF_8);
     }
 }

@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.job.execute;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.util.JsonUtils;
 import com.lvpb.scorpio.framework.job.config.ScorpioJobProperties;
 import com.lvpb.scorpio.framework.job.store.JobConfig;
@@ -58,7 +57,7 @@ public class JobLogCleanService {
             java.util.ArrayList<Long> exclude = new java.util.ArrayList<>();
             for (JobConfig config : all) {
                 Integer retentionDays = config.logRetentionDays();
-                if (ObjectUtil.isNull(retentionDays) || retentionDays <= 0) {
+                if (retentionDays == null || retentionDays <= 0) {
                     continue;
                 }
                 exclude.add(config.id());

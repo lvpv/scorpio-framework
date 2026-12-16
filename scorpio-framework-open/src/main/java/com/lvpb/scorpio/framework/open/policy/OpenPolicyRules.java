@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.open.policy;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.open.exception.OpenReason;
 import org.jspecify.annotations.Nullable;
@@ -47,7 +46,7 @@ final class OpenPolicyRules {
 
     private static @Nullable String violation(@Nullable OpenPolicyOverride override,
                                               List<OpenPolicyOverride> accepted) {
-        if (override == null || StrUtil.isBlank(override.path())) {
+        if (override == null || (override.path() == null || override.path().isBlank())) {
             return "开放动态策略行非法（path 空）";
         }
         String path = override.path();
@@ -76,7 +75,7 @@ final class OpenPolicyRules {
     }
 
     private static String normalize(@Nullable String method) {
-        if (StrUtil.isBlank(method)) {
+        if ((method == null || method.isBlank())) {
             return "*";
         }
         return method.trim().toUpperCase(Locale.ROOT);

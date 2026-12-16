@@ -1,8 +1,5 @@
 package com.lvpb.scorpio.framework.mq.config;
 
-import cn.hutool.core.lang.ClassScanner;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.event.DomainEvent;
 import com.lvpb.scorpio.framework.core.event.DomainEventType;
 import com.lvpb.scorpio.framework.core.event.EventBus;
@@ -187,15 +184,15 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
             throw new FrameworkException(MqReason.EVENT_RELIABLE_REMOTE_ACK_REQUIRED);
         }
         Object transport = applicationContext.getBeanProvider(EventTransport.class).getIfAvailable();
-        if (properties.getTransport() != ScorpioMqProperties.TransportMode.LOCAL && ObjectUtil.isNull(transport)) {
+        if (properties.getTransport() != ScorpioMqProperties.TransportMode.LOCAL && transport == null) {
             throw new FrameworkException(MqReason.EVENT_TRANSPORT_UNAVAILABLE);
         }
         Object store = applicationContext.getBeanProvider(OutboxStore.class).getIfAvailable();
         if (reliable) {
-            if (ObjectUtil.isNull(store)) {
+            if (store == null) {
                 throw new FrameworkException(MqReason.EVENT_OUTBOX_STORE_REQUIRED);
             }
-            if (ObjectUtil.isNull(transport)) {
+            if (transport == null) {
                 throw new FrameworkException(MqReason.EVENT_TRANSPORT_UNAVAILABLE);
             }
             applicationContext.getBean(OutboxDispatcher.class).start();
@@ -205,9 +202,9 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
         log.info("[scorpio] mq 已装配（profile: {} | Transport: {} | Store: {} | 广播: {} | 注册事件: {} 个 | "
                         + "调度: {}s×{} 批 / 租约 {}s / 重试 {} 次 / 保留 {}）",
                 reliable ? "reliable" : "local",
-                ObjectUtil.isNull(transport) ? "不可用" : transport.getClass().getSimpleName(),
-                ObjectUtil.isNull(store) ? "缺席" : store.getClass().getSimpleName(),
-                ObjectUtil.isNull(broadcaster) ? "关闭" : "RTopic",
+                transport == null ? "不可用" : transport.getClass().getSimpleName(),
+                store == null ? "缺席" : store.getClass().getSimpleName(),
+                broadcaster == null ? "关闭" : "RTopic",
                 registry.size(),
                 properties.getOutbox().getDispatchInterval().toSeconds(),
                 properties.getOutbox().getBatchSize(),
@@ -223,19 +220,25 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
      * @return 具体事件类
      */
     private Collection<Class<? extends DomainEvent>> scanEventTypes(List<String> packages) {
-        if (ObjectUtil.isEmpty(packages)) {
+        if ((packages == null || packages.isEmpty())) {
             return List.of();
         }
         List<Class<? extends DomainEvent>> found = new ArrayList<>();
         for (String packageName : packages) {
-            Set<Class<?>> classes = ClassScanner.scanPackage(packageName,
-                    type -> DomainEvent.class.isAssignableFrom(type)
-                            && !type.isInterface()
-                            && !Modifier.isAbstract(type.getModifiers()));
-            for (Class<?> type : classes) {
-                @SuppressWarnings("unchecked")
-                Class<? extends DomainEvent> eventType = (Class<? extends DomainEvent>) type;
-                found.add(eventType);
+            org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider scanner =
+                    new org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider(false);
+            scanner.addIncludeFilter(new org.springframework.core.type.filter.AssignableTypeFilter(DomainEvent.class));
+            for (org.springframework.beans.factory.config.BeanDefinition bd : scanner.findCandidateComponents(packageName)) {
+                try {
+                    Class<?> type = Class.forName(bd.getBeanClassName());
+                    if (type.isInterface() || Modifier.isAbstract(type.getModifiers())) {
+                        continue;
+                    }
+                    @SuppressWarnings("unchecked")
+                    Class<? extends DomainEvent> eventType = (Class<? extends DomainEvent>) type;
+                    found.add(eventType);
+                } catch (ClassNotFoundException ignored) {
+                }
             }
         }
         return found;
@@ -243,18 +246,18 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
 
     private void registerTypes(Map<String, Class<? extends DomainEvent>> mapping,
                                Collection<Class<? extends DomainEvent>> types) {
-        if (ObjectUtil.isEmpty(types)) {
+        if ((types == null || types.isEmpty())) {
             return;
         }
         for (Class<? extends DomainEvent> eventType : types) {
             DomainEventType annotation = eventType.getAnnotation(DomainEventType.class);
-            if (ObjectUtil.isNull(annotation) || StrUtil.isBlank(annotation.value())) {
+            if (annotation == null || (annotation.value() == null || annotation.value().isBlank())) {
                 log.info("[scorpio][mq] 事件类无 @DomainEventType 跳过注册（仅 LOCAL 可用）: {}",
                         eventType.getName());
                 continue;
             }
             Class<? extends DomainEvent> previous = mapping.putIfAbsent(annotation.value(), eventType);
-            if (ObjectUtil.isNotNull(previous) && previous != eventType) {
+            if (previous != null && previous != eventType) {
                 throw new FrameworkException(MqReason.EVENT_TYPE_DUPLICATE);
             }
         }

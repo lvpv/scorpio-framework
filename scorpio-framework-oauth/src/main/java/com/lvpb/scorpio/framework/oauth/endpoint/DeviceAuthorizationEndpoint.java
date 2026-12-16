@@ -7,7 +7,6 @@ import cn.dev33.satoken.oauth2.data.model.loader.SaClientModel;
 import cn.dev33.satoken.oauth2.data.model.request.ClientIdAndSecretModel;
 import cn.dev33.satoken.oauth2.exception.SaOAuth2Exception;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.oauth.client.ClientAssertionAuthenticator;
 import com.lvpb.scorpio.framework.oauth.constant.OauthConstants;
@@ -73,8 +72,8 @@ public class DeviceAuthorizationEndpoint {
     public Map<String, Object> devicePage() {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("message", "请在已登录状态下 POST /oauth2/device/confirm，提交 user_code 与 approve");
-        String userCode = StrUtil.trim(SaHolder.getRequest().getParam(OauthConstants.Param.USER_CODE));
-        if (StrUtil.isNotBlank(userCode)) {
+        String userCode = (SaHolder.getRequest().getParam(OauthConstants.Param.USER_CODE) == null ? null : SaHolder.getRequest().getParam(OauthConstants.Param.USER_CODE).trim());
+        if ((userCode != null && !userCode.isBlank())) {
             body.put("user_code", userCode);
         }
         return body;
@@ -97,17 +96,17 @@ public class DeviceAuthorizationEndpoint {
     }
 
     private static List<String> parseScopes(@Nullable String scope) {
-        if (StrUtil.isBlank(scope)) {
+        if ((scope == null || scope.isBlank())) {
             return List.of();
         }
         return Arrays.stream(scope.trim().split("[\\s,]+"))
                 .map(String::trim)
-                .filter(StrUtil::isNotBlank)
+                .filter(s -> s != null && !s.isBlank())
                 .toList();
     }
 
     private static boolean parseApprove(@Nullable String raw) {
-        if (StrUtil.isBlank(raw)) {
+        if ((raw == null || raw.isBlank())) {
             return true;
         }
         String value = raw.trim().toLowerCase();

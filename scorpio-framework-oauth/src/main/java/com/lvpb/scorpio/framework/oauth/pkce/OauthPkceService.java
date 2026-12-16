@@ -1,14 +1,13 @@
 package com.lvpb.scorpio.framework.oauth.pkce;
 
+import java.util.Objects;
+
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.context.model.SaRequest;
 import cn.dev33.satoken.oauth2.SaOAuth2Manager;
 import cn.dev33.satoken.oauth2.error.SaOAuth2ErrorCode;
 import cn.dev33.satoken.oauth2.exception.SaOAuth2Exception;
-import cn.hutool.core.codec.Base64;
-import cn.hutool.core.util.StrUtil;
-import cn.hutool.crypto.digest.DigestUtil;
 import com.lvpb.scorpio.framework.oauth.config.ScorpioOauthProperties;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -44,13 +43,13 @@ public class OauthPkceService {
      * @param code 授权码
      */
     public void bindAfterCodeIssued(@Nullable String code) {
-        if (!enabled() || StrUtil.isBlank(code)) {
+        if (!enabled() || (code == null || code.isBlank())) {
             return;
         }
         SaRequest req = SaHolder.getRequest();
-        String challenge = StrUtil.trim(req.getParam("code_challenge"));
-        String method = StrUtil.blankToDefault(StrUtil.trim(req.getParam("code_challenge_method")), METHOD_PLAIN);
-        if (StrUtil.isBlank(challenge)) {
+        String challenge = (req.getParam("code_challenge") == null ? null : req.getParam("code_challenge").trim());
+        String method = ((req.getParam("code_challenge_method") == null ? null : req.getParam("code_challenge_method").trim()) == null || (req.getParam("code_challenge_method") == null ? null : req.getParam("code_challenge_method").trim()).isBlank() ? METHOD_PLAIN : (req.getParam("code_challenge_method") == null ? null : req.getParam("code_challenge_method").trim()));
+        if ((challenge == null || challenge.isBlank())) {
             if (properties.isRequired()) {
                 throw new SaOAuth2Exception("缺少 code_challenge")
                         .setCode(SaOAuth2ErrorCode.CODE_30125);
@@ -72,20 +71,20 @@ public class OauthPkceService {
      * @param code 授权码
      */
     public void validateBeforeToken(@Nullable String code) {
-        if (!enabled() || StrUtil.isBlank(code)) {
+        if (!enabled() || (code == null || code.isBlank())) {
             return;
         }
         String bound = SaManager.getSaTokenDao().get(KEY_PREFIX + code);
         SaRequest req = SaHolder.getRequest();
-        String verifier = StrUtil.trim(req.getParam("code_verifier"));
-        if (StrUtil.isBlank(bound)) {
-            if (properties.isRequired() && StrUtil.isBlank(verifier)) {
+        String verifier = (req.getParam("code_verifier") == null ? null : req.getParam("code_verifier").trim());
+        if ((bound == null || bound.isBlank())) {
+            if (properties.isRequired() && (verifier == null || verifier.isBlank())) {
                 throw new SaOAuth2Exception("缺少 code_verifier")
                         .setCode(SaOAuth2ErrorCode.CODE_30125);
             }
             return;
         }
-        if (StrUtil.isBlank(verifier)) {
+        if ((verifier == null || verifier.isBlank())) {
             throw new SaOAuth2Exception("缺少 code_verifier")
                     .setCode(SaOAuth2ErrorCode.CODE_30125);
         }
@@ -105,13 +104,16 @@ public class OauthPkceService {
 
     private static boolean matches(String method, String challenge, String verifier) {
         if (METHOD_S256.equals(method)) {
-            byte[] digest = DigestUtil.sha256(verifier.getBytes(StandardCharsets.US_ASCII));
-            String computed = Base64.encodeUrlSafe(digest);
-            // 去填充，与常见客户端一致
-            computed = StrUtil.removeSuffix(computed, "=");
-            String expected = StrUtil.removeSuffix(challenge, "=");
-            return StrUtil.equals(computed, expected);
+            try {
+                byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                        .digest(verifier.getBytes(StandardCharsets.US_ASCII));
+                String computed = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+                String expected = challenge == null ? null : challenge.replace("=", "");
+                return Objects.equals(computed, expected);
+            } catch (java.security.NoSuchAlgorithmException e) {
+                throw new IllegalStateException("SHA-256 unavailable", e);
+            }
         }
-        return StrUtil.equals(challenge, verifier);
+        return Objects.equals(challenge, verifier);
     }
 }

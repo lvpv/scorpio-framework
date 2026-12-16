@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.log.mask;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.util.JsonUtils;
 import com.lvpb.scorpio.framework.log.annotation.LogMask;
 import com.lvpb.scorpio.framework.log.annotation.MaskType;
@@ -80,7 +78,7 @@ public final class LogMasker {
     public static void bindDesensitize(@Nullable Object service) {
         desensitizeService = service;
         desensitizeMethod = null;
-        if (ObjectUtil.isNull(service)) {
+        if (service == null) {
             return;
         }
         try {
@@ -96,7 +94,7 @@ public final class LogMasker {
      * @return true 已绑定
      */
     public static boolean isDesensitizeBound() {
-        return ObjectUtil.isNotNull(desensitizeService) && ObjectUtil.isNotNull(desensitizeMethod);
+        return desensitizeService != null && desensitizeMethod != null;
     }
 
     /**
@@ -107,7 +105,7 @@ public final class LogMasker {
      * @return 脱敏 JSON；null 输入返回 null
      */
     public static String mask(@Nullable Object value, ScorpioLogProperties properties) {
-        if (ObjectUtil.isNull(value)) {
+        if (value == null) {
             return null;
         }
         String json = JsonUtils.toJson(normalize(value));
@@ -115,7 +113,7 @@ public final class LogMasker {
     }
 
     private static Object normalize(Object value) {
-        if (ObjectUtil.isNull(value)) {
+        if (value == null) {
             return null;
         }
         if (value instanceof Map<?, ?> map) {
@@ -124,7 +122,7 @@ public final class LogMasker {
                 String key = String.valueOf(entry.getKey());
                 Object entryValue = entry.getValue();
                 MaskType byName = resolveNameMaskType(key);
-                if (ObjectUtil.isNotNull(byName) && entryValue instanceof String text) {
+                if (byName != null && entryValue instanceof String text) {
                     result.put(key, applyMaskType(byName, text));
                 } else if (isSensitiveName(key)) {
                     result.put(key, LogConstants.MASK_TEXT);
@@ -170,7 +168,7 @@ public final class LogMasker {
             Map<String, MaskType> fields = new LinkedHashMap<>();
             for (Field field : c.getDeclaredFields()) {
                 LogMask mask = field.getAnnotation(LogMask.class);
-                if (ObjectUtil.isNotNull(mask)) {
+                if (mask != null) {
                     fields.put(field.getName(), mask.value());
                 }
             }
@@ -178,7 +176,7 @@ public final class LogMasker {
         });
         Class<?> current = clazz;
         Set<String> seen = new HashSet<>();
-        while (ObjectUtil.isNotNull(current) && current != Object.class) {
+        while (current != null && current != Object.class) {
             for (Field field : current.getDeclaredFields()) {
                 if (java.lang.reflect.Modifier.isStatic(field.getModifiers())
                         || !seen.add(field.getName())) {
@@ -187,14 +185,14 @@ public final class LogMasker {
                 try {
                     field.setAccessible(true);
                     Object fieldValue = field.get(value);
-                    if (ObjectUtil.isNotNull(fieldValue) && isOpaquePayload(fieldValue)) {
+                    if (fieldValue != null && isOpaquePayload(fieldValue)) {
                         map.put(field.getName(), "<" + fieldValue.getClass().getSimpleName() + ">");
                         continue;
                     }
                     MaskType byFieldName = resolveNameMaskType(field.getName());
                     if (maskFields.containsKey(field.getName()) && fieldValue instanceof String text) {
                         map.put(field.getName(), applyMaskType(maskFields.get(field.getName()), text));
-                    } else if (ObjectUtil.isNotNull(byFieldName) && fieldValue instanceof String text) {
+                    } else if (byFieldName != null && fieldValue instanceof String text) {
                         map.put(field.getName(), applyMaskType(byFieldName, text));
                     } else if (isSensitiveName(field.getName())) {
                         map.put(field.getName(), LogConstants.MASK_TEXT);
@@ -215,11 +213,11 @@ public final class LogMasker {
      * crypto 门槛不足原样返回时，审计侧仍全遮（不泄原文）。
      */
     private static String applyMaskType(MaskType type, String text) {
-        if (StrUtil.isBlank(text)) {
+        if ((text == null || text.isBlank())) {
             return text;
         }
         String masked = invokeCrypto(type.name(), text);
-        if (ObjectUtil.isNull(masked)) {
+        if (masked == null) {
             return LogConstants.MASK_TEXT;
         }
         if (masked.equals(text)) {
@@ -232,7 +230,7 @@ public final class LogMasker {
     private static @Nullable String invokeCrypto(String type, String text) {
         Object service = desensitizeService;
         Method method = desensitizeMethod;
-        if (ObjectUtil.isNull(service) || ObjectUtil.isNull(method)) {
+        if (service == null || method == null) {
             return null;
         }
         try {
@@ -244,14 +242,14 @@ public final class LogMasker {
     }
 
     private static @Nullable MaskType resolveNameMaskType(String name) {
-        if (StrUtil.isBlank(name)) {
+        if ((name == null || name.isBlank())) {
             return null;
         }
         return NAME_MASK_TYPES.get(name.toLowerCase(Locale.ROOT).replace("-", "").replace("_", ""));
     }
 
     private static boolean isSensitiveName(String name) {
-        if (StrUtil.isBlank(name)) {
+        if ((name == null || name.isBlank())) {
             return false;
         }
         String lower = name.toLowerCase(Locale.ROOT).replace("-", "");
@@ -267,7 +265,7 @@ public final class LogMasker {
     }
 
     private static String truncate(String text, int maxLength) {
-        if (ObjectUtil.isNull(text) || text.length() <= maxLength) {
+        if (text == null || text.length() <= maxLength) {
             return text;
         }
         return text.substring(0, maxLength) + LogConstants.TRUNCATED_SUFFIX;

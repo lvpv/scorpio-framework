@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.file.config;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.crypto.persistence.VersionedPersistentCryptoService;
 import com.lvpb.scorpio.framework.file.exception.FileReason;
@@ -281,10 +280,10 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
         FileBlobStore blobStore = applicationContext.getBeanProvider(FileBlobStore.class).getIfAvailable();
         FileGrantStore grantStore = applicationContext.getBeanProvider(FileGrantStore.class).getIfAvailable();
 
-        boolean hasLedger = ObjectUtil.isNotNull(configStore) || ObjectUtil.isNotNull(metadataStore)
-                || ObjectUtil.isNotNull(usageStore) || ObjectUtil.isNotNull(downloadLogStore)
-                || ObjectUtil.isNotNull(sessionStore) || ObjectUtil.isNotNull(blobStore)
-                || ObjectUtil.isNotNull(grantStore);
+        boolean hasLedger = configStore != null || metadataStore != null
+                || usageStore != null || downloadLogStore != null
+                || sessionStore != null || blobStore != null
+                || grantStore != null;
 
         String profile = FileProfileSupport.resolveAndApply(properties, hasLedger);
 
@@ -297,13 +296,13 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
                     properties.resolvedDomain(),
                     properties.resolvedPublicPathPrefix(),
                     properties.getExposure(),
-                    ObjectUtil.isNotNull(s3Sdk) ? "在场" : "缺席");
+                    s3Sdk != null ? "在场" : "缺席");
             return;
         }
 
-        if (ObjectUtil.isNull(configStore) || ObjectUtil.isNull(metadataStore) || ObjectUtil.isNull(usageStore)
-                || ObjectUtil.isNull(downloadLogStore) || ObjectUtil.isNull(sessionStore)
-                || ObjectUtil.isNull(blobStore) || ObjectUtil.isNull(grantStore)) {
+        if (configStore == null || metadataStore == null || usageStore == null
+                || downloadLogStore == null || sessionStore == null
+                || blobStore == null || grantStore == null) {
             throw new FrameworkException(FileReason.FILE_STORE_REQUIRED);
         }
         if (properties.isDurablePersistence()
@@ -312,8 +311,8 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
         }
         boolean s3Configured = configStore.listEnabled().stream()
                 .anyMatch(config -> StorageConfig.TYPE_S3.equals(config.storageType()));
-        if (s3Configured && ObjectUtil.isNull(applicationContext.getBeanProvider(
-                com.lvpb.scorpio.framework.file.storage.S3ObjectStorage.class).getIfAvailable())) {
+        if (s3Configured && applicationContext.getBeanProvider(
+                com.lvpb.scorpio.framework.file.storage.S3ObjectStorage.class).getIfAvailable() == null) {
             throw new FrameworkException(FileReason.FILE_S3_SDK_REQUIRED);
         }
         startCleanerThread(metadataStore, downloadLogStore);
@@ -324,7 +323,7 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
                 profile,
                 properties.getPersistence(),
                 properties.isGovernance(),
-                ObjectUtil.isNotNull(s3Sdk) ? "在场" : "缺席（local-only）",
+                s3Sdk != null ? "在场" : "缺席（local-only）",
                 properties.getDeleteGracePeriod().toDays() + "d",
                 properties.getMultipart().getActiveTimeout().toMinutes() + "min/",
                 properties.getAudit().getRetention().toDays() + "d");
@@ -377,7 +376,7 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
     @Override
     public void stop() {
         Thread cleaner = this.cleanerThread;
-        if (ObjectUtil.isNotNull(cleaner)) {
+        if (cleaner != null) {
             cleaner.interrupt();
             this.cleanerThread = null;
             log.info("[scorpio][file] 清理线程已中断（停机链执行）");
@@ -391,7 +390,7 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
 
     @Override
     public boolean isRunning() {
-        return ObjectUtil.isNotNull(this.cleanerThread);
+        return this.cleanerThread != null;
     }
 
     /**

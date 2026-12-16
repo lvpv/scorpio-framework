@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.open.policy;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.open.annotation.OpenApi;
 import org.jspecify.annotations.Nullable;
 
@@ -33,7 +32,7 @@ public record OpenResolved(
      * @return 合成基线
      */
     public static OpenResolved ofBaseline(@Nullable OpenApi annotation) {
-        if (ObjectUtil.isNull(annotation)) {
+        if (annotation == null) {
             return new OpenResolved(true, true, false, true, true, null);
         }
         return new OpenResolved(true, annotation.sign(), annotation.idempotent(),

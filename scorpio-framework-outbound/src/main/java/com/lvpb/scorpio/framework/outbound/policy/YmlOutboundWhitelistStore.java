@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.outbound.policy;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.outbound.config.ScorpioOutboundProperties;
 import com.lvpb.scorpio.framework.outbound.constant.OutboundConstants;
@@ -44,10 +43,10 @@ public final class YmlOutboundWhitelistStore implements OutboundWhitelistStore {
     }
 
     private static OutboundWhitelistRule toRule(ScorpioOutboundProperties.RuleSpec spec) {
-        if (spec == null || StrUtil.isBlank(spec.getScene()) || StrUtil.isBlank(spec.getHost())) {
+        if (spec == null || (spec.getScene() == null || spec.getScene().isBlank()) || (spec.getHost() == null || spec.getHost().isBlank())) {
             throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID, "yml 规则缺少 scene 或 host");
         }
-        String protocol = StrUtil.blankToDefault(spec.getProtocol(), "https").trim().toLowerCase(Locale.ROOT);
+        String protocol = (spec.getProtocol() == null || spec.getProtocol().isBlank() ? "https" : spec.getProtocol()).trim().toLowerCase(Locale.ROOT);
         if (!"http".equals(protocol) && !"https".equals(protocol)) {
             throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID, "协议仅支持 http/https");
         }
@@ -68,7 +67,7 @@ public final class YmlOutboundWhitelistStore implements OutboundWhitelistStore {
             portStart = defaultPort;
             portEnd = defaultPort;
         }
-        String scope = StrUtil.blankToDefault(spec.getScopeType(), OutboundWhitelistRule.SCOPE_PLATFORM)
+        String scope = (spec.getScopeType() == null || spec.getScopeType().isBlank() ? OutboundWhitelistRule.SCOPE_PLATFORM : spec.getScopeType())
                 .trim()
                 .toUpperCase(Locale.ROOT);
         if (!OutboundWhitelistRule.SCOPE_PLATFORM.equals(scope)

@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.file.security;
 
-import cn.hutool.core.util.ObjectUtil;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.DigestInputStream;
@@ -64,7 +63,7 @@ public final class FileDigests {
             }
             size += read;
             content.write(buffer, 0, read);
-            if (ObjectUtil.isNotNull(consumer)) {
+            if (consumer != null) {
                 consumer.accept(buffer, read);
             }
         }

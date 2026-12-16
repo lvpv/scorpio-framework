@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.core.region;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
+import java.util.Objects;
+
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import com.lvpb.scorpio.framework.core.exception.CoreReason;
@@ -127,7 +127,7 @@ public class IpRegionParser {
     }
 
     private IpRegionParser(String dbPath, Mode mode) {
-        if (mode != Mode.CONVENTION && StrUtil.isBlank(dbPath)) {
+        if (mode != Mode.CONVENTION && (dbPath == null || dbPath.isBlank())) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "ip2region 库路径不能为空", null);
         }
         this.dbPath = dbPath;
@@ -163,7 +163,7 @@ public class IpRegionParser {
      * @return 约定模式解析器（探测时命中本设置）
      */
     public static synchronized IpRegionParser init(@NonNull String dbPath) {
-        if (ObjectUtil.isNotNull(INSTANCE)) {
+        if (INSTANCE != null) {
             throw new IllegalStateException("IpRegionParser 已初始化: " + INSTANCE.dbPath
                     + "，禁止重复 init（唯一初始化纪律）");
         }
@@ -179,7 +179,7 @@ public class IpRegionParser {
      * @return 约定模式解析器
      */
     public static IpRegionParser initFromClasspath(@NonNull String resourcePath) {
-        if (ObjectUtil.isNotNull(INSTANCE)) {
+        if (INSTANCE != null) {
             throw new IllegalStateException("IpRegionParser 已初始化: " + INSTANCE.dbPath
                     + "，禁止重复 init（唯一初始化纪律）");
         }
@@ -194,7 +194,7 @@ public class IpRegionParser {
      * @return 约定探测解析器单例
      */
     public static synchronized IpRegionParser getInstance() {
-        if (ObjectUtil.isNull(INSTANCE)) {
+        if (INSTANCE == null) {
             INSTANCE = new IpRegionParser();
         }
         return INSTANCE;
@@ -238,14 +238,14 @@ public class IpRegionParser {
      * @return 库路径
      */
     public String getDbPath() {
-        return ObjectUtil.defaultIfNull(dbPath, "约定探测(" + CLASSPATH_LOCATION + " | " + WORKDIR_LOCATION + ")");
+        return Objects.requireNonNullElse(dbPath, "约定探测(" + CLASSPATH_LOCATION + " | " + WORKDIR_LOCATION + ")");
     }
 
     /**
      * 原始查询：懒加载 Searcher 后调 search。
      */
     private String searchRaw(String ip) {
-        if (StrUtil.isBlank(ip)) {
+        if ((ip == null || ip.isBlank())) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "IP 不能为空", null);
         }
         Searcher current = obtainSearcher();
@@ -266,11 +266,11 @@ public class IpRegionParser {
      */
     private Searcher obtainSearcher() {
         Searcher current = searcher;
-        if (ObjectUtil.isNotNull(current)) {
+        if (current != null) {
             return current;
         }
         synchronized (this) {
-            if (ObjectUtil.isNull(searcher)) {
+            if (searcher == null) {
                 searcher = createSearcher();
             }
             return searcher;
@@ -281,12 +281,12 @@ public class IpRegionParser {
         // 约定探测模式：代码 init 命中的 INSTANCE 优先，其次 classpath 约定，最后工作目录约定
         if (mode == Mode.CONVENTION) {
             Searcher searcher = tryLoad(CLASSPATH_LOCATION, true);
-            if (ObjectUtil.isNotNull(searcher)) {
+            if (searcher != null) {
                 dbPathResolved = CLASSPATH_LOCATION;
                 return searcher;
             }
             searcher = tryLoad(WORKDIR_LOCATION, false);
-            if (ObjectUtil.isNotNull(searcher)) {
+            if (searcher != null) {
                 dbPathResolved = WORKDIR_LOCATION;
                 return searcher;
             }
@@ -294,7 +294,7 @@ public class IpRegionParser {
         }
         // 显式路径模式
         Searcher searcher = tryLoad(dbPath, mode != Mode.CLASSPATH);
-        if (ObjectUtil.isNotNull(searcher)) {
+        if (searcher != null) {
             dbPathResolved = dbPath;
             return searcher;
         }
@@ -312,7 +312,7 @@ public class IpRegionParser {
                 return Searcher.newWithFileOnly(Version.IPv4, path);
             }
             try (InputStream in = IpRegionParser.class.getClassLoader().getResourceAsStream(path)) {
-                if (ObjectUtil.isNotNull(in)) {
+                if (in != null) {
                     LongByteArray content = Searcher.loadContentFromInputStream(in);
                     return Searcher.newWithBuffer(Version.IPv4, content);
                 }
