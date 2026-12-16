@@ -5,7 +5,9 @@ import java.util.Objects;
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.core.exception.ExceptionCode;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
+import com.lvpb.scorpio.framework.core.exception.NotLoginTypeCodes;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -42,7 +44,90 @@ public final class WebExceptionRendering {
      */
     private static final int CAUSE_CHAIN_MAX_DEPTH = 16;
 
+    private static final String NOT_LOGIN_EXCEPTION = "cn.dev33.satoken.exception.NotLoginException";
+    private static final String DISABLE_EXCEPTION = "cn.dev33.satoken.exception.DisableServiceException";
+    private static final String NOT_PERMISSION_EXCEPTION = "cn.dev33.satoken.exception.NotPermissionException";
+    private static final String NOT_ROLE_EXCEPTION = "cn.dev33.satoken.exception.NotRoleException";
+
     private WebExceptionRendering() {
+    }
+
+    /**
+     * Sa-Token / OAuth2 协议异常映射结果（web 不依赖 sa-token 坐标，按类名判定）。
+     *
+     * @param httpStatus HTTP 状态
+     * @param code       协议码
+     * @param message    对客文案
+     */
+    public record AuthProtocolMapping(int httpStatus, long code, @NonNull String message) {
+    }
+
+    /**
+     * 映射 Sa-Token 未登录 / 封禁 / 权限 / 角色，以及 oauth2.exception.*。
+     * Advice 与 Filter 共用——唯一事实源。
+     *
+     * @param ex 顶层或根因异常
+     * @return 映射；非本族返回 null
+     */
+    public static @Nullable AuthProtocolMapping mapSaTokenException(@Nullable Throwable ex) {
+        if (ex == null) {
+            return null;
+        }
+        return mapSaTokenByClassName(ex.getClass().getName(), ex);
+    }
+
+    /**
+     * 按类名映射（契约测可传入伪装类名；生产只经 {@link #mapSaTokenException}）。
+     */
+    static @Nullable AuthProtocolMapping mapSaTokenByClassName(@NonNull String name, @NonNull Throwable ex) {
+        if (NOT_LOGIN_EXCEPTION.equals(name)) {
+            String scene = readNotLoginType(ex);
+            ExceptionCode code = NotLoginTypeCodes.codeOf(scene);
+            return new AuthProtocolMapping(HttpStatus.UNAUTHORIZED.value(), code.code(),
+                    NotLoginTypeCodes.messageOf(scene));
+        }
+        if (DISABLE_EXCEPTION.equals(name)) {
+            return new AuthProtocolMapping(HttpStatus.UNAUTHORIZED.value(),
+                    CoreExceptionCode.UNAUTHORIZED.code(), CoreExceptionCode.UNAUTHORIZED.message());
+        }
+        if (NOT_PERMISSION_EXCEPTION.equals(name) || NOT_ROLE_EXCEPTION.equals(name)) {
+            return new AuthProtocolMapping(HttpStatus.FORBIDDEN.value(),
+                    CoreExceptionCode.FORBIDDEN.code(), CoreExceptionCode.FORBIDDEN.message());
+        }
+        if (name.startsWith("cn.dev33.satoken.oauth2.exception.")) {
+            String msg = ex.getMessage() == null || ex.getMessage().isBlank()
+                    ? CoreExceptionCode.UNAUTHORIZED.message()
+                    : ex.getMessage();
+            return new AuthProtocolMapping(HttpStatus.UNAUTHORIZED.value(),
+                    CoreExceptionCode.UNAUTHORIZED.code(), msg);
+        }
+        return null;
+    }
+
+    /**
+     * 沿 cause 链找首个可映射的 Sa-Token / OAuth2 异常。
+     */
+    public static @Nullable AuthProtocolMapping findSaTokenException(@Nullable Throwable ex) {
+        Throwable current = ex;
+        int depth = 0;
+        while (current != null && depth < CAUSE_CHAIN_MAX_DEPTH) {
+            AuthProtocolMapping mapped = mapSaTokenException(current);
+            if (mapped != null) {
+                return mapped;
+            }
+            current = current.getCause();
+            depth++;
+        }
+        return null;
+    }
+
+    private static @Nullable String readNotLoginType(Throwable notLogin) {
+        try {
+            Object type = notLogin.getClass().getMethod("getType").invoke(notLogin);
+            return type == null ? null : String.valueOf(type);
+        } catch (ReflectiveOperationException ignored) {
+            return null;
+        }
     }
 
     /**

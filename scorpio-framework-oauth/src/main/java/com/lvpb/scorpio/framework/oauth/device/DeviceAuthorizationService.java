@@ -2,15 +2,13 @@ package com.lvpb.scorpio.framework.oauth.device;
 
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.oauth2.exception.SaOAuth2Exception;
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.StrUtil;
-import cn.hutool.json.JSONObject;
-import cn.hutool.json.JSONUtil;
+import com.lvpb.scorpio.framework.core.util.JsonUtils;
 import com.lvpb.scorpio.framework.oauth.config.ScorpioOauthProperties;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
@@ -47,20 +45,20 @@ public class DeviceAuthorizationService {
      * 设备端申请 device_code / user_code。
      */
     public Map<String, Object> issue(String clientId, @Nullable List<String> scopes) {
-        String deviceCode = IdUtil.fastSimpleUUID();
+        String deviceCode = UUID.randomUUID().toString().replace("-", "");
         String userCode = randomUserCode();
         long now = System.currentTimeMillis();
         long expiresIn = properties.getCodeTimeout();
-        JSONObject payload = new JSONObject();
-        payload.set("deviceCode", deviceCode);
-        payload.set("userCode", userCode);
-        payload.set("clientId", clientId);
-        payload.set("scopes", scopes == null ? List.of() : scopes);
-        payload.set("status", STATUS_PENDING);
-        payload.set("loginId", null);
-        payload.set("createdAt", now);
-        payload.set("interval", properties.getInterval());
-        SaManager.getSaTokenDao().set(DEVICE_KEY + deviceCode, payload.toString(), expiresIn);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("deviceCode", deviceCode);
+        payload.put("userCode", userCode);
+        payload.put("clientId", clientId);
+        payload.put("scopes", scopes == null ? List.of() : scopes);
+        payload.put("status", STATUS_PENDING);
+        payload.put("loginId", null);
+        payload.put("createdAt", now);
+        payload.put("interval", properties.getInterval());
+        SaManager.getSaTokenDao().set(DEVICE_KEY + deviceCode, JsonUtils.toJson(payload), expiresIn);
         SaManager.getSaTokenDao().set(USER_KEY + userCode, deviceCode, expiresIn);
 
         String verificationUri = resolveVerificationUri();
@@ -82,43 +80,43 @@ public class DeviceAuthorizationService {
     public void decide(String userCode, Object loginId, boolean approve) {
         String normalized = normalizeUserCode(userCode);
         String deviceCode = SaManager.getSaTokenDao().get(USER_KEY + normalized);
-        if (StrUtil.isBlank(deviceCode)) {
+        if (deviceCode == null || deviceCode.isBlank()) {
             throw new SaOAuth2Exception("无效或过期的 user_code");
         }
-        JSONObject payload = loadDevice(deviceCode);
+        Map<String, Object> payload = loadDevice(deviceCode);
         if (payload == null) {
             throw new SaOAuth2Exception("无效或过期的 device_code");
         }
-        if (!STATUS_PENDING.equals(payload.getStr("status"))) {
+        if (!STATUS_PENDING.equals(stringOf(payload.get("status")))) {
             throw new SaOAuth2Exception("该 user_code 已处理");
         }
-        payload.set("status", approve ? STATUS_APPROVED : STATUS_DENIED);
-        payload.set("loginId", String.valueOf(loginId));
+        payload.put("status", approve ? STATUS_APPROVED : STATUS_DENIED);
+        payload.put("loginId", String.valueOf(loginId));
         long ttl = remainingTtl(payload);
-        SaManager.getSaTokenDao().set(DEVICE_KEY + deviceCode, payload.toString(), ttl);
+        SaManager.getSaTokenDao().set(DEVICE_KEY + deviceCode, JsonUtils.toJson(payload), ttl);
     }
 
     /**
      * 轮询状态；approved 时返回 payload 供签发，并消费掉 device_code。
      */
-    public JSONObject poll(String deviceCode, String clientId) {
-        JSONObject payload = loadDevice(deviceCode);
+    public Map<String, Object> poll(String deviceCode, String clientId) {
+        Map<String, Object> payload = loadDevice(deviceCode);
         if (payload == null) {
             throw new SaOAuth2Exception("expired_token");
         }
-        if (!StrUtil.equals(clientId, payload.getStr("clientId"))) {
+        if (!java.util.Objects.equals(clientId, stringOf(payload.get("clientId")))) {
             throw new SaOAuth2Exception("无效 client_id");
         }
-        String status = payload.getStr("status");
+        String status = stringOf(payload.get("status"));
         if (STATUS_PENDING.equals(status)) {
             throw new SaOAuth2Exception("authorization_pending");
         }
         if (STATUS_DENIED.equals(status)) {
-            consume(deviceCode, payload.getStr("userCode"));
+            consume(deviceCode, stringOf(payload.get("userCode")));
             throw new SaOAuth2Exception("access_denied");
         }
         if (STATUS_APPROVED.equals(status)) {
-            consume(deviceCode, payload.getStr("userCode"));
+            consume(deviceCode, stringOf(payload.get("userCode")));
             return payload;
         }
         throw new SaOAuth2Exception("invalid_grant");
@@ -126,31 +124,39 @@ public class DeviceAuthorizationService {
 
     private void consume(String deviceCode, @Nullable String userCode) {
         SaManager.getSaTokenDao().delete(DEVICE_KEY + deviceCode);
-        if (StrUtil.isNotBlank(userCode)) {
+        if (userCode != null && !userCode.isBlank()) {
             SaManager.getSaTokenDao().delete(USER_KEY + normalizeUserCode(userCode));
         }
     }
 
-    private @Nullable JSONObject loadDevice(String deviceCode) {
+    private @Nullable Map<String, Object> loadDevice(String deviceCode) {
         String raw = SaManager.getSaTokenDao().get(DEVICE_KEY + deviceCode);
-        if (StrUtil.isBlank(raw)) {
+        if (raw == null || raw.isBlank()) {
             return null;
         }
-        return JSONUtil.parseObj(raw);
+        return JsonUtils.toMap(raw);
     }
 
-    private long remainingTtl(JSONObject payload) {
-        long created = payload.getLong("createdAt", System.currentTimeMillis());
+    private long remainingTtl(Map<String, Object> payload) {
+        long created = longOf(payload.get("createdAt"), System.currentTimeMillis());
         long elapsed = Math.max(0L, (System.currentTimeMillis() - created) / 1000L);
         return Math.max(1L, properties.getCodeTimeout() - elapsed);
     }
 
     private String resolveVerificationUri() {
-        if (StrUtil.isNotBlank(properties.getVerificationUri())) {
-            return StrUtil.removeSuffix(properties.getVerificationUri().trim(), "/");
+        String configured = properties.getVerificationUri();
+        if (configured != null && !configured.isBlank()) {
+            return stripTrailingSlash(configured.trim());
         }
-        String issuer = StrUtil.removeSuffix(StrUtil.blankToDefault(issuerSupplier.get(), ""), "/");
-        return issuer + "/oauth2/device";
+        String issuer = issuerSupplier.get();
+        return stripTrailingSlash(issuer == null || issuer.isBlank() ? "" : issuer) + "/oauth2/device";
+    }
+
+    private static String stripTrailingSlash(String value) {
+        if (value.endsWith("/")) {
+            return value.substring(0, value.length() - 1);
+        }
+        return value;
     }
 
     private static String randomUserCode() {
@@ -167,6 +173,24 @@ public class DeviceAuthorizationService {
     }
 
     private static String normalizeUserCode(String userCode) {
-        return StrUtil.trim(userCode).toUpperCase(Locale.ROOT);
+        return userCode == null ? "" : userCode.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static @Nullable String stringOf(@Nullable Object value) {
+        return value == null ? null : String.valueOf(value);
+    }
+
+    private static long longOf(@Nullable Object value, long fallback) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        if (value != null) {
+            try {
+                return Long.parseLong(String.valueOf(value));
+            } catch (NumberFormatException ignored) {
+                return fallback;
+            }
+        }
+        return fallback;
     }
 }

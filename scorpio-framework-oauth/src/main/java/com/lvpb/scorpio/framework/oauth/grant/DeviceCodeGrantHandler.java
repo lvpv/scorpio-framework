@@ -6,9 +6,6 @@ import cn.dev33.satoken.oauth2.data.model.AccessTokenModel;
 import cn.dev33.satoken.oauth2.data.model.request.RequestAuthModel;
 import cn.dev33.satoken.oauth2.exception.SaOAuth2Exception;
 import cn.dev33.satoken.oauth2.granttype.handler.SaOAuth2GrantTypeHandlerInterface;
-import cn.hutool.core.util.StrUtil;
-import cn.hutool.json.JSONArray;
-import cn.hutool.json.JSONObject;
 import com.lvpb.scorpio.framework.auth.session.LoginIds;
 import com.lvpb.scorpio.framework.oauth.constant.OauthConstants;
 import com.lvpb.scorpio.framework.oauth.constant.OauthGrantTypes;
@@ -17,7 +14,9 @@ import com.lvpb.scorpio.framework.oauth.session.OauthSessionService;
 import com.lvpb.scorpio.framework.oauth.spi.OauthAuthenticatedUser;
 import com.lvpb.scorpio.framework.oauth.spi.OauthUserAuthenticator;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.NonNull;
 
 /**
@@ -48,9 +47,10 @@ public class DeviceCodeGrantHandler implements SaOAuth2GrantTypeHandlerInterface
 
     @Override
     public AccessTokenModel getAccessToken(SaRequest request, String clientId, List<String> scopes) {
-        String deviceCode = StrUtil.trim(request.getParamNotNull(OauthConstants.Param.DEVICE_CODE));
-        JSONObject approved = deviceAuthorizationService.poll(deviceCode, clientId);
-        Long userId = LoginIds.parseUserId(approved.getStr("loginId"));
+        String deviceCode = trim(request.getParamNotNull(OauthConstants.Param.DEVICE_CODE));
+        Map<String, Object> approved = deviceAuthorizationService.poll(deviceCode, clientId);
+        Object loginIdRaw = approved.get("loginId");
+        Long userId = LoginIds.parseUserId(loginIdRaw == null ? null : String.valueOf(loginIdRaw));
         if (userId == null || userId <= 0L) {
             throw new SaOAuth2Exception("device 授权缺少有效 loginId");
         }
@@ -71,17 +71,24 @@ public class DeviceCodeGrantHandler implements SaOAuth2GrantTypeHandlerInterface
         return at;
     }
 
-    private static List<String> readScopes(JSONObject approved) {
+    private static List<String> readScopes(Map<String, Object> approved) {
         Object raw = approved.get("scopes");
-        if (raw instanceof JSONArray array) {
-            List<String> list = new ArrayList<>(array.size());
-            for (Object item : array) {
-                if (item != null && StrUtil.isNotBlank(String.valueOf(item))) {
-                    list.add(String.valueOf(item));
+        if (raw instanceof Collection<?> collection) {
+            List<String> list = new ArrayList<>(collection.size());
+            for (Object item : collection) {
+                if (item != null) {
+                    String text = String.valueOf(item);
+                    if (!text.isBlank()) {
+                        list.add(text);
+                    }
                 }
             }
             return list;
         }
         return List.of();
+    }
+
+    private static String trim(String value) {
+        return value == null ? null : value.trim();
     }
 }

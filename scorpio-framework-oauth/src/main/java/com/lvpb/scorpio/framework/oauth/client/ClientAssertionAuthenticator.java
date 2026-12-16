@@ -5,14 +5,13 @@ import cn.dev33.satoken.context.model.SaRequest;
 import cn.dev33.satoken.oauth2.SaOAuth2Manager;
 import cn.dev33.satoken.oauth2.data.model.loader.SaClientModel;
 import cn.dev33.satoken.oauth2.exception.SaOAuth2Exception;
-import cn.hutool.core.codec.Base64;
-import cn.hutool.core.util.StrUtil;
-import cn.hutool.crypto.KeyUtil;
-import cn.hutool.jwt.JWT;
-import cn.hutool.jwt.JWTUtil;
-import cn.hutool.jwt.signers.JWTSignerUtil;
 import com.lvpb.scorpio.framework.oauth.constant.OauthConstants;
+import com.lvpb.scorpio.framework.oauth.jwt.OauthRs256Jwt;
+import java.security.KeyFactory;
 import java.security.PublicKey;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.Base64;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -37,25 +36,24 @@ public class ClientAssertionAuthenticator {
      * 若存在 client_assertion 则校验；返回解析出的 client_id（空表示未走本路径）。
      */
     public @Nullable String authenticateIfPresent(SaRequest request) {
-        String assertionType = StrUtil.trim(request.getParam(OauthConstants.Param.CLIENT_ASSERTION_TYPE));
-        String assertion = StrUtil.trim(request.getParam(OauthConstants.Param.CLIENT_ASSERTION));
-        if (StrUtil.isBlank(assertion)) {
+        String assertionType = trim(request.getParam(OauthConstants.Param.CLIENT_ASSERTION_TYPE));
+        String assertion = trim(request.getParam(OauthConstants.Param.CLIENT_ASSERTION));
+        if (assertion == null || assertion.isBlank()) {
             return null;
         }
-        if (StrUtil.isNotBlank(assertionType) && !ASSERTION_TYPE_JWT_BEARER.equals(assertionType)) {
+        if (assertionType != null && !assertionType.isBlank()
+                && !ASSERTION_TYPE_JWT_BEARER.equals(assertionType)) {
             throw new SaOAuth2Exception("不支持的 client_assertion_type");
         }
-        JWT jwt;
-        try {
-            jwt = JWTUtil.parseToken(assertion);
-        } catch (Exception ex) {
+        Map<String, Object> unverified = OauthRs256Jwt.parsePayload(assertion);
+        if (unverified == null) {
             throw new SaOAuth2Exception("无效 client_assertion");
         }
         String clientId = firstNonBlank(
-                stringClaim(jwt, "sub"),
-                stringClaim(jwt, "iss"),
-                StrUtil.trim(request.getParam(OauthConstants.Param.CLIENT_ID)));
-        if (StrUtil.isBlank(clientId)) {
+                stringClaim(unverified, "sub"),
+                stringClaim(unverified, "iss"),
+                trim(request.getParam(OauthConstants.Param.CLIENT_ID)));
+        if (clientId == null || clientId.isBlank()) {
             throw new SaOAuth2Exception("client_assertion 缺少 sub/iss");
         }
         SaClientModel client = SaOAuth2Manager.getDataLoader().getClientModel(clientId);
@@ -66,31 +64,26 @@ public class ClientAssertionAuthenticator {
         if (publicKey == null) {
             throw new SaOAuth2Exception("客户端未配置公钥，无法校验 private_key_jwt");
         }
-        boolean ok;
-        try {
-            ok = jwt.setSigner(JWTSignerUtil.rs256(publicKey)).verify();
-        } catch (Exception ex) {
-            throw new SaOAuth2Exception("client_assertion 验签失败（签名校验异常，请确认公钥为 SPKI / BEGIN PUBLIC KEY）");
-        }
-        if (!ok) {
+        OauthRs256Jwt.Parsed jwt = OauthRs256Jwt.verify(assertion, publicKey);
+        if (jwt == null) {
             throw new SaOAuth2Exception(
                     "client_assertion 验签失败（登记公钥与签发私钥不是一对；请重新保存本页公钥到客户端后再签发）");
         }
-        validateClaims(jwt, clientId);
+        validateClaims(jwt.payload(), clientId);
         SaHolder.getStorage().set(STORAGE_CLIENT_ID, clientId);
         return clientId;
     }
 
-    private static void validateClaims(JWT jwt, String clientId) {
-        String sub = stringClaim(jwt, "sub");
-        String iss = stringClaim(jwt, "iss");
-        if (StrUtil.isNotBlank(sub) && !clientId.equals(sub)) {
+    private static void validateClaims(Map<String, Object> payload, String clientId) {
+        String sub = stringClaim(payload, "sub");
+        String iss = stringClaim(payload, "iss");
+        if (sub != null && !sub.isBlank() && !clientId.equals(sub)) {
             throw new SaOAuth2Exception("client_assertion.sub 与 client_id 不一致");
         }
-        if (StrUtil.isNotBlank(iss) && !clientId.equals(iss)) {
+        if (iss != null && !iss.isBlank() && !clientId.equals(iss)) {
             throw new SaOAuth2Exception("client_assertion.iss 与 client_id 不一致");
         }
-        Object exp = jwt.getPayload("exp");
+        Object exp = payload.get("exp");
         if (exp instanceof Number number) {
             long expSec = number.longValue();
             long nowSec = System.currentTimeMillis() / 1000L;
@@ -107,27 +100,26 @@ public class ClientAssertionAuthenticator {
         if (!(client instanceof ScorpioClientModel scorpio)) {
             return null;
         }
-        String pem = StrUtil.trim(scorpio.getClientPublicKeyPem());
-        if (StrUtil.isBlank(pem)) {
+        String pem = trim(scorpio.getClientPublicKeyPem());
+        if (pem == null || pem.isBlank()) {
             return null;
         }
         try {
-            // 兼容粘贴成字面量 \n 的 PEM
             String normalized = pem
                     .replace("\\r\\n", "\n")
                     .replace("\\n", "\n")
                     .replace("-----BEGIN PUBLIC KEY-----", "")
                     .replace("-----END PUBLIC KEY-----", "")
                     .replaceAll("\\s", "");
-            byte[] der = Base64.decode(normalized);
-            return KeyUtil.generateRSAPublicKey(der);
+            byte[] der = Base64.getDecoder().decode(normalized);
+            return KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(der));
         } catch (Exception ex) {
             throw new SaOAuth2Exception("客户端公钥 PEM 无效");
         }
     }
 
-    private static @Nullable String stringClaim(JWT jwt, String name) {
-        Object value = jwt.getPayload(name);
+    private static @Nullable String stringClaim(Map<String, Object> payload, String name) {
+        Object value = payload.get(name);
         return value == null ? null : String.valueOf(value);
     }
 
@@ -136,10 +128,14 @@ public class ClientAssertionAuthenticator {
             return null;
         }
         for (String value : values) {
-            if (StrUtil.isNotBlank(value)) {
+            if (value != null && !value.isBlank()) {
                 return value;
             }
         }
         return null;
+    }
+
+    private static @Nullable String trim(@Nullable String value) {
+        return value == null ? null : value.trim();
     }
 }
