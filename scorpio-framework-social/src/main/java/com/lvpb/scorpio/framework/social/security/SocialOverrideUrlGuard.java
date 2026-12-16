@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.social.security;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import java.net.InetAddress;
@@ -31,7 +30,7 @@ public final class SocialOverrideUrlGuard {
      * @param resolved 最终选用 URL
      */
     public static void assertSafeOverride(@Nullable String override, @NonNull String resolved) {
-        if (StrUtil.isBlank(override)) {
+        if (override == null || override.isBlank()) {
             return;
         }
         assertSafeUrl(resolved);
@@ -49,11 +48,14 @@ public final class SocialOverrideUrlGuard {
         } catch (URISyntaxException ex) {
             throw bad("社交覆盖 URL 非法");
         }
-        String scheme = StrUtil.nullToEmpty(uri.getScheme()).toLowerCase(Locale.ROOT);
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if (!"https".equals(scheme) && !"http".equals(scheme)) {
             throw bad("社交覆盖 URL 仅支持 http(s)");
         }
-        if (!uri.isAbsolute() || StrUtil.isNotBlank(uri.getRawUserInfo()) || StrUtil.isBlank(uri.getHost())) {
+        if (!uri.isAbsolute()
+                || (uri.getRawUserInfo() != null && !uri.getRawUserInfo().isBlank())
+                || uri.getHost() == null
+                || uri.getHost().isBlank()) {
             throw bad("社交覆盖 URL 禁止 userinfo / 相对地址");
         }
         String host = uri.getHost().toLowerCase(Locale.ROOT);
@@ -86,25 +88,20 @@ public final class SocialOverrideUrlGuard {
         }
         byte[] raw = address.getAddress();
         if (raw.length == 4) {
-            // 169.254.0.0/16 link-local already；云元数据 169.254.169.254
             if (raw[0] == (byte) 169 && raw[1] == (byte) 254) {
                 return true;
             }
-            // 100.64.0.0/10 CGNAT
             if (raw[0] == 100 && (raw[1] & 0xC0) == 64) {
                 return true;
             }
-            // 0.0.0.0/8
             if (raw[0] == 0) {
                 return true;
             }
         }
         if (raw.length == 16) {
-            // ULA fc00::/7
             if ((raw[0] & 0xfe) == 0xfc) {
                 return true;
             }
-            // IPv4-mapped → 再判
             boolean mapped = true;
             for (int i = 0; i < 10; i++) {
                 if (raw[i] != 0) {

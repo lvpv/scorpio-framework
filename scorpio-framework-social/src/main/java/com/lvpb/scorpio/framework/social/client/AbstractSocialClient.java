@@ -1,8 +1,5 @@
 package com.lvpb.scorpio.framework.social.client;
 
-import cn.hutool.core.text.CharPool;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import com.lvpb.scorpio.framework.social.constant.SocialConstants;
@@ -31,7 +28,8 @@ public abstract class AbstractSocialClient implements SocialClient {
      * @return 最终 URL
      */
     protected static @NonNull String urlOrDefault(@Nullable String override, @NonNull String defaults) {
-        String resolved = StrUtil.blankToDefault(StrUtil.trim(override), defaults);
+        String trimmed = override == null ? null : override.trim();
+        String resolved = trimmed == null || trimmed.isEmpty() ? defaults : trimmed;
         SocialOverrideUrlGuard.assertSafeOverride(override, resolved);
         return resolved;
     }
@@ -65,14 +63,14 @@ public abstract class AbstractSocialClient implements SocialClient {
         StringBuilder url = new StringBuilder(authorizeUrl);
         url.append(
                 authorizeUrl.indexOf(SocialConstants.Symbol.QUESTION) >= 0
-                        ? CharPool.AMP
+                        ? SocialConstants.Symbol.AMP
                         : SocialConstants.Symbol.QUESTION);
         appendQuery(url, SocialConstants.Param.CLIENT_ID, enc(config.clientId()), false);
         appendQuery(url, SocialConstants.Param.REDIRECT_URI, enc(config.redirectUri()), true);
         appendQuery(url, SocialConstants.Param.RESPONSE_TYPE, SocialConstants.Param.RESPONSE_TYPE_CODE, true);
-        if (ObjectUtil.isNotNull(extraQuery)) {
+        if (extraQuery != null) {
             for (Map.Entry<String, String> entry : extraQuery.entrySet()) {
-                if (StrUtil.isBlank(entry.getKey()) || ObjectUtil.isNull(entry.getValue())) {
+                if (entry.getKey() == null || entry.getKey().isBlank() || entry.getValue() == null) {
                     continue;
                 }
                 appendQuery(url, entry.getKey(), enc(entry.getValue()), true);
@@ -85,7 +83,7 @@ public abstract class AbstractSocialClient implements SocialClient {
     private static void appendQuery(
             @NonNull StringBuilder url, @NonNull String key, @NonNull String value, boolean leadingAmp) {
         if (leadingAmp) {
-            url.append(CharPool.AMP);
+            url.append(SocialConstants.Symbol.AMP);
         }
         url.append(key).append(SocialConstants.Symbol.EQUALS).append(value);
     }
@@ -98,11 +96,11 @@ public abstract class AbstractSocialClient implements SocialClient {
      */
     @Nullable
     protected static String firstNonBlank(String... values) {
-        if (ObjectUtil.isNull(values)) {
+        if (values == null) {
             return null;
         }
         for (String value : values) {
-            if (StrUtil.isNotBlank(value)) {
+            if (value != null && !value.isBlank()) {
                 return value.trim();
             }
         }
@@ -115,7 +113,7 @@ public abstract class AbstractSocialClient implements SocialClient {
      * @param config 平台配置
      */
     protected static void requireConfig(@NonNull SocialPlatformConfig config) {
-        if (StrUtil.hasBlank(config.clientId(), config.clientSecret(), config.redirectUri())) {
+        if (isBlank(config.clientId()) || isBlank(config.clientSecret()) || isBlank(config.redirectUri())) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "社交平台配置不完整: " + config.platform());
         }
     }
@@ -128,5 +126,9 @@ public abstract class AbstractSocialClient implements SocialClient {
      */
     protected static int httpTimeoutMs(@NonNull SocialPlatformConfig config) {
         return config.httpTimeoutMs();
+    }
+
+    private static boolean isBlank(@Nullable String value) {
+        return value == null || value.isBlank();
     }
 }

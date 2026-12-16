@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.social.model;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import com.lvpb.scorpio.framework.social.constant.SocialConstants;
@@ -39,7 +38,7 @@ public record SocialProfile(
     public static @NonNull SocialProfile fromBody(
             @NonNull SocialPlatform platform, @Nullable Map<String, String> body) {
         String openId = body == null ? null : body.get(SocialConstants.Field.OPEN_ID);
-        if (StrUtil.isBlank(openId)) {
+        if (openId == null || openId.isBlank()) {
             throw new BusinessException(
                     CoreExceptionCode.INVALID_PARAM, SocialConstants.Field.OPEN_ID + " 不能为空");
         }

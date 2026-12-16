@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.social.constant;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import java.util.Locale;
@@ -55,7 +53,7 @@ public enum SocialPlatform {
      * @return 平台枚举
      */
     public static @NonNull SocialPlatform fromCode(@Nullable String raw) {
-        if (StrUtil.isBlank(raw)) {
+        if (raw == null || raw.isBlank()) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "platform 不能为空");
         }
         String normalized = raw.trim().toUpperCase(Locale.ROOT);
@@ -75,7 +73,7 @@ public enum SocialPlatform {
      */
     @Nullable
     public static SocialPlatform tryFromCode(@Nullable String raw) {
-        if (StrUtil.isBlank(raw)) {
+        if (raw == null || raw.isBlank()) {
             return null;
         }
         try {
@@ -92,6 +90,6 @@ public enum SocialPlatform {
      * @return true 支持
      */
     public static boolean supported(@Nullable String raw) {
-        return ObjectUtil.isNotNull(tryFromCode(raw));
+        return tryFromCode(raw) != null;
     }
 }

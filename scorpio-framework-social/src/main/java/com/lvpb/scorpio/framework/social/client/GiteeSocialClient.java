@@ -1,11 +1,5 @@
 package com.lvpb.scorpio.framework.social.client;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
-import cn.hutool.http.HttpRequest;
-import cn.hutool.http.HttpResponse;
-import cn.hutool.json.JSONObject;
-import cn.hutool.json.JSONUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import com.lvpb.scorpio.framework.social.constant.GiteeSocialConstants;
@@ -13,6 +7,8 @@ import com.lvpb.scorpio.framework.social.constant.SocialConstants;
 import com.lvpb.scorpio.framework.social.constant.SocialPlatform;
 import com.lvpb.scorpio.framework.social.model.SocialPlatformConfig;
 import com.lvpb.scorpio.framework.social.model.SocialProfile;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.jspecify.annotations.NonNull;
 
 /**
@@ -37,41 +33,32 @@ public class GiteeSocialClient extends AbstractSocialClient {
     @Override
     public @NonNull SocialProfile exchangeCode(@NonNull SocialPlatformConfig config, @NonNull String code) {
         requireConfig(config);
-        if (StrUtil.isBlank(code)) {
+        if (code == null || code.isBlank()) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "缺少授权码");
         }
         String tokenUrl = urlOrDefault(config.tokenUrl(), GiteeSocialConstants.DEFAULT_TOKEN_URL);
         String userInfoUrl = urlOrDefault(config.userInfoUrl(), GiteeSocialConstants.DEFAULT_USERINFO_URL);
 
-        String tokenResp;
-        try (HttpResponse tokenHttp = HttpRequest.post(tokenUrl)
-                .form(SocialConstants.Param.GRANT_TYPE, SocialConstants.Param.GRANT_TYPE_AUTHORIZATION_CODE)
-                .form(SocialConstants.Param.CODE, code.trim())
-                .form(SocialConstants.Param.CLIENT_ID, config.clientId())
-                .form(SocialConstants.Param.CLIENT_SECRET, config.clientSecret())
-                .form(SocialConstants.Param.REDIRECT_URI, config.redirectUri())
-                .timeout(httpTimeoutMs(config))
-                .execute()) {
-            tokenResp = tokenHttp.body();
-        }
-        JSONObject tokenJson = JSONUtil.parseObj(tokenResp);
-        String accessToken = tokenJson.getStr(SocialConstants.Field.ACCESS_TOKEN);
-        if (StrUtil.isBlank(accessToken)) {
+        Map<String, String> form = new LinkedHashMap<>();
+        form.put(SocialConstants.Param.GRANT_TYPE, SocialConstants.Param.GRANT_TYPE_AUTHORIZATION_CODE);
+        form.put(SocialConstants.Param.CODE, code.trim());
+        form.put(SocialConstants.Param.CLIENT_ID, config.clientId());
+        form.put(SocialConstants.Param.CLIENT_SECRET, config.clientSecret());
+        form.put(SocialConstants.Param.REDIRECT_URI, config.redirectUri());
+        String tokenResp = SocialHttp.postForm(tokenUrl, form, httpTimeoutMs(config));
+        Map<String, Object> tokenJson = SocialHttp.parseObject(tokenResp);
+        String accessToken = SocialHttp.str(tokenJson, SocialConstants.Field.ACCESS_TOKEN);
+        if (accessToken == null || accessToken.isBlank()) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "码云换 token 失败: " + tokenResp);
         }
 
-        String userResp;
-        try (HttpResponse userHttp = HttpRequest.get(userInfoUrl)
-                .form(SocialConstants.Param.ACCESS_TOKEN, accessToken)
-                .timeout(httpTimeoutMs(config))
-                .execute()) {
-            userResp = userHttp.body();
-        }
-        JSONObject userJson = JSONUtil.parseObj(userResp);
+        Map<String, String> query = Map.of(SocialConstants.Param.ACCESS_TOKEN, accessToken);
+        String userResp = SocialHttp.get(userInfoUrl, null, query, httpTimeoutMs(config));
+        Map<String, Object> userJson = SocialHttp.parseObject(userResp);
         String openId = firstNonBlank(
-                stringOf(userJson.get(SocialConstants.Field.ID)),
-                userJson.getStr(SocialConstants.Field.LOGIN));
-        if (StrUtil.isBlank(openId)) {
+                SocialHttp.str(userJson, SocialConstants.Field.ID),
+                SocialHttp.str(userJson, SocialConstants.Field.LOGIN));
+        if (openId == null || openId.isBlank()) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "码云用户信息缺 id: " + userResp);
         }
         return new SocialProfile(
@@ -79,14 +66,9 @@ public class GiteeSocialClient extends AbstractSocialClient {
                 openId,
                 null,
                 firstNonBlank(
-                        userJson.getStr(SocialConstants.Field.NAME),
-                        userJson.getStr(SocialConstants.Field.LOGIN)),
-                userJson.getStr(GiteeSocialConstants.User.AVATAR_URL),
+                        SocialHttp.str(userJson, SocialConstants.Field.NAME),
+                        SocialHttp.str(userJson, SocialConstants.Field.LOGIN)),
+                SocialHttp.str(userJson, GiteeSocialConstants.User.AVATAR_URL),
                 null);
-    }
-
-    @NonNull
-    private static String stringOf(Object value) {
-        return ObjectUtil.isNull(value) ? "" : String.valueOf(value);
     }
 }

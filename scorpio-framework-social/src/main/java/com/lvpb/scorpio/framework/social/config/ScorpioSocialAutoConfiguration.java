@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.social.config;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.auth.session.AuthSession;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.social.client.DingTalkSocialClient;
@@ -123,11 +122,11 @@ public class ScorpioSocialAutoConfiguration implements SmartInitializingSingleto
 
     @Override
     public void afterSingletonsInstantiated() {
-        if (ObjectUtil.isNull(accountStoreProvider.getIfAvailable())) {
+        if (accountStoreProvider.getIfAvailable() == null) {
             throw new FrameworkException(SocialReason.SOCIAL_ACCOUNT_STORE_REQUIRED);
         }
         SocialLoginService service = loginServiceProvider.getIfAvailable();
-        if (ObjectUtil.isNotNull(service)) {
+        if (service != null) {
             log.info("[scorpio][social] 已装配，平台={}", service.platforms());
         } else {
             log.warn("[scorpio][social] SocialAccountStore/AuthSession 未齐，SocialLoginService 未创建");
