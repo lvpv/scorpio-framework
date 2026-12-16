@@ -9,6 +9,7 @@ import com.lvpb.scorpio.framework.excel.spi.ExcelRowError;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -19,46 +20,36 @@ import java.util.Map;
 import java.util.regex.PatternSyntaxException;
 
 /**
- * 导入校验内核（32 号 Q8 七层的 3~7 层——1/2 层表头校验在 FesodStreamReader 前置）。
- *
- * <p><b>层次与依据</b>：必填/正则/长度三层依据 {@link ExcelImportRule}
- * （无规则自动跳过）；字典/日期数字格式两层依据列定义（columnType/dictType——
- * 与规则无关恒生效，字典层在 DictProvider 缺席时降级跳过）。校验失败行
- * 返回行级错误由编排方拦截（不进 handler——ExcelImportHandler 只见有效行）。</p>
+ * 导入行校验。字典列在 {@link ExcelDictProvider} 在场时接受标签或存储值，并把单元格改写成存储值。
  *
  * @author lvpb
  */
 @Slf4j
 public class ExcelValidationKernel {
 
-    /**
-     * 日期格式缺省（与 @ExcelColumn.dateFormat 缺省一致）
-     */
     private static final String DEFAULT_DATE_PATTERN = "yyyy-MM-dd HH:mm:ss";
 
     private final @Nullable ExcelDictProvider dictProvider;
 
     /**
-     * 构造注入。
-     *
-     * @param dictProvider 字典提供者（可空——无注册降级跳过字典层）
+     * @param dictProvider 字典；可空时跳过字典层
      */
     public ExcelValidationKernel(@Nullable ExcelDictProvider dictProvider) {
         this.dictProvider = dictProvider;
     }
 
     /**
-     * 行级校验（层 3 必填/层 4 正则/层 5 字典/层 6 格式/层 7 长度）。
+     * 校验一行。通过的字典列会就地改成存储值。
      *
-     * @param rowIndex 全局行号（错误报告锚——记录 8 全局语义）
-     * @param row      行数据（key=字段名）
-     * @param columns  列定义集（字典/格式层的依据）
-     * @param rules    规则集（必填/正则/长度层的依据——空集只走列定义层）
-     * @return 行级错误清单（空=有效行）
+     * @param rowIndex 全局行号
+     * @param row      行数据（键为字段名，可被改写）
+     * @param columns  列
+     * @param rules    规则；空则只走列定义层
+     * @return 错误；空表示有效行
      */
     public List<ExcelRowError> validateRow(int rowIndex, Map<String, Object> row,
-                                           List<ExcelColumnDefinition> columns,
-                                           List<ExcelImportRule> rules) {
+                                            List<ExcelColumnDefinition> columns,
+                                            List<ExcelImportRule> rules) {
         List<ExcelRowError> errors = new ArrayList<>();
         Map<String, ExcelImportRule> ruleMap = new HashMap<>();
         for (ExcelImportRule rule : rules) {
@@ -66,9 +57,8 @@ public class ExcelValidationKernel {
         }
         for (ExcelColumnDefinition column : columns) {
             Object value = row.get(column.fieldName());
-            String text = ObjectUtil.isNull(value) ? null : String.valueOf(value);
+            String text = cellText(value);
             ExcelImportRule rule = ruleMap.get(column.fieldName());
-            // 层 3 必填
             if (ObjectUtil.isNotNull(rule) && rule.required() && StrUtil.isBlank(text)) {
                 errors.add(new ExcelRowError(rowIndex, column.fieldName(), "必填项为空"));
                 continue;
@@ -76,30 +66,27 @@ public class ExcelValidationKernel {
             if (StrUtil.isBlank(text)) {
                 continue;
             }
-            // 层 4 正则（规则本身非法降级跳过——不炸导入）
             if (ObjectUtil.isNotNull(rule) && StrUtil.isNotBlank(rule.regex())) {
                 try {
                     if (!text.matches(rule.regex())) {
                         errors.add(new ExcelRowError(rowIndex, column.fieldName(), "格式不符"));
                     }
-                } catch (PatternSyntaxException e) {
-                    log.warn("[scorpio][excel] 列 {} 的正则规则非法（{}）——跳过该层校验",
-                            column.fieldName(), rule.regex());
+                } catch (PatternSyntaxException ex) {
+                    log.warn("[scorpio][excel] 列 {} 的正则非法（{}），跳过该层", column.fieldName(), rule.regex());
                 }
             }
-            // 层 5 字典标签/值
-            if (StrUtil.isNotBlank(column.dictType()) && ObjectUtil.isNotNull(dictProvider)) {
-                Map<String, String> labelMap = dictProvider.labelValueMap(column.dictType());
-                if (!labelMap.isEmpty() && !labelMap.containsKey(text)) {
+            if (StrUtil.isNotBlank(column.dictType()) && dictProvider != null) {
+                String stored = storedDictValue(column.dictType(), text);
+                if (stored == null) {
                     errors.add(new ExcelRowError(rowIndex, column.fieldName(), "值不在字典范围内"));
+                } else {
+                    row.put(column.fieldName(), stored);
                 }
             }
-            // 层 6 日期/数字格式
             String formatError = validateFormat(column, value);
             if (StrUtil.isNotBlank(formatError)) {
                 errors.add(new ExcelRowError(rowIndex, column.fieldName(), formatError));
             }
-            // 层 7 长度范围
             if (ObjectUtil.isNotNull(rule) && rule.hasLengthConstraint()) {
                 int length = text.length();
                 boolean tooShort = rule.minLength() > 0 && length < rule.minLength();
@@ -114,8 +101,25 @@ public class ExcelValidationKernel {
     }
 
     /**
-     * 格式层（DATE 列按 dateFormat 可解析；NUMBER 列为数字——Fesod 已解析的原生类型直过）。
+     * 标签命中则返回存储值；已经是存储值则原样返回；字典为空时保持原文；都不是则返回 null。
      */
+    private @Nullable String storedDictValue(String dictType, String text) {
+        if (dictProvider == null) {
+            return text;
+        }
+        Map<String, String> labels = dictProvider.labelValueMap(dictType);
+        if (labels.isEmpty()) {
+            return text;
+        }
+        if (labels.containsKey(text)) {
+            return labels.get(text);
+        }
+        if (labels.containsValue(text)) {
+            return text;
+        }
+        return null;
+    }
+
     private String validateFormat(ExcelColumnDefinition column, Object value) {
         if (ExcelColumnDefinition.TYPE_DATE.equals(column.columnType())) {
             if (value instanceof LocalDateTime) {
@@ -125,7 +129,7 @@ public class ExcelValidationKernel {
             try {
                 LocalDateTime.parse(String.valueOf(value), DateTimeFormatter.ofPattern(pattern));
                 return null;
-            } catch (DateTimeParseException e) {
+            } catch (DateTimeParseException ex) {
                 return "日期格式不符（期望 " + pattern + "）";
             }
         }
@@ -141,9 +145,23 @@ public class ExcelValidationKernel {
         return null;
     }
 
-    /**
-     * 长度范围描述（错误信息可读段）。
-     */
+    private static @Nullable String cellText(@Nullable Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Number number) {
+            try {
+                BigDecimal decimal = value instanceof BigDecimal big ? big : new BigDecimal(number.toString());
+                String plain = decimal.stripTrailingZeros().toPlainString();
+                return plain.isEmpty() ? null : plain;
+            } catch (NumberFormatException ex) {
+                return number.toString();
+            }
+        }
+        String text = String.valueOf(value).trim();
+        return text.isEmpty() ? null : text;
+    }
+
     private String rangeText(ExcelImportRule rule) {
         String lower = rule.minLength() > 0 ? String.valueOf(rule.minLength()) : "0";
         String upper = rule.maxLength() > 0 ? String.valueOf(rule.maxLength()) : "不限";

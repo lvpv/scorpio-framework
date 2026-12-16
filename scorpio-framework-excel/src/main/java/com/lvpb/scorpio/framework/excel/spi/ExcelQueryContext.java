@@ -5,15 +5,17 @@ import org.jspecify.annotations.Nullable;
 import java.util.Map;
 
 /**
- * 动态导出查询上下文（32 号 Q3——数据源的查询入参）。
+ * 任务导出查询上下文。无租户时 {@link #tenantId()} 为 null。
  *
- * @param tenantId  租户（数据源内部必须应用租户隔离——SPI 契约）
- * @param userId    触发用户
- * @param queryParams 查询参数（低代码动态查询协议/明确 DTO——由数据源实现解析）
+ * @param tenantId    租户
+ * @param userId      触发用户
+ * @param taskId      任务号
+ * @param queryParams 提交时的参数快照
  * @author lvpb
  */
 public record ExcelQueryContext(
-        Long tenantId,
+        @Nullable Long tenantId,
         @Nullable Long userId,
+        @Nullable String taskId,
         Map<String, Object> queryParams) {
 }

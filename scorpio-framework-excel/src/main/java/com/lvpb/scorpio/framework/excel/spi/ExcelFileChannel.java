@@ -51,4 +51,13 @@ public interface ExcelFileChannel {
      * @param fileId 文件 ID
      */
     void deleteArtifact(String fileId);
+
+    /**
+     * 能否承接 task 档的源文件与产物。同步占位通道返回 false。
+     *
+     * @return true 可读写任务文件
+     */
+    default boolean supportsTaskArtifacts() {
+        return true;
+    }
 }
