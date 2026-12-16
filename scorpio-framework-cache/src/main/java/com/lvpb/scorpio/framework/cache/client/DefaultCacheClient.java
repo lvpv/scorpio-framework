@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.cache.client;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.cache.definition.CacheDefinition;
 import com.lvpb.scorpio.framework.cache.definition.CacheRegistry;
 import com.lvpb.scorpio.framework.cache.identity.CacheIdentity;
@@ -101,7 +100,7 @@ public class DefaultCacheClient implements CacheClient {
             runtime.recordIdentityPenetration();
             return;
         }
-        boolean nullValue = ObjectUtil.isNull(value);
+        boolean nullValue = value == null;
         if (nullValue && !runtime.definition().cacheNull()) {
             return;
         }
@@ -216,7 +215,7 @@ public class DefaultCacheClient implements CacheClient {
         if (logicalKey.isEmpty()) {
             // 身份缺失穿透（Q4：不缓存直接执行——安全方向）
             runtime.recordIdentityPenetration();
-            return ObjectUtil.isNull(loader) ? null : loader.get();
+            return loader == null ? null : loader.get();
         }
         String entryKey = logicalKey.orElseThrow();
         CacheLookup lookup = safeLookup(runtime, entryKey);
@@ -224,7 +223,7 @@ public class DefaultCacheClient implements CacheClient {
             runtime.recordHit();
             return (T) lookup.value();
         }
-        if (ObjectUtil.isNull(loader)) {
+        if (loader == null) {
             runtime.recordLoaderMiss();
             return null;
         }
@@ -245,7 +244,7 @@ public class DefaultCacheClient implements CacheClient {
 
     private void writeBack(CacheRegistry.CacheRuntime runtime, String entryKey, @Nullable Object value) {
         try {
-            boolean nullValue = ObjectUtil.isNull(value);
+            boolean nullValue = value == null;
             if (nullValue && !runtime.definition().cacheNull()) {
                 return;
             }
@@ -267,7 +266,7 @@ public class DefaultCacheClient implements CacheClient {
     }
 
     private CacheIdentity currentIdentity() {
-        if (ObjectUtil.isNotNull(fixedIdentity)) {
+        if (fixedIdentity != null) {
             return fixedIdentity;
         }
         return identityProvider.resolve();
@@ -285,7 +284,7 @@ public class DefaultCacheClient implements CacheClient {
     }
 
     private void requireRedisson() {
-        if (ObjectUtil.isNull(redisson)) {
+        if (redisson == null) {
             throw new IllegalStateException("KV 直通通道需要 Redisson 底座——请引入 scorpio-framework-cache"
                     + " 且 Redis 在场（受管 LOCAL 模式不提供 KV 通道）");
         }

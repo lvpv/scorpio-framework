@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.cache.config;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.cache.aop.ScorpioCacheAspect;
 import com.lvpb.scorpio.framework.cache.client.CacheClient;
 import com.lvpb.scorpio.framework.cache.client.DefaultCacheClient;
@@ -84,10 +82,10 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
     @Bean("scorpioCacheApplicationCode")
     @ConditionalOnMissingBean(name = "scorpioCacheApplicationCode")
     public String applicationCode() {
-        if (StrUtil.isNotBlank(properties.getApplicationCode())) {
+        if ((properties.getApplicationCode() != null && !properties.getApplicationCode().isBlank())) {
             return properties.getApplicationCode();
         }
-        return StrUtil.isNotBlank(springApplicationName) ? springApplicationName : "scorpio";
+        return (springApplicationName != null && !springApplicationName.isBlank()) ? springApplicationName : "scorpio";
     }
 
     /**
@@ -211,6 +209,10 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
         RedissonClient redisson = applicationContext.getBeanProvider(RedissonClient.class).getIfAvailable();
         CacheRegistry registry = applicationContext.getBean(CacheRegistry.class);
         int preRegistered = preRegisterDefinitions();
+        if (redisson == null) {
+            log.warn("[scorpio][cache] RedissonClient 缺席——REDIS/MULTI 按 fail-open 穿透，"
+                    + "多实例本地缓存可能不一致；需要 Redis 时请引入 redisson 并配置 spring.data.redis");
+        }
         log.info("[scorpio] cache 已装配（Redis 底座: {} | 应用编码: {} | 启动预注册缓存定义: {} 个）",
                 describeTopology(redisson),
                 applicationContext.getBean("scorpioCacheApplicationCode", String.class),
@@ -233,14 +235,14 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
         int count = 0;
         for (String beanName : applicationContext.getBeanDefinitionNames()) {
             Class<?> type = safeBeanType(beanName);
-            if (ObjectUtil.isNull(type) || resolver.classConfigs(type).isEmpty()) {
+            if (type == null || resolver.classConfigs(type).isEmpty()) {
                 continue;
             }
             for (java.lang.reflect.Method method : type.getMethods()) {
                 try {
                     var annotations = resolver.methodAnnotations(method);
-                    if (ObjectUtil.isNull(annotations.cacheable())
-                            && ObjectUtil.isNull(annotations.put())
+                    if (annotations.cacheable() == null
+                            && annotations.put() == null
                             && annotations.evicts().isEmpty()) {
                         continue;
                     }
@@ -267,12 +269,12 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
                                           java.lang.reflect.Method method, Class<?> type,
                                           CacheDefinitionResolver.MethodAnnotations annotations) {
         int count = 0;
-        if (ObjectUtil.isNotNull(annotations.cacheable())) {
+        if (annotations.cacheable() != null) {
             registry.register(resolver.resolve(method, type, annotations.cacheable().cacheName(),
                     annotations.cacheable().scope(), annotations.cacheable().sync()));
             count++;
         }
-        if (ObjectUtil.isNotNull(annotations.put())) {
+        if (annotations.put() != null) {
             registry.register(resolver.resolve(method, type, annotations.put().cacheName(), null, null));
             count++;
         }
@@ -284,7 +286,7 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
     }
 
     private String describeTopology(@Nullable RedissonClient redisson) {
-        if (ObjectUtil.isNull(redisson)) {
+        if (redisson == null) {
             return "缺席（LOCAL 模式可用，REDIS/MULTI 将按 fail-open 穿透，KV 直通明确拒绝）";
         }
         org.redisson.config.Config config = redisson.getConfig();

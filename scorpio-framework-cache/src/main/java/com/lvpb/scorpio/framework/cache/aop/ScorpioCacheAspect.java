@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.cache.aop;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.cache.annotation.ScorpioCacheable;
 import com.lvpb.scorpio.framework.cache.annotation.ScorpioCacheConfig;
 import com.lvpb.scorpio.framework.cache.annotation.ScorpioCacheEvict;
@@ -103,7 +101,7 @@ public class ScorpioCacheAspect implements Ordered {
     public Object around(ProceedingJoinPoint pjp) throws Throwable {
         Method method = resolveMethod(pjp);
         Object[] args = pjp.getArgs();
-        Class<?> targetClass = ObjectUtil.isNotNull(pjp.getTarget())
+        Class<?> targetClass = pjp.getTarget() != null
                 ? pjp.getTarget().getClass()
                 : method.getDeclaringClass();
 
@@ -144,7 +142,7 @@ public class ScorpioCacheAspect implements Ordered {
         CacheRegistry.CacheRuntime runtime = registry.register(definition);
 
         // condition 前置（false 不进缓存体系直接执行）
-        if (StrUtil.isNotBlank(annotation.condition())
+        if ((annotation.condition() != null && !annotation.condition().isBlank())
                 && !evaluateSpel(annotation.condition(), method, args, null)) {
             return pjp.proceed();
         }
@@ -188,11 +186,11 @@ public class ScorpioCacheAspect implements Ordered {
         CacheDefinition definition = definitionResolver.resolve(method, targetClass,
                 annotation.cacheName(), null, null);
         CacheRegistry.CacheRuntime runtime = registry.register(definition);
-        if (StrUtil.isNotBlank(annotation.condition())
+        if ((annotation.condition() != null && !annotation.condition().isBlank())
                 && !evaluateSpel(annotation.condition(), method, args, null)) {
             return;
         }
-        if (StrUtil.isNotBlank(annotation.unless())
+        if ((annotation.unless() != null && !annotation.unless().isBlank())
                 && evaluateSpel(annotation.unless(), method, args, result)) {
             return;
         }
@@ -203,7 +201,7 @@ public class ScorpioCacheAspect implements Ordered {
             return;
         }
         String entryKey = logicalKey.orElseThrow();
-        boolean nullValue = ObjectUtil.isNull(result);
+        boolean nullValue = result == null;
         if (nullValue && !definition.cacheNull()) {
             return;
         }
@@ -215,7 +213,7 @@ public class ScorpioCacheAspect implements Ordered {
 
     private void handleEvict(ScorpioCacheEvict annotation, Method method, Object[] args,
                              Class<?> targetClass) {
-        if (!annotation.allEntries() && StrUtil.isBlank(annotation.key())) {
+        if (!annotation.allEntries() && (annotation.key() == null || annotation.key().isBlank())) {
             // 非法组合（无 key 且未 allEntries）——no-op（宽容语义，拼写错误由类声明校验兜底）
             return;
         }
@@ -239,10 +237,10 @@ public class ScorpioCacheAspect implements Ordered {
 
     private boolean evaluateSpel(String spel, Method method, Object[] args, @Nullable Object result) {
         try {
-            Object[] safeArgs = ObjectUtil.isNull(args) ? new Object[0] : args;
+            Object[] safeArgs = args == null ? new Object[0] : args;
             StandardEvaluationContext context = new MethodBasedEvaluationContext(
                     null, method, safeArgs, parameterNameDiscoverer);
-            if (ObjectUtil.isNotNull(result)) {
+            if (result != null) {
                 context.setVariable("result", result);
             }
             Expression expression = spelParser.parseExpression(spel);
@@ -256,11 +254,11 @@ public class ScorpioCacheAspect implements Ordered {
 
     private void writeBackIfAllowed(CacheRegistry.CacheRuntime runtime, ScorpioCacheable annotation,
                                     Method method, Object[] args, String entryKey, @Nullable Object result) {
-        if (StrUtil.isNotBlank(annotation.unless())
+        if ((annotation.unless() != null && !annotation.unless().isBlank())
                 && evaluateSpel(annotation.unless(), method, args, result)) {
             return;
         }
-        boolean nullValue = ObjectUtil.isNull(result);
+        boolean nullValue = result == null;
         if (nullValue && !runtime.definition().cacheNull()) {
             return;
         }
@@ -286,7 +284,7 @@ public class ScorpioCacheAspect implements Ordered {
 
     private Method resolveMethod(ProceedingJoinPoint pjp) {
         Method declared = ((MethodSignature) pjp.getSignature()).getMethod();
-        Class<?> target = ObjectUtil.isNotNull(pjp.getTarget())
+        Class<?> target = pjp.getTarget() != null
                 ? pjp.getTarget().getClass()
                 : declared.getDeclaringClass();
         return AopUtils.getMostSpecificMethod(declared, target);

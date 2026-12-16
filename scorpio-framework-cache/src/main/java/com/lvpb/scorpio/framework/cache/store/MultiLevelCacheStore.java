@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.cache.store;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.cache.codec.TypedCacheCodec;
 import com.lvpb.scorpio.framework.cache.definition.CacheDefinition;
 import com.lvpb.scorpio.framework.cache.message.CacheInvalidationMessage;
@@ -52,7 +51,7 @@ public class MultiLevelCacheStore implements CacheStore {
         this.l1 = new LocalCacheStore(definition);
         this.l2 = new RedisCacheStore(redisson, mapName, codec, definition);
         this.sourceId = UUID.randomUUID().toString();
-        if (ObjectUtil.isNotNull(redisson)) {
+        if (redisson != null) {
             // 消息通道独立 codec：消息类型编译期固定，CacheMessageCodec 直按消息类型编解码
             //（批 7 集测实证：TypedCacheCodec 的参数化信封 schema 不适配消息形态——
             //  消息字段会被信封 schema 吞掉致广播失效；官方 Jackson3Codec implements
@@ -67,7 +66,7 @@ public class MultiLevelCacheStore implements CacheStore {
                 messageListener = createdTopic.addListener(CacheInvalidationMessage.class,
                         (channelName, message) -> {
                             if (!sourceId.equals(message.sourceId())) {
-                                if (ObjectUtil.isNull(message.key())) {
+                                if (message.key() == null) {
                                     l1.clear();
                                 } else {
                                     l1.evict(message.key());
@@ -120,7 +119,7 @@ public class MultiLevelCacheStore implements CacheStore {
             // P1-22 修复：putIfAbsent 条件回填——此前无条件 put 会用 L2 读到的
             // 旧值覆盖并发 put 刚写入 L1 的新值（publish 自过滤不失效本实例），
             // 本实例此后持续读旧值直至 localTtl 过期
-            l1.putIfAbsent(key, remote.value(), ObjectUtil.isNull(remote.value()));
+            l1.putIfAbsent(key, remote.value(), remote.value() == null);
         }
         return remote;
     }
@@ -167,12 +166,12 @@ public class MultiLevelCacheStore implements CacheStore {
     @Override
     public void close() {
         // 退订（批 8 评审——forge 坑 15"监听器不反注册"免疫：先移除监听再释放）
-        if (ObjectUtil.isNotNull(topic)) {
+        if (topic != null) {
             try {
-                if (ObjectUtil.isNotNull(messageListenerId)) {
+                if (messageListenerId != null) {
                     topic.removeListener(messageListenerId);
                 }
-                if (ObjectUtil.isNotNull(statusListenerId)) {
+                if (statusListenerId != null) {
                     topic.removeListener(statusListenerId);
                 }
             } catch (Exception e) {
@@ -184,7 +183,7 @@ public class MultiLevelCacheStore implements CacheStore {
     }
 
     private void publish(CacheInvalidationMessage message) {
-        if (ObjectUtil.isNull(topic)) {
+        if (topic == null) {
             return;
         }
         try {
