@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.policy.snapshot;
 
-import cn.hutool.core.thread.ThreadFactoryBuilder;
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.policy.config.ScorpioPolicyProperties;
 import com.lvpb.scorpio.framework.policy.model.PolicyOverride;
 import com.lvpb.scorpio.framework.policy.model.PolicyStore;
@@ -98,7 +96,7 @@ public class PolicySnapshot {
                 valid.add(override);
             } catch (Exception e) {
                 throw new IllegalStateException("策略覆盖行校验失败（启动 fail-fast——拒绝带非法策略数据上线）: "
-                        + "path=" + (ObjectUtil.isNull(override) ? "null 行" : override.path())
+                        + "path=" + (override == null ? "null 行" : override.path())
                         + " -> " + e.getMessage(), e);
             }
         }
@@ -117,7 +115,7 @@ public class PolicySnapshot {
             List<PolicyOverride> loaded = loadRows();
             List<PolicyOverride> valid = new ArrayList<>(loaded.size());
             for (PolicyOverride override : loaded) {
-                if (ObjectUtil.isNull(override)) {
+                if (override == null) {
                     log.warn("[scorpio][policy] 覆盖行集含 null 元素已跳过（trigger: {} | Store 实现缺陷）", trigger);
                     continue;
                 }
@@ -150,13 +148,13 @@ public class PolicySnapshot {
      * @param description 变更描述（可空——广播日志观测用）
      */
     public void refresh(@Nullable String description) {
-        reloadQuietly(ObjectUtil.isNull(description) ? "手动刷新" : description);
+        reloadQuietly(description == null ? "手动刷新" : description);
         PolicyRefreshBroadcaster broadcaster = broadcasterProvider.getIfAvailable();
-        if (ObjectUtil.isNotNull(broadcaster)) {
+        if (broadcaster != null) {
             broadcaster.broadcast(description);
         }
         log.info("[scorpio][policy] 策略已刷新（trigger: {} | 覆盖行: {} 条）",
-                ObjectUtil.isNull(description) ? "手动刷新" : description, overrides.get().size());
+                description == null ? "手动刷新" : description, overrides.get().size());
     }
 
     /**
@@ -173,18 +171,18 @@ public class PolicySnapshot {
      */
     public void startCalibration() {
         long intervalSeconds = properties.getRefreshInterval().toSeconds();
-        if (intervalSeconds <= 0 || ObjectUtil.isNotNull(scheduler)) {
+        if (intervalSeconds <= 0 || scheduler != null) {
             return;
         }
         synchronized (this) {
-            if (ObjectUtil.isNotNull(scheduler)) {
+            if (scheduler != null) {
                 return;
             }
-            ScheduledExecutorService created = Executors.newSingleThreadScheduledExecutor(
-                    ThreadFactoryBuilder.create()
-                            .setNamePrefix("scorpio-policy-refresh")
-                            .setDaemon(true)
-                            .build());
+            ScheduledExecutorService created = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "scorpio-policy-refresh");
+                t.setDaemon(true);
+                return t;
+            });
             created.scheduleWithFixedDelay(
                     () -> reloadQuietly("定时校准"),
                     intervalSeconds, intervalSeconds, TimeUnit.SECONDS);
@@ -199,17 +197,17 @@ public class PolicySnapshot {
         synchronized (this) {
             ScheduledExecutorService current = scheduler;
             scheduler = null;
-            if (ObjectUtil.isNotNull(current)) {
+            if (current != null) {
                 current.shutdownNow();
             }
         }
     }
 
     private List<PolicyOverride> loadRows() {
-        if (ObjectUtil.isNull(store)) {
+        if (store == null) {
             return List.of();
         }
         List<PolicyOverride> loaded = store.listOverrides();
-        return ObjectUtil.isNull(loaded) ? List.of() : loaded;
+        return loaded == null ? List.of() : loaded;
     }
 }

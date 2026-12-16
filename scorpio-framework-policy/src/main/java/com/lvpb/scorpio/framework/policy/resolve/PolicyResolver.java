@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.policy.resolve;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.policy.config.ScorpioPolicyProperties;
 import com.lvpb.scorpio.framework.policy.constant.PolicyConstants;
 import com.lvpb.scorpio.framework.policy.model.PolicyOverride;
@@ -89,7 +87,7 @@ public class PolicyResolver {
     public ResolvedPolicy resolve(String normalizedUri, String method,
                                   List<PolicyOverride> overrides) {
         PolicyOverride matched = findBestMatch(normalizedUri, method, overrides);
-        if (ObjectUtil.isNull(matched)) {
+        if (matched == null) {
             return defaultPolicy(normalizedUri);
         }
         return mergePolicy(normalizedUri, matched);
@@ -100,7 +98,7 @@ public class PolicyResolver {
         PolicyOverride best = null;
         int bestRank = RANK_NO_MATCH;
         for (PolicyOverride override : overrides) {
-            if (ObjectUtil.isNull(override)) {
+            if (override == null) {
                 // 防御 Store 返回集含 null 元素（fail-safe 跳过——启动校验外的兜底）
                 continue;
             }
@@ -133,11 +131,10 @@ public class PolicyResolver {
     }
 
     private boolean isAllMethod(@Nullable String overrideMethod) {
-        if (StrUtil.isBlank(overrideMethod)) {
+        if ((overrideMethod == null || overrideMethod.isBlank())) {
             return true;
         }
-        // StrUtil 静态形态：null 安全契约内建（equals 接收者形式会触发 IDEA 可空性告警）
-        return StrUtil.equalsIgnoreCase(PolicyConstants.METHOD_ALL, overrideMethod);
+        return PolicyConstants.METHOD_ALL.equalsIgnoreCase(overrideMethod);
     }
 
     private boolean methodMatches(@Nullable String overrideMethod, String requestMethod) {

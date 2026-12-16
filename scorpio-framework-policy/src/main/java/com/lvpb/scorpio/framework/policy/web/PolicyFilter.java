@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.policy.web;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.policy.model.ResolvedPolicy;
 import com.lvpb.scorpio.framework.policy.resolve.PolicyResolver;
 import com.lvpb.scorpio.framework.policy.snapshot.PolicySnapshot;
@@ -102,9 +101,9 @@ public class PolicyFilter extends OncePerRequestFilter {
     private String normalizeUri(HttpServletRequest request) {
         String requestUri = request.getRequestURI();
         String contextPath = request.getContextPath();
-        if (StrUtil.isNotBlank(contextPath) && requestUri.startsWith(contextPath)) {
+        if ((contextPath != null && !contextPath.isBlank()) && requestUri.startsWith(contextPath)) {
             String stripped = requestUri.substring(contextPath.length());
-            return StrUtil.isEmpty(stripped) ? "/" : stripped;
+            return (stripped == null || stripped.isEmpty()) ? "/" : stripped;
         }
         return requestUri;
     }
