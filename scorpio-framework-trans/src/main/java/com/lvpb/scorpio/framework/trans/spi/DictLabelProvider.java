@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.trans.spi;
 
-import cn.hutool.core.util.ObjectUtil;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
@@ -9,48 +8,51 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 字典翻译数据源 SPI（33 号 Q3——字典场景：值→标签，按 dictType 分组）。
+ * 只读字典标签。无增删改。
  *
- * <p><b>三方法层级</b>：{@link #labelOf} 必实现（业务最小面仅此一个方法
- * ——简单 Provider 三行代码接入）/ {@link #labelsOf} 可覆盖（缺省循环
- * 兜底，有 IN 查询能力时覆盖）/ {@link #allLabels} 可覆盖（excel 模板
- * 下拉/导入校验的衔接锚——Q9-Ext 闭环关键接口）。</p>
+ * <p>运行期只返回启用项。停用项不要放进返回值，框架按未知值策略处理。
+ * 多个 Bean 按 {@code @Order} 升序拼接：同一值先返回非空标签的胜出，
+ * 同一次批查把尚未命中的值分给下一个实现。</p>
  *
- * <p><b>缓存契约</b>：实现方永不感知缓存——框架统一在批查前探测
- * （Q4 第⑦步），{@code labelsOf}/{@code allLabels} 只见 miss 值。</p>
+ * <p>{@link #labelsOf} 是批量正主。只实现 {@link #labelOf}、没有覆盖
+ * {@code labelsOf} 时，装配期告警一次，批查退化为逐条 {@code labelOf}。</p>
  *
- * <p><b>多实例语义</b>（Q1-Ext）：字典数据建议低频变更+共享缓存
- * （cache 模块 Redis 形态全服务共视）——变更时发布
- * {@code DictChangedEvent} 触发整清（字典 Store 写操作内聚发布——能力中心
- * 实现契约；业务 Store 实现可手动发）。</p>
+ * <p>实现方不感知缓存。{@code tenantId} 为 null 表示无租户，不得改写成 1。</p>
  *
  * @author lvpb
  */
 public interface DictLabelProvider {
 
     /**
-     * 单值查询标签（缓存优先——框架批查前已探测，miss 值才到这）。
+     * 单值标签。
      *
      * @param dictType 字典类型
      * @param value    字典值
-     * @return 标签（null=未知值——按 unknown-value-policy 处理）
+     * @param tenantId 租户；null 表示无租户
+     * @return 标签；null 表示未知
      */
     @Nullable
-    String labelOf(String dictType, String value);
+    String labelOf(String dictType, String value, @Nullable Long tenantId);
 
     /**
-     * 批量查询标签（N+1 消除正主——缺省循环调 labelOf，
-     * 有 IN 查询能力时覆盖本方法）。
+     * 批量标签。有批量查询能力时必须覆盖；默认实现逐条调用 {@link #labelOf}。
      *
      * @param dictType 字典类型
-     * @param values   值集（已去重的 miss 值）
-     * @return 值→标签映射（查不到的值不进 Map——按未知值策略处理）
+     * @param values   已去重的值
+     * @param tenantId 租户；null 表示无租户
+     * @return 值到标签；未命中的值不放入
      */
-    default Map<String, String> labelsOf(String dictType, Collection<String> values) {
+    default Map<String, String> labelsOf(String dictType, Collection<String> values, @Nullable Long tenantId) {
         Map<String, String> result = new LinkedHashMap<>();
+        if (values == null || values.isEmpty()) {
+            return result;
+        }
         for (String value : values) {
-            String label = labelOf(dictType, value);
-            if (ObjectUtil.isNotNull(label)) {
+            if (value == null) {
+                continue;
+            }
+            String label = labelOf(dictType, value, tenantId);
+            if (label != null) {
                 result.put(value, label);
             }
         }
@@ -58,23 +60,24 @@ public interface DictLabelProvider {
     }
 
     /**
-     * 全量标签（excel 衔接锚——模板下拉选项/导入校验的 label→value 映射；
-     * 缺省空实现=不支持全量，excel 下拉降级为空列表）。
+     * 全量标签到值，供下拉和导入校验。只含启用项。展示翻译不把标签翻回值。
      *
      * @param dictType 字典类型
-     * @return 标签→值映射（保序——LinkedHashMap 语义由实现方保证）
+     * @param tenantId 租户；null 表示无租户
+     * @return 标签到值；缺省空表
      */
-    default Map<String, String> allLabels(String dictType) {
+    default Map<String, String> allLabels(String dictType, @Nullable Long tenantId) {
         return new LinkedHashMap<>();
     }
 
     /**
-     * 全量标签的 label 列表（下拉选项便捷形态——缺省取 allLabels 键集）。
+     * 下拉标签列表。
      *
      * @param dictType 字典类型
-     * @return 标签列表（有序）
+     * @param tenantId 租户；null 表示无租户
+     * @return 标签，顺序与 {@link #allLabels} 一致
      */
-    default List<String> labelList(String dictType) {
-        return List.copyOf(allLabels(dictType).keySet());
+    default List<String> labelList(String dictType, @Nullable Long tenantId) {
+        return List.copyOf(allLabels(dictType, tenantId).keySet());
     }
 }

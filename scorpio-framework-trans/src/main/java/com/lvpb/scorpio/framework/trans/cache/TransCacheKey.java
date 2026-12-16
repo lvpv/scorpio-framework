@@ -1,53 +1,78 @@
 package com.lvpb.scorpio.framework.trans.cache;
 
+import com.lvpb.scorpio.framework.trans.constant.TransConstants;
+import org.jspecify.annotations.Nullable;
+
 /**
- * 翻译缓存键（33 号 Q5——租户锚内建不靠调用方拼）。
+ * 翻译缓存键。{@code tenantId == null} 走 GLOBAL 段，不得写成租户 1。
  *
- * <p><b>租户语义</b>（评审 P1-5 统一后）：tenantId=null = <b>无租户上下文
- * 穿透态</b>——两实现一致不缓存（CacheClientTransCache 走受管通道 TENANT 档
- * fail-safe 穿透；InProcessTransCache keyOf 返回 null 直接 miss）。
- * 「宁可不缓存不可串数据」——穿透永远指安全方向。</p>
- *
- * @param tenantId    租户（null=穿透态不缓存）
- * @param providerKey Provider 键（"dict" / DisplayNameProvider.type）
- * @param type        字典类型（字典场景 dictType；展示名场景空串）
+ * @param tenantId    租户；null 表示无租户
+ * @param providerKey 字典为 {@link #PROVIDER_DICT}，展示名为其 type
+ * @param type        字典类型；展示名场景为空串
  * @param value       待翻译值
  * @author lvpb
  */
 public record TransCacheKey(
-        @org.jspecify.annotations.Nullable Long tenantId,
+        @Nullable Long tenantId,
         String providerKey,
         String type,
         String value) {
 
     /**
-     * 字典场景的 provider 键（区分展示名场景的 type 值）。
+     * 字典缓存的 provider 键
      */
     public static final String PROVIDER_DICT = "dict";
 
     /**
-     * 字典场景便捷构造。
-     *
-     * @param tenantId 租户（可空）
+     * @param tenantId 租户，可为 null
      * @param dictType 字典类型
-     * @param value    值
-     * @return 键
+     * @param value    字典值
+     * @return 字典键
      */
-    public static TransCacheKey ofDict(@org.jspecify.annotations.Nullable Long tenantId,
-                                       String dictType, String value) {
+    public static TransCacheKey ofDict(@Nullable Long tenantId, String dictType, String value) {
         return new TransCacheKey(tenantId, PROVIDER_DICT, dictType, value);
     }
 
     /**
-     * 展示名场景便捷构造。
-     *
-     * @param tenantId 租户（可空）
-     * @param type     DisplayNameProvider.type
-     * @param value    主键值
-     * @return 键
+     * @param tenantId 租户，可为 null
+     * @param type     展示名类型
+     * @param value    主键
+     * @return 展示名键
      */
-    public static TransCacheKey ofName(@org.jspecify.annotations.Nullable Long tenantId,
-                                       String type, String value) {
+    public static TransCacheKey ofName(@Nullable Long tenantId, String type, String value) {
         return new TransCacheKey(tenantId, type, "", value);
+    }
+
+    /**
+     * @param tenantId 租户；null 得到 {@code global}
+     * @return 租户段
+     */
+    public static String tenantSegment(@Nullable Long tenantId) {
+        if (tenantId == null) {
+            return TransConstants.TENANT_GLOBAL;
+        }
+        return TransConstants.TENANT_KEY_PREFIX + tenantId;
+    }
+
+    /**
+     * @param key 缓存键
+     * @return 字典或展示名缓存名
+     */
+    public static String cacheNameOf(TransCacheKey key) {
+        if (PROVIDER_DICT.equals(key.providerKey())) {
+            return TransConstants.CACHE_NAME_DICT;
+        }
+        return TransConstants.CACHE_NAME_NAME;
+    }
+
+    /**
+     * 业务键。无租户为 {@code global:type:value}，有租户为 {@code t:{id}:type:value}。
+     *
+     * @param key 缓存键
+     * @return 业务键
+     */
+    public static String businessKey(TransCacheKey key) {
+        String type = PROVIDER_DICT.equals(key.providerKey()) ? key.type() : key.providerKey();
+        return tenantSegment(key.tenantId()) + ":" + type + ":" + key.value();
     }
 }

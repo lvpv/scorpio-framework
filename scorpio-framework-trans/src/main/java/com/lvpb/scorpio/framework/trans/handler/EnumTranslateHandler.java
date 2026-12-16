@@ -7,12 +7,9 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 枚举翻译内建 handler（33 号 Q3——不设 SPI：无外部数据源不存在第二实现，
- * 引擎单实现不 SPI 既定判据第四次）。
+ * 枚举翻译。不设 SPI，不特判某个业务枚举。
  *
- * <p><b>label 取值约定</b>（约定优于配置——业务枚举把展示文案写进枚举类自身）：
- * 优先取名为 {@code label}/{@code desc}/{@code text} 的 String 实例字段
- * （反射缓存同 Class 只解析一次），无匹配字段用 {@code name()}。</p>
+ * <p>优先取名为 {@code label}、{@code desc}、{@code text} 的 String 实例字段，否则 {@code name()}。</p>
  *
  * <p><b>链路特性</b>：本地反射零外部依赖——不进批查不进缓存（扫描期直译，
  * TranslationService 内联调用）。</p>

@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.trans.aop;
 
-import com.lvpb.scorpio.framework.trans.annotation.TranslateResult;
 import cn.hutool.core.util.ObjectUtil;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.trans.annotation.TranslateResult;
 import com.lvpb.scorpio.framework.trans.core.TranslationService;
 import lombok.extern.slf4j.Slf4j;
@@ -13,12 +13,7 @@ import org.aspectj.lang.reflect.MethodSignature;
 import java.lang.reflect.Method;
 
 /**
- * 方法级翻译切面（33 号 Q2——@TranslateResult 切返回值）。
- *
- * <p><b>三分派</b>由 {@link TranslationService#translate} 统一处理
- * （单对象/Iterable/PageResult 直接 instanceof——免疫 forge 反射猜
- * getRecords 的坑）。<b>fail-open</b>：切面全兜异常——翻译失败不炸
- * 主查询（Q7 一致哲学），warn 留定位凭据。</p>
+ * {@link TranslateResult} 切面。脱敏失败等 {@link FrameworkException} 原样抛出，不把明文留下。
  *
  * @author lvpb
  */
@@ -29,22 +24,18 @@ public class TranslateResultAspect {
     private final TranslationService translationService;
 
     /**
-     * 构造注入。
-     *
-     * @param translationService 翻译编排门面
+     * @param translationService 翻译门面
      */
     public TranslateResultAspect(TranslationService translationService) {
         this.translationService = translationService;
     }
 
     /**
-     * 环绕切面（切返回值——方法正常返回后翻译）。
-     *
      * @param joinPoint 切点
-     * @return 原返回值（翻译回填发生在原对象上）
-     * @throws Throwable 方法本体的异常原样透传（翻译不吞业务异常）
+     * @return 原返回值（就地回填）
+     * @throws Throwable 业务异常与脱敏失败原样抛出
      */
-    @Around("@annotation(TranslateResult)")
+    @Around("@annotation(com.lvpb.scorpio.framework.trans.annotation.TranslateResult)")
     public Object around(ProceedingJoinPoint joinPoint) throws Throwable {
         Object result = joinPoint.proceed();
         MethodSignature signature = (MethodSignature) joinPoint.getSignature();
@@ -55,10 +46,11 @@ public class TranslateResultAspect {
         }
         try {
             translationService.translate(result);
-        } catch (Exception e) {
-            // fail-open：翻译是展示增强——不炸主查询
+        } catch (FrameworkException ex) {
+            throw ex;
+        } catch (Exception ex) {
             log.warn("[scorpio][trans] 方法返回值翻译失败（不影响主查询）: {}.{}",
-                    method.getDeclaringClass().getSimpleName(), method.getName(), e);
+                    method.getDeclaringClass().getSimpleName(), method.getName(), ex);
         }
         return result;
     }

@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.trans.constant;
 
 /**
- * trans 模块常量（33 号规格——key 空间与协议契约的单一事实源）。
+ * trans 常量。
  *
  * @author lvpb
  */
@@ -13,13 +13,27 @@ public final class TransConstants {
     public static final String CONFIG_PREFIX = "scorpio.trans";
 
     /**
-     * 翻译缓存注册名（Q5——CacheClient 受管通道的编程注册定义名）
+     * 字典标签缓存名。{@code DictChangedEvent} 只清这一份。
      */
-    public static final String CACHE_NAME_LABEL = "scorpio:trans:label";
+    public static final String CACHE_NAME_DICT = "scorpio:trans:dict";
 
     /**
-     * DisplayNameProvider 类型预置约定值（Q3 裁决：常量预置不强制——
-     * 业务起任意名也正常工作，此处仅为降低起名心智成本的参考锚）
+     * 展示名缓存名。字典变更不清这一份。
+     */
+    public static final String CACHE_NAME_NAME = "scorpio:trans:name";
+
+    /**
+     * 无租户时的缓存段。不得写成租户 1。
+     */
+    public static final String TENANT_GLOBAL = "global";
+
+    /**
+     * 有租户时的缓存段前缀（{@code t:{tenantId}}）。
+     */
+    public static final String TENANT_KEY_PREFIX = "t:";
+
+    /**
+     * DisplayNameProvider 类型参考值。业务可以自定名称。
      */
     public static final String TYPE_USER = "user";
     public static final String TYPE_ORG = "org";
@@ -27,13 +41,12 @@ public final class TransConstants {
     public static final String TYPE_FILE = "file";
 
     /**
-     * target 缺省推导后缀（Q2 方案 C——追加形态）
+     * 目标字段后缀
      */
     public static final String TARGET_SUFFIX = "Name";
 
     /**
-     * target 有限剥离规则的后缀（Q2 方案 C——区分大小写精确匹配：
-     * deptId→deptName / orgCode→orgName；Type 不进规则[userType→userName 是错的]）
+     * 源字段可剥离后缀（区分大小写）。{@code Type} 不剥离。
      */
     public static final String STRIP_SUFFIX_ID = "Id";
     public static final String STRIP_SUFFIX_CODE = "Code";
