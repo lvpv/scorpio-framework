@@ -25,6 +25,7 @@
         <module>scorpio-framework-cache</module>
         <module>scorpio-framework-protection</module>
         <module>scorpio-framework-expression</module>
+        <module>scorpio-framework-dynamic</module>
         <module>scorpio-framework-policy</module>
         <module>scorpio-framework-datapermission</module>
         <module>scorpio-framework-mq</module>
