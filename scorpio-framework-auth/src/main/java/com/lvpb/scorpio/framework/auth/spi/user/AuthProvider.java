@@ -1,7 +1,6 @@
 package com.lvpb.scorpio.framework.auth.spi.user;
 
 import java.util.Set;
-import cn.hutool.core.util.ObjectUtil;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -50,7 +49,7 @@ public interface AuthProvider {
      */
     default @Nullable Long findDisableRemainSeconds(@NonNull Long userId, @Nullable String service) {
         AuthUser user = findByUserId(userId);
-        if (ObjectUtil.isNull(user)) {
+        if (user == null) {
             return null;
         }
         return user.isDisabled() ? -1L : null;

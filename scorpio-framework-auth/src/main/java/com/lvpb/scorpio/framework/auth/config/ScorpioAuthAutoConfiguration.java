@@ -51,6 +51,9 @@ public class ScorpioAuthAutoConfiguration implements SmartInitializingSingleton 
                     log.info("[scorpio][auth] SaApiKeyDataLoader → ApiKeyProvider");
                 });
         ensureRedissonSaTokenDao();
+        if (!properties.isGlobalCheck()) {
+            log.warn("[scorpio][auth] globalCheck=false：全局登录过滤器未挂载，未登录请求可能直达业务（仅注解鉴权时生效）");
+        }
         log.info("[scorpio][auth] 已装配（ApiKey={}, IP={}, policy={}, globalCheck={}, permissionSource={}, dao={}）",
                 applicationContext.getBeanNamesForType(ApiKeyProvider.class).length > 0,
                 applicationContext.getBeanNamesForType(IpAccessRuleSource.class).length > 0,

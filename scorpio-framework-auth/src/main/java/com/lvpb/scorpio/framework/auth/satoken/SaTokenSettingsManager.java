@@ -2,8 +2,6 @@ package com.lvpb.scorpio.framework.auth.satoken;
 
 import cn.dev33.satoken.config.SaTokenConfig;
 import cn.dev33.satoken.strategy.SaStrategy;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.config.ScorpioAuthProperties;
 import com.lvpb.scorpio.framework.auth.spi.satoken.AuthConfig;
 import com.lvpb.scorpio.framework.auth.spi.satoken.AuthConfigProvider;
@@ -94,7 +92,7 @@ public class SaTokenSettingsManager {
         applyBootstrap(loadOrNull());
         SaStrategy.instance.setGetSaTokenConfig(() -> active);
         log.info("[scorpio][auth] SaStrategy.getSaTokenConfig 已安装（SPI={}, customizers={}, autoRenew={}）",
-                ObjectUtil.isNotNull(provider.getIfAvailable()),
+                (provider.getIfAvailable()) != null,
                 customizers.stream().count(),
                 active.getAutoRenew());
     }
@@ -138,7 +136,7 @@ public class SaTokenSettingsManager {
      * @param settings 快照
      */
     public void applyBootstrap(@Nullable AuthConfig settings) {
-        if (ObjectUtil.isNull(settings)) {
+        if (settings == null) {
             logApplied("baseline-only");
             return;
         }
@@ -151,7 +149,7 @@ public class SaTokenSettingsManager {
      * @param settings 快照
      */
     public void applyDynamic(@Nullable AuthConfig settings) {
-        if (ObjectUtil.isNull(settings)) {
+        if (settings == null) {
             return;
         }
         applyDynamicFields(active, settings);
@@ -164,7 +162,7 @@ public class SaTokenSettingsManager {
     public AuthConfig current() {
         return new AuthConfig(
                 active.getTokenName(),
-                StrUtil.nullToEmpty(active.getTokenPrefix()),
+                ((active.getTokenPrefix()) == null ? "" : (active.getTokenPrefix())),
                 active.getTimeout(),
                 active.getActiveTimeout(),
                 active.getIsConcurrent(),
@@ -212,59 +210,59 @@ public class SaTokenSettingsManager {
 
     private @Nullable AuthConfig loadOrNull() {
         AuthConfigProvider spi = provider.getIfAvailable();
-        if (ObjectUtil.isNull(spi)) {
+        if (spi == null) {
             return null;
         }
         return spi.load();
     }
 
     private static void applyRestartFields(SaTokenConfig config, AuthConfig settings) {
-        if (StrUtil.isNotBlank(settings.tokenName())) {
+        if ((settings.tokenName() != null && !settings.tokenName().isBlank())) {
             config.setTokenName(settings.tokenName().trim());
         }
-        if (ObjectUtil.isNotNull(settings.tokenPrefix())) {
+        if ((settings.tokenPrefix()) != null) {
             config.setTokenPrefix(settings.tokenPrefix().trim());
         }
     }
 
     private static void applyDynamicFields(SaTokenConfig config, AuthConfig settings) {
-        if (ObjectUtil.isNotNull(settings.timeoutSeconds())) {
+        if ((settings.timeoutSeconds()) != null) {
             config.setTimeout(settings.timeoutSeconds());
         }
-        if (ObjectUtil.isNotNull(settings.activeTimeoutSeconds())) {
+        if ((settings.activeTimeoutSeconds()) != null) {
             config.setActiveTimeout(settings.activeTimeoutSeconds());
         }
-        if (ObjectUtil.isNotNull(settings.concurrent())) {
+        if ((settings.concurrent()) != null) {
             config.setIsConcurrent(settings.concurrent());
         }
-        if (ObjectUtil.isNotNull(settings.share())) {
+        if ((settings.share()) != null) {
             config.setIsShare(settings.share());
         }
-        if (ObjectUtil.isNotNull(settings.maxLoginCount())) {
+        if ((settings.maxLoginCount()) != null) {
             config.setMaxLoginCount(settings.maxLoginCount());
         }
     }
 
     private List<String> pendingRestartFields(@Nullable AuthConfig desired) {
         List<String> pending = new ArrayList<>(2);
-        if (ObjectUtil.isNull(desired)) {
+        if (desired == null) {
             return pending;
         }
         AuthConfig live = current();
-        if (StrUtil.isNotBlank(desired.tokenName())
+        if ((desired.tokenName() != null && !desired.tokenName().isBlank())
                 && !Objects.equals(trimToNull(desired.tokenName()), trimToNull(live.tokenName()))) {
             pending.add(FIELD_TOKEN_NAME);
         }
-        if (ObjectUtil.isNotNull(desired.tokenPrefix())
-                && !Objects.equals(StrUtil.nullToEmpty(desired.tokenPrefix()).trim(),
-                StrUtil.nullToEmpty(live.tokenPrefix()).trim())) {
+        if ((desired.tokenPrefix()) != null
+                && !Objects.equals(((desired.tokenPrefix()) == null ? "" : (desired.tokenPrefix())).trim(),
+                ((live.tokenPrefix()) == null ? "" : (live.tokenPrefix())).trim())) {
             pending.add(FIELD_TOKEN_PREFIX);
         }
         return pending;
     }
 
     private static @Nullable String trimToNull(@Nullable String value) {
-        if (ObjectUtil.isNull(value)) {
+        if (value == null) {
             return null;
         }
         return value.trim();

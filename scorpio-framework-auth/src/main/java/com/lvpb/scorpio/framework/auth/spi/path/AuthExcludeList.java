@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.auth.spi.path;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.auth.config.ScorpioAuthProperties;
 import com.lvpb.scorpio.framework.auth.constant.AuthExcludePaths;
 
@@ -28,7 +27,7 @@ public final class AuthExcludeList {
         if (Boolean.parseBoolean(environment.getProperty("scorpio.web.doc.enabled", "false"))) {
             excludes.addAll(AuthExcludePaths.getDocPaths());
         }
-        if (ObjectUtil.isNotEmpty(properties.getExcludeUrls())) {
+        if (((properties.getExcludeUrls()) != null && !(properties.getExcludeUrls()).isEmpty())) {
             excludes.addAll(properties.getExcludeUrls());
         }
         contributors.orderedStream()

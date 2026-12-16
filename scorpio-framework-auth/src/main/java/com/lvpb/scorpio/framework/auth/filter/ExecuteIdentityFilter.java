@@ -3,8 +3,6 @@ package com.lvpb.scorpio.framework.auth.filter;
 import cn.dev33.satoken.apikey.model.ApiKeyModel;
 import cn.dev33.satoken.apikey.template.SaApiKeyUtil;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.constant.AuthConstant;
 import com.lvpb.scorpio.framework.auth.session.LoginIds;
 import com.lvpb.scorpio.framework.auth.session.SessionKeys;
@@ -56,7 +54,7 @@ public class ExecuteIdentityFilter implements Filter {
 
     private void writeSessionIdentity() {
         Long userId = LoginIds.parseUserId(StpUtil.getLoginId());
-        if (ObjectUtil.isNull(userId)) {
+        if (userId == null) {
             return;
         }
         writeContexts(ActorType.USER, userId, readSessionLong(SessionKeys.TENANT_ID),
@@ -71,11 +69,11 @@ public class ExecuteIdentityFilter implements Filter {
             }
             SaApiKeyUtil.checkApiKey(token);
             ApiKeyModel model = SaApiKeyUtil.getApiKey(token);
-            if (ObjectUtil.isNull(model)) {
+            if (model == null) {
                 return;
             }
             Long userId = LoginIds.parseUserId(model.getLoginId());
-            if (ObjectUtil.isNull(userId)) {
+            if (userId == null) {
                 return;
             }
             Object actorExtra = model.getExtraData() == null
@@ -98,7 +96,7 @@ public class ExecuteIdentityFilter implements Filter {
             identity.actorUserId(userId);
         }
         ExecutionIdentityContext.set(identity.build());
-        if (ObjectUtil.isNotNull(tenantId)) {
+        if (tenantId != null) {
             TenantContext.setTenantId(tenantId);
         }
         UserContext.set(UserInfo.builder()
@@ -111,7 +109,7 @@ public class ExecuteIdentityFilter implements Filter {
     private Long readSessionLong(String key) {
         try {
             Object value = StpUtil.getTokenSession().get(key);
-            if (ObjectUtil.isNull(value)) {
+            if (value == null) {
                 return null;
             }
             if (value instanceof Number number) {
@@ -126,7 +124,7 @@ public class ExecuteIdentityFilter implements Filter {
     private String readSessionString(String key) {
         try {
             Object value = StpUtil.getTokenSession().get(key);
-            return  StrUtil.toStringOrNull(value);
+            return value == null ? null : String.valueOf(value);
         } catch (Exception e) {
             return null;
         }

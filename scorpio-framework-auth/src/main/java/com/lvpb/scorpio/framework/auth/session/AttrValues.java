@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.auth.session;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -27,7 +25,7 @@ public final class AttrValues {
      */
     @Nullable
     public static Long asLong(@Nullable Object value, @NonNull String key) {
-        if (ObjectUtil.isNull(value)) {
+        if (value == null) {
             return null;
         }
         if (value instanceof Number number) {
@@ -45,12 +43,12 @@ public final class AttrValues {
      */
     @Nullable
     public static String asString(@Nullable Object value, @NonNull String key) {
-        if (ObjectUtil.isNull(value)) {
+        if (value == null) {
             return null;
         }
         if (value instanceof String text) {
-            String trimmed = StrUtil.trim(text);
-            return StrUtil.isBlank(trimmed) ? null : trimmed;
+            String trimmed = (text == null ? null : (text).trim());
+            return (trimmed == null || trimmed.isBlank()) ? null : trimmed;
         }
         throw typeMismatch(key, String.class, value);
     }
@@ -63,7 +61,7 @@ public final class AttrValues {
      * @return 布尔值
      */
     public static boolean asBoolean(@Nullable Object value, @NonNull String key) {
-        if (ObjectUtil.isNull(value)) {
+        if (value == null) {
             return false;
         }
         if (value instanceof Boolean flag) {

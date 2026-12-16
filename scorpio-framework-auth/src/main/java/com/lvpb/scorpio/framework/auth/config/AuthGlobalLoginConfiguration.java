@@ -6,8 +6,6 @@ import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.filter.SaServletFilter;
 import cn.dev33.satoken.router.SaRouter;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.constant.AuthConstant;
 import com.lvpb.scorpio.framework.auth.constant.AuthFilterOrders;
 import com.lvpb.scorpio.framework.auth.spi.apikey.ApiKeyProvider;
@@ -60,7 +58,7 @@ public class AuthGlobalLoginConfiguration {
             Environment environment) {
         List<String> excludes = AuthExcludeList.build(properties, contributors, environment);
         PolicyAuthDecider policyDecider = policyDeciderProvider.getIfAvailable();
-        boolean apiKeyEnabled = ObjectUtil.isNotNull(apiKeyProvider.getIfAvailable());
+        boolean apiKeyEnabled = (apiKeyProvider.getIfAvailable()) != null;
         SaServletFilter filter = new SaServletFilter()
                 .addInclude("/**")
                 .setExcludeList(excludes)
@@ -71,7 +69,7 @@ public class AuthGlobalLoginConfiguration {
                                     SaHolder.getRequest().getRequestPath())) {
                                 return;
                             }
-                            if (ObjectUtil.isNotNull(policyDecider) && policyDecider.skipAuth()) {
+                            if (policyDecider != null && policyDecider.skipAuth()) {
                                 return;
                             }
                             if (apiKeyEnabled) {
@@ -102,7 +100,9 @@ public class AuthGlobalLoginConfiguration {
             SaHolder.getResponse().setStatus(HttpStatus.UNAUTHORIZED.value());
             return JsonUtils.toJson(ActionResult.error(
                     CoreExceptionCode.TOKEN_INVALID.code(),
-                    StrUtil.blankToDefault(ex.getMessage(), CoreExceptionCode.TOKEN_INVALID.message())));
+                    ex.getMessage() == null || ex.getMessage().isBlank()
+                            ? CoreExceptionCode.TOKEN_INVALID.message()
+                            : ex.getMessage()));
         }
         SaHolder.getResponse().setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
         return JsonUtils.toJson(ActionResult.error(CoreExceptionCode.INTERNAL_ERROR));

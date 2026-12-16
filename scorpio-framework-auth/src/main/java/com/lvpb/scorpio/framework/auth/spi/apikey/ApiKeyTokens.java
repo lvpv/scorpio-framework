@@ -1,7 +1,6 @@
 package com.lvpb.scorpio.framework.auth.spi.apikey;
 
 import cn.dev33.satoken.apikey.SaApiKeyManager;
-import cn.hutool.core.util.StrUtil;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,11 +28,11 @@ public final class ApiKeyTokens {
      * <p>前缀为空时无法与会话 token 区分，返回 {@code false}（勿对所有请求做 ApiKey 校验）。</p>
      */
     public static boolean looksLikeApiKey(@Nullable String token) {
-        if (StrUtil.isBlank(token)) {
+        if ((token == null || token.isBlank())) {
             return false;
         }
         String prefix = configuredPrefix();
-        if (StrUtil.isBlank(prefix)) {
+        if ((prefix == null || prefix.isBlank())) {
             return false;
         }
         return token.startsWith(prefix);

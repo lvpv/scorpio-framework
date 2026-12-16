@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.auth.event;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.event.DomainEvent;
 import com.lvpb.scorpio.framework.core.event.EventBus;
 import lombok.extern.slf4j.Slf4j;
@@ -22,15 +21,15 @@ public final class AuthDomainEventPublisher {
             @Nullable ObjectProvider<EventBus> eventBusProvider,
             @Nullable ApplicationEventPublisher springPublisher,
             @Nullable DomainEvent event) {
-        if (ObjectUtil.isNull(event)) {
+        if (event == null) {
             return;
         }
-        EventBus bus = ObjectUtil.isNull(eventBusProvider) ? null : eventBusProvider.getIfAvailable();
-        if (ObjectUtil.isNotNull(bus)) {
+        EventBus bus = eventBusProvider == null ? null : eventBusProvider.getIfAvailable();
+        if (bus != null) {
             bus.publish(event);
             return;
         }
-        if (ObjectUtil.isNotNull(springPublisher)) {
+        if (springPublisher != null) {
             springPublisher.publishEvent(event);
             return;
         }
