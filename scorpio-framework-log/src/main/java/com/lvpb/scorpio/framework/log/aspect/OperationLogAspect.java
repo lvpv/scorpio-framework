@@ -1,8 +1,5 @@
 package com.lvpb.scorpio.framework.log.aspect;
 
-import cn.hutool.core.util.ArrayUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.context.TraceContext;
 import com.lvpb.scorpio.framework.core.context.UserContext;
 import com.lvpb.scorpio.framework.core.context.UserInfo;
@@ -14,7 +11,6 @@ import com.lvpb.scorpio.framework.log.context.AuditContext;
 import com.lvpb.scorpio.framework.log.delivery.LogDeliveryRouter;
 import com.lvpb.scorpio.framework.log.mask.LogMasker;
 import com.lvpb.scorpio.framework.log.model.OperationLogEntry;
-import jakarta.servlet.http.HttpServletRequest;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
@@ -23,8 +19,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
@@ -63,6 +57,8 @@ public class OperationLogAspect {
      */
     private final LogDeliveryRouter router;
 
+    private final LogRequestSupport requestSupport;
+
     /**
      * 独立事务投递模板（P1-30——businessError 非空时兜底；null=无事务管理器部署）
      */
@@ -73,14 +69,17 @@ public class OperationLogAspect {
      *
      * @param properties 配置面
      * @param router     投递路由器
+     * @param requestSupport 请求采集（无 web 时为 NOOP）
      */
     public OperationLogAspect(ScorpioLogProperties properties, LogDeliveryRouter router,
+                               LogRequestSupport requestSupport,
                                @Nullable PlatformTransactionManager transactionManager) {
         this.properties = properties;
         this.router = router;
+        this.requestSupport = requestSupport;
         // P1-30：业务异常态的审计投递走 REQUIRES_NEW 独立事务——
         // 否则 SYNC 直写/RELIABLE 账本均随注定回滚的业务事务一起蒸发
-        if (ObjectUtil.isNotNull(transactionManager)) {
+        if (transactionManager != null) {
             TransactionTemplate template = new TransactionTemplate(transactionManager);
             template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
             this.standaloneDelivery = template;
@@ -120,13 +119,11 @@ public class OperationLogAspect {
     }
 
     private Object proceedAndLog(ProceedingJoinPoint joinPoint, OperationLog annotation) throws Throwable {
-        HttpServletRequest request = currentRequest();
-        if (ObjectUtil.isNotNull(request) && excluded(request.getRequestURI())) {
+        if (requestSupport.excluded(properties.getOperation().getExcludePaths())) {
             return joinPoint.proceed();
         }
         long start = System.currentTimeMillis();
-        LogRequestCollector.Collected collected =
-                ObjectUtil.isNotNull(request) ? LogRequestCollector.collect(request) : null;
+        LogRequestCollector.Collected collected = requestSupport.collect();
         Object result = null;
         Throwable businessError = null;
         try {
@@ -151,8 +148,8 @@ public class OperationLogAspect {
             // P1-30 修复：业务异常态走 REQUIRES_NEW 独立事务投递——finally 里的
             // 审计若随注定回滚的业务事务走（SYNC 直写同连接/RELIABLE 账本同事务），
             // 失败操作的审计将全部蒸发（与"异常/成功两态均落日志"契约相悖）
-            if (ObjectUtil.isNotNull(businessError) && isTxActive()) {
-                if (ObjectUtil.isNotNull(standaloneDelivery)) {
+            if ((businessError) != null && isTxActive()) {
+                if ((standaloneDelivery) != null) {
                     standaloneDelivery.executeWithoutResult(
                             status -> router.route(annotation.delivery()).deliver(entry));
                 } else {
@@ -162,7 +159,7 @@ public class OperationLogAspect {
                 router.route(annotation.delivery()).deliver(entry);
             }
         } catch (RuntimeException e) {
-            if (ObjectUtil.isNotNull(businessError)) {
+            if ((businessError) != null) {
                 businessError.addSuppressed(e);
             } else {
                 throw e;
@@ -187,34 +184,34 @@ public class OperationLogAspect {
         AuditContext.Snapshot snapshot = AuditContext.current();
         return new OperationLogEntry(
                 null,
-                ObjectUtil.isNotNull(user) ? user.getTenantId() : null,
-                ObjectUtil.isNotNull(user) ? user.getUserId() : null,
-                ObjectUtil.isNotNull(user) ? user.getUsername() : null,
-                ObjectUtil.isNotNull(user) ? user.getRealName() : null,
+                (user) != null ? user.getTenantId() : null,
+                (user) != null ? user.getUserId() : null,
+                (user) != null ? user.getUsername() : null,
+                (user) != null ? user.getRealName() : null,
                 annotation.module(),
                 annotation.type().name(),
                 // operationContent（AuditContext 第四位）设置时覆盖注解 desc——36 号卡 5.9 补充位语义
                 resolveDesc(annotation, snapshot),
-                ObjectUtil.isNotNull(collected) ? StrUtil.emptyToNull(collected.pagePath()) : null,
-                ObjectUtil.isNotNull(collected) ? StrUtil.emptyToNull(collected.pageTitle()) : null,
+                collected != null ? emptyToNull(collected.pagePath()) : null,
+                collected != null ? emptyToNull(collected.pageTitle()) : null,
                 null,
-                StrUtil.nullToEmpty(TraceContext.getTraceId()).isEmpty() ? null : TraceContext.getTraceId(),
-                ObjectUtil.isNotNull(collected) ? collected.method() : null,
-                ObjectUtil.isNotNull(collected) ? collected.uri() : null,
+                blankToNull(TraceContext.getTraceId()),
+                collected != null ? collected.method() : null,
+                collected != null ? collected.uri() : null,
                 annotation.recordRequest() ? renderArgs(joinPoint.getArgs()) : null,
-                annotation.recordResponse() && ObjectUtil.isNull(businessError)
+                annotation.recordResponse() && businessError == null
                         ? LogMasker.mask(result, properties) : null,
-                annotation.recordDiff() && ObjectUtil.isNotNull(snapshot) ? snapshot.beforeData() : null,
-                annotation.recordDiff() && ObjectUtil.isNotNull(snapshot) ? snapshot.afterData() : null,
-                annotation.recordDiff() && ObjectUtil.isNotNull(snapshot) ? snapshot.diffData() : null,
-                ObjectUtil.isNull(businessError),
-                ObjectUtil.isNotNull(businessError) ? errorCode(businessError) : null,
-                ObjectUtil.isNotNull(businessError) ? truncate(businessError.getMessage()) : null,
-                ObjectUtil.isNotNull(collected) ? StrUtil.emptyToNull(collected.clientIp()) : null,
-                ObjectUtil.isNotNull(collected)
+                annotation.recordDiff() && snapshot != null ? snapshot.beforeData() : null,
+                annotation.recordDiff() && snapshot != null ? snapshot.afterData() : null,
+                annotation.recordDiff() && snapshot != null ? snapshot.diffData() : null,
+                businessError == null,
+                businessError != null ? errorCode(businessError) : null,
+                businessError != null ? truncate(businessError.getMessage()) : null,
+                collected != null ? emptyToNull(collected.clientIp()) : null,
+                collected != null
                         ? LogRequestCollector.locate(collected.clientIp()) : null,
-                ObjectUtil.isNotNull(collected) ? StrUtil.emptyToNull(collected.userAgent()) : null,
-                ObjectUtil.isNotNull(collected) ? StrUtil.emptyToNull(collected.clientCode()) : null,
+                collected != null ? emptyToNull(collected.userAgent()) : null,
+                collected != null ? emptyToNull(collected.clientCode()) : null,
                 System.currentTimeMillis() - start,
                 LocalDateTime.now());
     }
@@ -228,14 +225,15 @@ public class OperationLogAspect {
      * ——业务自由文本补充位，36 号卡 5.9；两者皆空返回 null）。
      */
     private String resolveDesc(OperationLog annotation, AuditContext.@Nullable Snapshot snapshot) {
-        if (ObjectUtil.isNotNull(snapshot) && StrUtil.isNotBlank(snapshot.operationContent())) {
+        if (snapshot != null && snapshot.operationContent() != null
+                && !snapshot.operationContent().isBlank()) {
             return snapshot.operationContent();
         }
-        return StrUtil.blankToDefault(annotation.desc(), null);
+        return blankToNull(annotation.desc());
     }
 
     private String renderArgs(Object[] args) {
-        if (ArrayUtil.isEmpty(args)) {
+        if (args == null || args.length == 0) {
             return null;
         }
         if (args.length == 1) {
@@ -248,9 +246,6 @@ public class OperationLogAspect {
         return LogMasker.mask(params, properties);
     }
 
-    /**
-     * 错误码采集（BaseException 取业务码 / 其他取异常类名）。
-     */
     private String errorCode(Throwable error) {
         if (error instanceof BaseException baseException) {
             return String.valueOf(baseException.getCode());
@@ -258,11 +253,8 @@ public class OperationLogAspect {
         return error.getClass().getSimpleName();
     }
 
-    /**
-     * 错误消息截断（与脱敏快照同截断限——错误消息可能携带长栈信息）。
-     */
     private String truncate(@Nullable String message) {
-        if (ObjectUtil.isNull(message)) {
+        if (message == null) {
             return null;
         }
         return message.length() <= properties.getMask().getMaxTextLength()
@@ -270,26 +262,11 @@ public class OperationLogAspect {
                 : message.substring(0, properties.getMask().getMaxTextLength()) + LogConstants.TRUNCATED_SUFFIX;
     }
 
-    /**
-     * 排除路径判定（前缀匹配——验证码/健康检查等高频低值接口不产日志）。
-     */
-    private boolean excluded(String uri) {
-        for (String path : properties.getOperation().getExcludePaths()) {
-            if (uri.startsWith(path)) {
-                return true;
-            }
-        }
-        return false;
+    private static @Nullable String emptyToNull(@Nullable String value) {
+        return value == null || value.isEmpty() ? null : value;
     }
 
-    /**
-     * 当前请求（非请求线程返回 null——Job/MQ 触发的 Service 方法六件缺席）。
-     */
-    private @Nullable HttpServletRequest currentRequest() {
-        if (RequestContextHolder.getRequestAttributes()
-                instanceof ServletRequestAttributes attributes) {
-            return attributes.getRequest();
-        }
-        return null;
+    private static @Nullable String blankToNull(@Nullable String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 }

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.lvpb.scorpio.framework.log.annotation.LogDeliveryMode;
 import com.lvpb.scorpio.framework.log.config.ScorpioLogProperties;
 import com.lvpb.scorpio.framework.log.delivery.LogDelivery;
+import com.lvpb.scorpio.framework.log.aspect.LogRequestSupport;
 import com.lvpb.scorpio.framework.log.delivery.LogDeliveryRouter;
 import com.lvpb.scorpio.framework.log.delivery.SyncDelivery;
 import com.lvpb.scorpio.framework.log.model.LoginLogEntry;
@@ -33,7 +34,7 @@ class LogServiceContractTest {
         props.getSecurity().setEnabled(false);
         props.getSecurity().setDelivery("SYNC");
         props.getOperation().setDefaultDelivery("SYNC");
-        LogService service = new LogService(props, router(props, store));
+        LogService service = new LogService(props, router(props, store), LogRequestSupport.NOOP);
 
         service.recordSecurity(
                 SecurityEventType.RATE_LIMITED, Severity.WARN, "/api", "reject", "REJECTED", "burst");
@@ -47,7 +48,7 @@ class LogServiceContractTest {
         props.getSecurity().setEnabled(true);
         props.getSecurity().setDelivery("SYNC");
         props.getOperation().setDefaultDelivery("SYNC");
-        LogService service = new LogService(props, router(props, store));
+        LogService service = new LogService(props, router(props, store), LogRequestSupport.NOOP);
 
         service.recordSecurity(
                 SecurityEventType.RATE_LIMITED, Severity.WARN, "/api", "reject", "REJECTED", "burst");
