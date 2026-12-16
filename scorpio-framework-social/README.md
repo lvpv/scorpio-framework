@@ -1,6 +1,6 @@
 # scorpio-framework-social
 
-外部 IdP 社交登录机制（**不是**本系统 OAuth2 Server）。无 JustAuth。
+外部 IdP 社交登录机制（**不是**本系统 OAuth2 Server）。无 JustAuth；HTTP 用 JDK `HttpClient`，JSON 用 core `JsonUtils`。
 
 ## 能力
 

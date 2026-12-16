@@ -29,6 +29,9 @@ public final class SocialConstants {
         /** {@code ?} */
         public static final char QUESTION = '?';
 
+        /** {@code &} */
+        public static final char AMP = '&';
+
         /** {@code =} */
         public static final char EQUALS = '=';
 
@@ -60,6 +63,7 @@ public final class SocialConstants {
 
         public static final String CONTENT_TYPE = "Content-Type";
         public static final String APPLICATION_JSON = "application/json";
+        public static final String APPLICATION_FORM = "application/x-www-form-urlencoded";
 
         private Header() {
         }

@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.social.service;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.social.constant.SocialPlatform;
 import com.lvpb.scorpio.framework.social.exception.SocialReason;
@@ -29,7 +28,7 @@ public class SocialClientRegistry {
     public SocialClientRegistry(@NonNull List<SocialClient> socialClients) {
         for (SocialClient client : socialClients) {
             SocialPlatform platform = client.platform();
-            if (ObjectUtil.isNull(platform)) {
+            if (platform == null) {
                 continue;
             }
             if (clients.containsKey(platform)) {
@@ -47,7 +46,7 @@ public class SocialClientRegistry {
      */
     public @NonNull SocialClient require(@NonNull SocialPlatform platform) {
         SocialClient client = clients.get(platform);
-        if (ObjectUtil.isNull(client)) {
+        if (client == null) {
             throw new FrameworkException(SocialReason.SOCIAL_CLIENT_NOT_FOUND);
         }
         return client;

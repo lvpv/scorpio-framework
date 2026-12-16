@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.social.config;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.social.config.ScorpioSocialProperties.Platform;
 import com.lvpb.scorpio.framework.social.constant.SocialConstants;
 import com.lvpb.scorpio.framework.social.constant.SocialPlatform;
@@ -39,11 +37,14 @@ public class PropertiesSocialPlatformConfigSource implements SocialPlatformConfi
     @Override
     public @Nullable SocialPlatformConfig getConfig(@NonNull SocialPlatform platform) {
         Map<SocialPlatform, Platform> map = properties.getPlatforms();
-        if (ObjectUtil.isNull(map) || map.isEmpty()) {
+        if (map == null || map.isEmpty()) {
             return null;
         }
         Platform row = map.get(platform);
-        if (ObjectUtil.isNull(row) || StrUtil.hasBlank(row.getClientId(), row.getClientSecret(), row.getRedirectUri())) {
+        if (row == null
+                || isBlank(row.getClientId())
+                || isBlank(row.getClientSecret())
+                || isBlank(row.getRedirectUri())) {
             return null;
         }
         return new SocialPlatformConfig(
@@ -51,9 +52,9 @@ public class PropertiesSocialPlatformConfigSource implements SocialPlatformConfi
                 row.getClientId().trim(),
                 row.getClientSecret().trim(),
                 row.getRedirectUri().trim(),
-                StrUtil.trim(row.getAuthorizeUrl()),
-                StrUtil.trim(row.getTokenUrl()),
-                StrUtil.trim(row.getUserInfoUrl()),
+                trimToNull(row.getAuthorizeUrl()),
+                trimToNull(row.getTokenUrl()),
+                trimToNull(row.getUserInfoUrl()),
                 resolveHttpTimeoutMs(row));
     }
 
@@ -62,10 +63,23 @@ public class PropertiesSocialPlatformConfigSource implements SocialPlatformConfi
      */
     private int resolveHttpTimeoutMs(@NonNull Platform row) {
         Integer platformTimeout = row.getHttpTimeoutMs();
-        if (ObjectUtil.isNotNull(platformTimeout) && platformTimeout > 0) {
+        if (platformTimeout != null && platformTimeout > 0) {
             return platformTimeout;
         }
         int global = properties.getHttpTimeoutMs();
         return global > 0 ? global : SocialConstants.HTTP_TIMEOUT_MS;
+    }
+
+    private static boolean isBlank(@Nullable String value) {
+        return value == null || value.isBlank();
+    }
+
+    @Nullable
+    private static String trimToNull(@Nullable String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

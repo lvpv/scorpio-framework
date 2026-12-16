@@ -2,8 +2,6 @@ package com.lvpb.scorpio.framework.social.service;
 
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.util.SaFoxUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.enums.ClientType;
 import com.lvpb.scorpio.framework.auth.session.AuthSession;
 import com.lvpb.scorpio.framework.auth.session.SessionLoginRequest;
@@ -25,6 +23,7 @@ import com.lvpb.scorpio.framework.social.spi.SocialClient;
 import com.lvpb.scorpio.framework.social.spi.SocialPlatformConfigSource;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
@@ -180,11 +179,11 @@ public class SocialLoginService {
      * @return 绑定用户
      */
     public @NonNull SocialBoundUser requireBound(@NonNull SocialPlatform platform, @NonNull String openId) {
-        if (StrUtil.isBlank(openId)) {
+        if (openId == null || openId.isBlank()) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "openId 不能为空");
         }
         SocialBoundUser bound = accountStore.findBound(platform, openId.trim());
-        if (ObjectUtil.isNull(bound)) {
+        if (bound == null) {
             throw new BusinessException(CoreExceptionCode.UNAUTHORIZED, "社交账号未绑定用户");
         }
         return bound;
@@ -220,12 +219,12 @@ public class SocialLoginService {
      * @param openId   平台用户 ID
      */
     public void unbind(@NonNull Long userId, @NonNull SocialPlatform platform, @NonNull String openId) {
-        if (ObjectUtil.isNull(userId) || StrUtil.isBlank(openId)) {
+        if (userId == null || openId == null || openId.isBlank()) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "userId/openId 不能为空");
         }
         String trimmed = openId.trim();
         SocialBoundUser bound = accountStore.findBound(platform, trimmed);
-        if (ObjectUtil.isNull(bound) || !userId.equals(bound.userId())) {
+        if (bound == null || !userId.equals(bound.userId())) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "未找到可解绑的社交账号");
         }
         accountStore.unbind(userId, platform, trimmed);
@@ -246,7 +245,7 @@ public class SocialLoginService {
             @Nullable String state,
             @Nullable SocialLoginOptions options) {
         SocialCallbackResult result = complete(platform, code, state);
-        if (!result.bound() || ObjectUtil.isNull(result.boundUser())) {
+        if (!result.bound() || result.boundUser() == null) {
             throw new BusinessException(CoreExceptionCode.UNAUTHORIZED, "社交账号未绑定用户");
         }
         return loginBound(result.boundUser(), options);
@@ -267,12 +266,12 @@ public class SocialLoginService {
 
     private @NonNull SessionToken loginBound(
             @NonNull SocialBoundUser bound, @Nullable SocialLoginOptions options) {
-        SocialLoginOptions opts = ObjectUtil.defaultIfNull(options, SocialLoginOptions.empty());
+        SocialLoginOptions opts = options == null ? SocialLoginOptions.empty() : options;
         return authSession.login(new SessionLoginRequest(
                 bound.userId(),
                 opts.tenantId(),
                 opts.clientId(),
-                ObjectUtil.defaultIfNull(opts.device(), ClientType.ADMIN_WEB),
+                Objects.requireNonNullElse(opts.device(), ClientType.ADMIN_WEB),
                 null,
                 null,
                 bound.username(),
@@ -286,13 +285,13 @@ public class SocialLoginService {
     }
 
     private void consumeState(@NonNull SocialPlatform expected, @Nullable String state) {
-        if (StrUtil.isBlank(state)) {
+        if (state == null || state.isBlank()) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "缺少 state");
         }
         String key = SocialConstants.STATE_KEY_PREFIX + state.trim();
         String cached = SaManager.getSaTokenDao().get(key);
         SaManager.getSaTokenDao().delete(key);
-        if (StrUtil.isBlank(cached) || !StrUtil.equals(expected.code(), cached)) {
+        if (cached == null || cached.isBlank() || !expected.code().equals(cached)) {
             throw new BusinessException(CoreExceptionCode.UNAUTHORIZED, "无效或过期的 state");
         }
     }
@@ -300,10 +299,10 @@ public class SocialLoginService {
     private @NonNull SocialPlatformConfig requireConfig(@NonNull SocialPlatform platform) {
         for (SocialPlatformConfigSource source : configSources) {
             SocialPlatformConfig config = source.getConfig(platform);
-            if (ObjectUtil.isNotNull(config)
-                    && StrUtil.isNotBlank(config.clientId())
-                    && StrUtil.isNotBlank(config.clientSecret())
-                    && StrUtil.isNotBlank(config.redirectUri())) {
+            if (config != null
+                    && config.clientId() != null && !config.clientId().isBlank()
+                    && config.clientSecret() != null && !config.clientSecret().isBlank()
+                    && config.redirectUri() != null && !config.redirectUri().isBlank()) {
                 return config;
             }
         }
