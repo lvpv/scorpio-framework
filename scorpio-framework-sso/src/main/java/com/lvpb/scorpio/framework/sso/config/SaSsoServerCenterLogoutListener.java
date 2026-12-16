@@ -4,8 +4,6 @@ import cn.dev33.satoken.sso.config.SaSsoClientModel;
 import cn.dev33.satoken.sso.processor.SaSsoServerProcessor;
 import cn.dev33.satoken.sso.template.SaSsoServerTemplate;
 import cn.dev33.satoken.stp.parameter.SaLogoutParameter;
-import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.auth.event.AuthUserLogoutEvent;
 import com.lvpb.scorpio.framework.sso.constant.SsoConstants;
 import java.util.Map;
@@ -53,7 +51,7 @@ public class SaSsoServerCenterLogoutListener {
     @EventListener
     public void onCenterLogout(AuthUserLogoutEvent event) {
         Long userId = event == null ? null : event.getSessionUserId();
-        if (ObjectUtil.isNull(userId)) {
+        if ((userId) == null) {
             return;
         }
         if (!INFLIGHT.add(userId)) {
@@ -83,6 +81,6 @@ public class SaSsoServerCenterLogoutListener {
 
     private static int registeredClientCount(SaSsoServerTemplate tpl) {
         Map<String, SaSsoClientModel> clients = tpl.getServerConfig().getClients();
-        return CollUtil.isEmpty(clients) ? 0 : clients.size();
+        return ((clients) == null || (clients).isEmpty()) ? 0 : clients.size();
     }
 }

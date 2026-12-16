@@ -6,7 +6,6 @@ import cn.dev33.satoken.sso.processor.SaSsoClientProcessor;
 import cn.dev33.satoken.sso.processor.SaSsoServerProcessor;
 import cn.dev33.satoken.sso.template.SaSsoTemplate;
 import cn.dev33.satoken.sso.util.SaSsoConsts;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.sso.constant.SsoConstants;
 import com.lvpb.scorpio.framework.sso.spi.SsoMessageHandler;
 import java.util.List;
@@ -50,7 +49,7 @@ public class SsoMessageHandlerRegistrar implements SmartInitializingSingleton, O
         boolean clientOn = properties.getClient().isEnabled();
         int registered = 0;
         for (SsoMessageHandler handler : list) {
-            if (handler == null || StrUtil.isBlank(handler.type())) {
+            if (handler == null || ((handler.type()) == null || (handler.type()).isBlank())) {
                 continue;
             }
             String type = handler.type().trim();

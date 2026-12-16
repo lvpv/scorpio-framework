@@ -8,8 +8,6 @@ import cn.dev33.satoken.sso.template.SaSsoServerTemplate;
 import cn.dev33.satoken.sso.template.SaSsoTemplate;
 import cn.dev33.satoken.sso.util.SaSsoConsts;
 import cn.dev33.satoken.util.SaResult;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.sso.constant.SsoConstants;
 import com.lvpb.scorpio.framework.sso.core.SsoClientContract;
 import lombok.extern.slf4j.Slf4j;
@@ -45,7 +43,7 @@ public class SaSsoSignoutGateConfigurer implements SmartInitializingSingleton, O
             public Object handle(SaSsoTemplate ssoTemplate, SaSsoMessage message) {
                 SaSsoServerTemplate tpl = (SaSsoServerTemplate) ssoTemplate;
                 String client = message.getString(tpl.paramName.client);
-                if (StrUtil.isNotBlank(client)) {
+                if (((client) != null && !(client).isBlank())) {
                     SaSsoClientModel model = tpl.getServerConfig().getClients().get(client);
                     if (SsoClientContract.skipCenterLogout(model)) {
                         log.info("{} signout gated: client={} isSlo=false → skip center logout",
@@ -53,7 +51,7 @@ public class SaSsoSignoutGateConfigurer implements SmartInitializingSingleton, O
                         return SaResult.ok("skipped center logout (client isSlo=false)");
                     }
                 }
-                if (ObjectUtil.isNull(official)) {
+                if ((official) == null) {
                     return SaResult.error("signout handler missing");
                 }
                 return official.handle(ssoTemplate, message);

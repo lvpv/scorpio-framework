@@ -3,9 +3,6 @@ package com.lvpb.scorpio.framework.sso.core;
 import cn.dev33.satoken.sso.SaSsoManager;
 import cn.dev33.satoken.sso.config.SaSsoClientModel;
 import cn.dev33.satoken.sso.config.SaSsoServerConfig;
-import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.sso.spi.SsoClientConfig;
 import com.lvpb.scorpio.framework.sso.spi.SsoClientProvider;
 import lombok.extern.slf4j.Slf4j;
@@ -60,7 +57,7 @@ public class SsoClientDataBridge {
      * @return true 表示 SPI 已实现
      */
     public boolean hasProvider() {
-        return ObjectUtil.isNotNull(clientProvider);
+        return (clientProvider) != null;
     }
 
     /**
@@ -69,19 +66,19 @@ public class SsoClientDataBridge {
      * @return 注册数量
      */
     public int registerAll() {
-        if (ObjectUtil.isNull(clientProvider)) {
+        if ((clientProvider) == null) {
             log.info("[scorpio] SsoClientProvider 未实现——走官方 yml 注册路线（sa-token.sso-server.clients.*）");
             return 0;
         }
         List<SsoClientConfig> configs = clientProvider.loadClients();
-        if (CollUtil.isEmpty(configs)) {
+        if (((configs) == null || (configs).isEmpty())) {
             log.warn("[scorpio] SSO 接入方注册表为空——认证中心无任何接入方（redirect 校验将全部拒绝）");
             return 0;
         }
         SaSsoServerConfig serverConfig = SaSsoManager.getServerConfig();
         int registered = 0;
         for (SsoClientConfig config : configs) {
-            if (ObjectUtil.isNull(config) || StrUtil.isBlank(config.client())) {
+            if ((config) == null || ((config.client()) == null || (config.client()).isBlank())) {
                 log.warn("[scorpio] SSO 接入方配置缺少 client 标识——跳过: {}", config);
                 continue;
             }
@@ -104,7 +101,7 @@ public class SsoClientDataBridge {
      * @return 重放后注册数量
      */
     public int refresh() {
-        if (ObjectUtil.isNull(clientProvider)) {
+        if ((clientProvider) == null) {
             log.info("[scorpio] SsoClientProvider 未实现——热更新跳过（yml 注册路线不归本桥管）");
             return 0;
         }
@@ -124,18 +121,18 @@ public class SsoClientDataBridge {
         SaSsoClientModel model = new SaSsoClientModel();
         model.setClient(config.client());
         // List → 官方逗号分隔 String（checkRedirectUrl 按逗号拆解白名单）
-        model.setAllowUrl(CollUtil.join(config.allowUrlList(), ","));
-        model.setSecretKey(StrUtil.emptyIfNull(config.secretKey()));
-        if (ObjectUtil.isNotNull(config.isPush())) {
+        model.setAllowUrl(String.join(",", (config.allowUrlList()) == null ? java.util.List.of() : (config.allowUrlList())));
+        model.setSecretKey(config.secretKey() == null ? "" : config.secretKey());
+        if ((config.isPush()) != null) {
             model.setIsPush(config.isPush());
         }
-        if (ObjectUtil.isNotNull(config.isSlo())) {
+        if ((config.isSlo()) != null) {
             model.setIsSlo(config.isSlo());
         }
-        if (StrUtil.isNotBlank(config.serverUrl())) {
+        if (((config.serverUrl()) != null && !(config.serverUrl()).isBlank())) {
             model.setServerUrl(config.serverUrl());
         }
-        if (StrUtil.isNotBlank(config.pushUrl())) {
+        if (((config.pushUrl()) != null && !(config.pushUrl()).isBlank())) {
             model.setPushUrl(config.pushUrl());
         }
         return model;
