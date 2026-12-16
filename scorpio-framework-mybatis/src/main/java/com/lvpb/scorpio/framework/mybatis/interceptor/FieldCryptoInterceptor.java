@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.mybatis.interceptor;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.contract.TextEncryptor;
 import com.lvpb.scorpio.framework.mybatis.interceptor.EncryptedFieldRegistry.EncryptedFieldMeta;
 import org.apache.ibatis.executor.parameter.ParameterHandler;
@@ -114,7 +113,7 @@ public class FieldCryptoInterceptor implements Interceptor {
      */
     private Object interceptWrite(Invocation invocation, ParameterHandler handler) throws Throwable {
         Object parameter = handler.getParameterObject();
-        if (ObjectUtil.isNull(encryptor) || ObjectUtil.isNull(parameter)) {
+        if (encryptor == null || parameter == null) {
             return invocation.proceed();
         }
         List<FieldRestore> restores = new ArrayList<>();
@@ -140,7 +139,7 @@ public class FieldCryptoInterceptor implements Interceptor {
      */
     private Object interceptRead(Invocation invocation) throws Throwable {
         Object result = invocation.proceed();
-        if (ObjectUtil.isNull(encryptor) || !(result instanceof List<?> rows)) {
+        if (encryptor == null || !(result instanceof List<?> rows)) {
             return result;
         }
         // F32 对称防御：同对象重复入列只解密一次（二次解密会把明文喂给解密器——FPC1 头校验失败）
@@ -168,7 +167,7 @@ public class FieldCryptoInterceptor implements Interceptor {
      * @param visited 已访问对象集（身份判等）
      */
     private void collectEncryptions(Object target, int depth, List<FieldRestore> restores, Set<Object> visited) {
-        if (ObjectUtil.isNull(target) || depth <= 0) {
+        if (target == null || depth <= 0) {
             return;
         }
         if (!visited.add(target)) {
@@ -200,7 +199,7 @@ public class FieldCryptoInterceptor implements Interceptor {
      * @param row 结果对象
      */
     private void decryptRow(Object row) {
-        if (ObjectUtil.isNull(row) || row instanceof Map || row instanceof Collection) {
+        if (row == null || row instanceof Map || row instanceof Collection) {
             return;
         }
         for (EncryptedFieldMeta meta : registry.fieldsOf(row.getClass())) {

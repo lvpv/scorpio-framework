@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.mybatis.handler;
 
-import cn.hutool.core.util.ObjectUtil;
+import java.util.Objects;
+
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import com.lvpb.scorpio.framework.core.context.ExecutionIdentity;
 import com.lvpb.scorpio.framework.core.context.ExecutionIdentityContext;
@@ -56,12 +57,12 @@ public class AuditMetaObjectHandler implements MetaObjectHandler {
             Long operator = resolveOperatorId();
             this.strictInsertFill(metaObject, AuditFields.CREATE_TIME, LocalDateTime.class, now);
             this.strictInsertFill(metaObject, AuditFields.UPDATE_TIME, LocalDateTime.class, now);
-            if (ObjectUtil.isNotNull(operator)) {
+            if (operator != null) {
                 this.strictInsertFill(metaObject, AuditFields.CREATE_BY, Long.class, operator);
                 this.strictInsertFill(metaObject, AuditFields.UPDATE_BY, Long.class, operator);
             }
             Long tenantId = TenantContext.getTenantId();
-            if (ObjectUtil.isNotNull(tenantId)) {
+            if (tenantId != null) {
                 this.strictInsertFill(metaObject, AuditFields.TENANT_ID, Long.class, tenantId);
             }
             this.strictInsertFill(metaObject, AuditFields.DEL_FLAG, Long.class, 0L);
@@ -81,7 +82,7 @@ public class AuditMetaObjectHandler implements MetaObjectHandler {
         try {
             this.strictUpdateFill(metaObject, AuditFields.UPDATE_TIME, LocalDateTime.class, LocalDateTime.now());
             Long operator = resolveOperatorId();
-            if (ObjectUtil.isNotNull(operator)) {
+            if (operator != null) {
                 this.strictUpdateFill(metaObject, AuditFields.UPDATE_BY, Long.class, operator);
             }
         } catch (Exception e) {
@@ -97,9 +98,9 @@ public class AuditMetaObjectHandler implements MetaObjectHandler {
      */
     private Long resolveOperatorId() {
         ExecutionIdentity identity = ExecutionIdentityContext.getIdentity();
-        if (ObjectUtil.isNull(identity)) {
+        if (identity == null) {
             return null;
         }
-        return ObjectUtil.defaultIfNull(identity.getActorUserId(), identity.getServiceUserId());
+        return Objects.requireNonNullElse(identity.getActorUserId(), identity.getServiceUserId());
     }
 }

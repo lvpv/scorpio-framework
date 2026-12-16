@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.mybatis.interceptor;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.metadata.TableFieldInfo;
 import com.baomidou.mybatisplus.core.metadata.TableInfo;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
@@ -49,7 +48,7 @@ public class EncryptedFieldRegistry {
      * @return 字段元数据集（不可变——空集表示无加密字段）
      */
     public List<EncryptedFieldMeta> fieldsOf(Class<?> type) {
-        if (ObjectUtil.isNull(type)) {
+        if (type == null) {
             return List.of();
         }
         return cache.computeIfAbsent(type, this::scan);
@@ -99,11 +98,11 @@ public class EncryptedFieldRegistry {
             }
             // 参数类型可空（MyBatis 未指定 parameterType 时为 null——如纯 Wrapper 查询）
             Class<?> parameterType = mappedStatement.getParameterMap().getType();
-            if (ObjectUtil.isNotNull(parameterType)) {
+            if (parameterType != null) {
                 fieldsOf(parameterType);
             }
             for (ResultMap resultMap : mappedStatement.getResultMaps()) {
-                if (ObjectUtil.isNotNull(resultMap.getType())) {
+                if (resultMap.getType() != null) {
                     fieldsOf(resultMap.getType());
                 }
             }
@@ -117,7 +116,7 @@ public class EncryptedFieldRegistry {
      */
     private List<EncryptedFieldMeta> scan(Class<?> type) {
         List<EncryptedFieldMeta> metas = new ArrayList<>();
-        for (Class<?> current = type; ObjectUtil.isNotNull(current) && current != Object.class; current = current.getSuperclass()) {
+        for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
             for (Field field : current.getDeclaredFields()) {
                 if (!field.isAnnotationPresent(EncryptedField.class) || isStaticOrTransient(field)) {
                     continue;
@@ -154,7 +153,7 @@ public class EncryptedFieldRegistry {
      */
     private String tableName(Class<?> type) {
         TableInfo tableInfo = TableInfoHelper.getTableInfo(type);
-        return ObjectUtil.isNull(tableInfo) ? type.getSimpleName() : tableInfo.getTableName();
+        return tableInfo == null ? type.getSimpleName() : tableInfo.getTableName();
     }
 
     /**
@@ -165,7 +164,7 @@ public class EncryptedFieldRegistry {
      */
     private String columnName(Class<?> type, String propertyName) {
         TableInfo tableInfo = TableInfoHelper.getTableInfo(type);
-        if (ObjectUtil.isNull(tableInfo)) {
+        if (tableInfo == null) {
             return propertyName;
         }
         for (TableFieldInfo fieldInfo : tableInfo.getFieldList()) {
