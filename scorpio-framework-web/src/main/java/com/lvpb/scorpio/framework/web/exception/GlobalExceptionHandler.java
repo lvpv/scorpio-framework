@@ -325,21 +325,18 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * 按类名判定 Sa-Token OAuth / NotLogin（web 模块不依赖 sa-token 坐标）。
+     * 按类名判定 Sa-Token / OAuth（与 Filter 共用 {@link WebExceptionRendering#findSaTokenException}）。
      */
     @Nullable
     private static ResponseEntity<ActionResult<Object>> mapAuthProtocolException(@NonNull Throwable ex) {
-        String name = ex.getClass().getName();
-        if (name.startsWith("cn.dev33.satoken.oauth2.exception.")
-                || "cn.dev33.satoken.exception.NotLoginException".equals(name)) {
-            String msg = ex.getMessage() == null || ex.getMessage().isBlank()
-                    ? CoreExceptionCode.UNAUTHORIZED.message()
-                    : ex.getMessage();
-            log.warn("[scorpio] 认证/OAuth 协议异常: type={}, message={}", name, msg);
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(ActionResult.error(CoreExceptionCode.UNAUTHORIZED.code(), msg));
+        WebExceptionRendering.AuthProtocolMapping mapped = WebExceptionRendering.findSaTokenException(ex);
+        if (mapped == null) {
+            return null;
         }
-        return null;
+        log.warn("[scorpio] 认证/鉴权协议异常: status={}, code={}, message={}",
+                mapped.httpStatus(), mapped.code(), mapped.message());
+        return ResponseEntity.status(mapped.httpStatus())
+                .body(ActionResult.error(mapped.code(), mapped.message()));
     }
 
     /**

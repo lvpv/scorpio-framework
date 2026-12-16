@@ -1,13 +1,9 @@
 package com.lvpb.scorpio.framework.web.filter;
 
-import java.util.Objects;
-
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
-import com.lvpb.scorpio.framework.core.exception.ExceptionCode;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
-import com.lvpb.scorpio.framework.core.exception.NotLoginTypeCodes;
 import com.lvpb.scorpio.framework.core.exception.ServerException;
 import com.lvpb.scorpio.framework.web.exception.WebExceptionRendering;
 import jakarta.servlet.FilterChain;
@@ -17,7 +13,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 import org.springframework.core.annotation.Order;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -62,32 +57,13 @@ public class ExceptionTranslationFilter extends OncePerRequestFilter {
     public static final int FILTER_ORDER = org.springframework.core.Ordered.HIGHEST_PRECEDENCE + 11;
 
     /**
-     * sa-token 未登录异常类名（web 不依赖 sa-token——按类名判定零依赖）
-     */
-    private static final String NOT_LOGIN_EXCEPTION = "cn.dev33.satoken.exception.NotLoginException";
-
-    /**
-     * sa-token 账号封禁异常类名（401 同族——封禁即拒绝当前会话）
-     */
-    private static final String DISABLE_EXCEPTION = "cn.dev33.satoken.exception.DisableServiceException";
-
-    /**
-     * sa-token 权限不足异常类名（403）
-     */
-    private static final String NOT_PERMISSION_EXCEPTION = "cn.dev33.satoken.exception.NotPermissionException";
-
-    /**
-     * sa-token 角色不匹配异常类名（403）
-     */
-    private static final String NOT_ROLE_EXCEPTION = "cn.dev33.satoken.exception.NotRoleException";
-
-    /**
      * 拦截转译：Filter 链异常 → 统一 ActionResult 响应。
      */
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request,
             @NonNull HttpServletResponse response, @NonNull FilterChain chain)
-            throws ServletException, IOException {        try {
+            throws ServletException, IOException {
+        try {
             chain.doFilter(request, response);
         } catch (BusinessException ex) {
             log.warn("[scorpio] Filter 层业务异常: code={}, message={}", ex.getCode(), ex.getMessage());
@@ -109,61 +85,33 @@ public class ExceptionTranslationFilter extends OncePerRequestFilter {
             }
             writeActionResult(response, status, body);
         } catch (ServletException ex) {
-            Throwable root = ex;
-            while (root.getCause() != null && root.getCause() != root) {
-                root = root.getCause();
-            }
-            String rootName = root.getClass().getName();
-            if (NOT_LOGIN_EXCEPTION.equals(rootName)) {
-                String scene = readNotLoginType(root);
-                ExceptionCode code = NotLoginTypeCodes.codeOf(scene);
-                log.warn("[scorpio] Filter 层未登录: scene={}, message={}", scene, root.getMessage());
-                writeActionResult(response, HttpServletResponse.SC_UNAUTHORIZED,
-                        ActionResult.error(code.code(), NotLoginTypeCodes.messageOf(scene)));
-                return;
-            }
-            if (DISABLE_EXCEPTION.equals(rootName)
-                    || NOT_PERMISSION_EXCEPTION.equals(rootName)
-                    || NOT_ROLE_EXCEPTION.equals(rootName)) {
-                boolean unauthorized = DISABLE_EXCEPTION.equals(rootName);
-                log.warn("[scorpio] Filter 层拦截异常: type={}, message={}", rootName, root.getMessage());
-                writeActionResult(response,
-                        unauthorized ? HttpServletResponse.SC_UNAUTHORIZED : HttpServletResponse.SC_FORBIDDEN,
-                        ActionResult.error(unauthorized
-                                ? CoreExceptionCode.UNAUTHORIZED
-                                : CoreExceptionCode.FORBIDDEN));
+            if (writeSaTokenIfPresent(response, ex)) {
                 return;
             }
             log.error("[scorpio] Filter 层未捕获异常（响应已脱敏）", ex);
             writeActionResult(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
-                    ActionResult.error(com.lvpb.scorpio.framework.core.exception.CoreExceptionCode.INTERNAL_ERROR));
+                    ActionResult.error(CoreExceptionCode.INTERNAL_ERROR));
         } catch (Exception ex) {
-            String name = ex.getClass().getName();
-            if (name.startsWith("cn.dev33.satoken.oauth2.exception.")
-                    || NOT_LOGIN_EXCEPTION.equals(name)) {
-                String msg = Objects.requireNonNullElse(ex.getMessage(), CoreExceptionCode.UNAUTHORIZED.message());
-                log.warn("[scorpio] Filter 层认证/OAuth 异常: type={}, message={}", name, msg);
-                writeActionResult(response, HttpServletResponse.SC_UNAUTHORIZED,
-                        ActionResult.error(CoreExceptionCode.UNAUTHORIZED.code(), msg));
+            if (writeSaTokenIfPresent(response, ex)) {
                 return;
             }
             log.error("[scorpio] Filter 层未捕获异常（响应已脱敏）", ex);
             writeActionResult(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
-                    ActionResult.error(com.lvpb.scorpio.framework.core.exception.CoreExceptionCode.INTERNAL_ERROR));
+                    ActionResult.error(CoreExceptionCode.INTERNAL_ERROR));
         }
     }
 
-    /**
-     * 反射读 {@code NotLoginException#getType()}（web 不依赖 sa-token 类）。
-     */
-    @Nullable
-    private static String readNotLoginType(Throwable notLogin) {
-        try {
-            Object type = notLogin.getClass().getMethod("getType").invoke(notLogin);
-            return type == null ? null : String.valueOf(type);
-        } catch (ReflectiveOperationException ex) {
-            return null;
+    private boolean writeSaTokenIfPresent(@NonNull HttpServletResponse response, @NonNull Throwable ex)
+            throws IOException {
+        WebExceptionRendering.AuthProtocolMapping mapped = WebExceptionRendering.findSaTokenException(ex);
+        if (mapped == null) {
+            return false;
         }
+        log.warn("[scorpio] Filter 层认证/鉴权异常: status={}, code={}, message={}",
+                mapped.httpStatus(), mapped.code(), mapped.message());
+        writeActionResult(response, mapped.httpStatus(),
+                ActionResult.error(mapped.code(), mapped.message()));
+        return true;
     }
 
     /**
