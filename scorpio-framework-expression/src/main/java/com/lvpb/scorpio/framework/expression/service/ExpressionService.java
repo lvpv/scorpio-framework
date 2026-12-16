@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.expression.service;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.googlecode.aviator.Expression;
 import com.lvpb.scorpio.framework.expression.compile.AstToAviatorCompiler;
 import com.lvpb.scorpio.framework.expression.compile.CompileCache;
@@ -89,7 +88,7 @@ public class ExpressionService {
         String cacheKey = CompileCache.keyOf(text, functionSetVersion,
                 scope.fingerprint(), configFingerprint());
         Expression cached = compileCache.get(cacheKey);
-        if (ObjectUtil.isNotNull(cached)) {
+        if ((cached) != null) {
             return cached;
         }
         Expression expression = engine.compile(text);

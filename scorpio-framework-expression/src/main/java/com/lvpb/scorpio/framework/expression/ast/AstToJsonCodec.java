@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.expression.ast;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.util.JsonUtils;
 import tools.jackson.core.type.TypeReference;
 
@@ -87,7 +86,7 @@ public final class AstToJsonCodec {
         if (node instanceof AstNode.Lookup(String objectCode, String fieldCode, AstNode condition)) {
             Map<String, Object> result = map("lookup", "objectCode", objectCode);
             result.put("fieldCode", fieldCode);
-            if (ObjectUtil.isNotNull(condition)) {
+            if ((condition) != null) {
                 result.put("condition", encode(condition));
             }
             return result;
@@ -110,7 +109,7 @@ public final class AstToJsonCodec {
     public static AstNode decode(String json) {
         Map<String, Object> raw = JsonUtils.fromJson(json, new TypeReference<>() {
         });
-        if (ObjectUtil.isNull(raw)) {
+        if ((raw) == null) {
             throw new IllegalArgumentException("AST JSON 为空");
         }
         return decodeNode(raw);
@@ -153,7 +152,7 @@ public final class AstToJsonCodec {
             }
             case "lookup" -> new AstNode.Lookup(String.valueOf(raw.get("objectCode")),
                     String.valueOf(raw.get("fieldCode")),
-                    ObjectUtil.isNull(raw.get("condition")) ? null
+                    (raw.get("condition")) == null ? null
                             : decodeNode((Map<String, Object>) raw.get("condition")));
             case "aggregate" -> new AstNode.Aggregate(String.valueOf(raw.get("relationCode")),
                     String.valueOf(raw.get("fieldCode")),

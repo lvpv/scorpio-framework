@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.expression.execute;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.googlecode.aviator.Expression;
 import org.jspecify.annotations.Nullable;
 
@@ -105,7 +104,7 @@ public final class FormulaSet {
          * @return 摘要
          */
         public String digest() {
-            String text = ObjectUtil.isNull(sourceText) ? "" : sourceText;
+            String text = (sourceText) == null ? "" : sourceText;
             String head = text.length() > 64 ? text.substring(0, 64) + "..." : text;
             return head + " (#" + Integer.toHexString(text.hashCode()) + ")";
         }

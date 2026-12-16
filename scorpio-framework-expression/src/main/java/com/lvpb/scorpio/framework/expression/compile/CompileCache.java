@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.expression.compile;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.googlecode.aviator.Expression;
 import com.lvpb.scorpio.framework.expression.config.ScorpioExpressionProperties;
 
@@ -57,7 +56,7 @@ public class CompileCache {
      */
     public synchronized Expression get(String key) {
         Expression expression = store.get(key);
-        if (ObjectUtil.isNotNull(expression)) {
+        if ((expression) != null) {
             hits.incrementAndGet();
         } else {
             misses.incrementAndGet();

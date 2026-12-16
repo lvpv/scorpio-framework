@@ -1,9 +1,8 @@
 package com.lvpb.scorpio.framework.expression.compile;
 
-import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.exception.BusinessException;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.expression.ast.AstNode;
-import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.expression.exception.ExpressionReason;
 
 import java.util.StringJoiner;
 
@@ -43,8 +42,8 @@ public final class AstToAviatorCompiler {
      * @return Aviator 表达式文本
      */
     public static String compile(AstNode node) {
-        if (ObjectUtil.isNull(node)) {
-            throw new BusinessException(CoreExceptionCode.DATA_VALIDATION_FAILED, "AST 节点为空", null);
+        if ((node) == null) {
+            throw new FrameworkException(ExpressionReason.EXPR_INVALID, "AST 节点为空");
         }
         return doCompile(node);
     }
@@ -89,7 +88,7 @@ public final class AstToAviatorCompiler {
             return "{" + entries + "}";
         }
         if (node instanceof AstNode.Lookup(String objectCode, String fieldCode, AstNode condition1)) {
-            String condition = ObjectUtil.isNull(condition1) ? "nil"
+            String condition = (condition1) == null ? "nil"
                     : doCompile(condition1);
             return LOOKUP_PLACEHOLDER + "('" + objectCode + "', '"
                     + fieldCode + "', " + condition + ")";
@@ -98,14 +97,14 @@ public final class AstToAviatorCompiler {
             return AGGREGATE_PLACEHOLDER + "('" + relationCode + "', '"
                     + fieldCode + "', '" + aggregateFn + "')";
         }
-        throw new BusinessException(CoreExceptionCode.DATA_VALIDATION_FAILED, "未知 AST 节点: " + node.getClass().getSimpleName(), null);
+        throw new FrameworkException(ExpressionReason.EXPR_INVALID, "未知 AST 节点: " + node.getClass().getSimpleName());
     }
 
     /**
      * 字面量转文本（字符串加单引号；null 转 nil）。
      */
     private static String literalOf(Object value) {
-        if (ObjectUtil.isNull(value)) {
+        if ((value) == null) {
             return "nil";
         }
         if (value instanceof String s) {

@@ -1,16 +1,16 @@
 package com.lvpb.scorpio.framework.expression.config;
 
-import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.exception.BusinessException;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.expression.compile.CompileCache;
 import com.lvpb.scorpio.framework.expression.compile.ExpressionValidator;
 import com.lvpb.scorpio.framework.expression.constant.ExpressionConstants;
 import com.lvpb.scorpio.framework.expression.engine.BuiltinFunctions;
 import com.lvpb.scorpio.framework.expression.engine.SandboxedAviatorEngine;
-import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.expression.exception.ExpressionReason;
 import com.lvpb.scorpio.framework.expression.execute.FormulaExecutionEngine;
 import com.lvpb.scorpio.framework.expression.graph.FormulaSetAssembler;
 import com.lvpb.scorpio.framework.expression.service.ExpressionService;
+import com.lvpb.scorpio.framework.expression.service.FormExpressionFacade;
 import com.lvpb.scorpio.framework.expression.spi.FormulaFunctionProvider;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -141,6 +141,13 @@ public class ScorpioExpressionAutoConfiguration implements SmartInitializingSing
         return new ExpressionService(engine, validator, cache, properties, functionSetVersion());
     }
 
+    @Bean
+    @ConditionalOnMissingBean
+    public FormExpressionFacade formExpressionFacade(FormulaSetAssembler assembler,
+                                                     FormulaExecutionEngine executionEngine) {
+        return new FormExpressionFacade(assembler, executionEngine);
+    }
+
     /**
      * 启动收口：内置+SPI 函数注册（装配期一次性锁定）+ 自知。
      */
@@ -158,7 +165,7 @@ public class ScorpioExpressionAutoConfiguration implements SmartInitializingSing
                 String callName = provider.namespace() + "." + definition.code();
                 String registryKey = provider.namespace() + ":" + definition.code();
                 if (registered.contains(registryKey)) {
-                    throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "函数注册冲突: " + registryKey, null);
+                    throw new FrameworkException(ExpressionReason.EXPR_FUNCTION_CONFLICT, "函数注册冲突: " + registryKey);
                 }
                 registerSpiFunction(engine, provider, callName, definition.code());
                 registered.add(registryKey);
@@ -213,7 +220,7 @@ public class ScorpioExpressionAutoConfiguration implements SmartInitializingSing
      * SPI 返回值适配（Java → Aviator）。
      */
     private com.googlecode.aviator.runtime.type.AviatorObject spiResult(Object value) {
-        if (ObjectUtil.isNull(value)) {
+        if ((value) == null) {
             return com.googlecode.aviator.runtime.type.AviatorNil.NIL;
         }
         if (value instanceof Number number) {

@@ -1,6 +1,6 @@
 package com.lvpb.scorpio.framework.test.expression;
 
-import com.lvpb.scorpio.framework.core.exception.BusinessException;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.expression.compile.CompileCache;
 import com.lvpb.scorpio.framework.expression.compile.ExpressionValidator;
 import com.lvpb.scorpio.framework.expression.compile.VariableScope;
@@ -11,7 +11,7 @@ import com.lvpb.scorpio.framework.expression.compile.AstToAviatorCompiler;
 import com.lvpb.scorpio.framework.expression.config.ScorpioExpressionProperties;
 import com.lvpb.scorpio.framework.expression.engine.BuiltinFunctions;
 import com.lvpb.scorpio.framework.expression.engine.SandboxedAviatorEngine;
-import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.expression.exception.ExpressionReason;
 import com.lvpb.scorpio.framework.expression.execute.FieldError;
 import com.lvpb.scorpio.framework.expression.execute.FormulaExecutionContext;
 import com.lvpb.scorpio.framework.expression.execute.FormulaErrorType;
@@ -105,7 +105,9 @@ class ExpressionUnitTests {
                 timeoutEngine.compile("a = 0; for i in range(0, 100000000) { a = a + 1 }"),
                 new HashMap<>()))
                 .as("大循环被超时中断（真超时双道之一先命中）")
-                .isInstanceOf(BusinessException.class);
+                .isInstanceOf(FrameworkException.class)
+                .extracting(e -> ((FrameworkException) e).getReason())
+                .isEqualTo(ExpressionReason.EXPR_TIMEOUT);
     }
 
     // ==================== 三重校验（Q4） ====================
@@ -115,9 +117,9 @@ class ExpressionUnitTests {
         ExpressionService service = new ExpressionService(engine, validator, cache, properties, 1L);
         assertThatThrownBy(() -> service.evaluate("amout * 2", orderScope, new HashMap<>()))
                 .as("拼写错误 amout 编译期拦截")
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getCode())
-                .isEqualTo(CoreExceptionCode.INVALID_PARAM.code());
+                .isInstanceOf(FrameworkException.class)
+                .extracting(e -> ((FrameworkException) e).getReason())
+                .isEqualTo(ExpressionReason.EXPR_UNKNOWN_VARIABLE);
     }
 
     @Test
@@ -126,9 +128,9 @@ class ExpressionUnitTests {
         // math.unknown 在已知 namespace 但不在注册表
         assertThatThrownBy(() -> validator.validate("math.unknown(1)",
                 Set.of(), orderScope))
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getCode())
-                .isEqualTo(CoreExceptionCode.INVALID_PARAM.code());
+                .isInstanceOf(FrameworkException.class)
+                .extracting(e -> ((FrameworkException) e).getReason())
+                .isEqualTo(ExpressionReason.EXPR_UNKNOWN_FUNCTION);
     }
 
     @Test
@@ -136,9 +138,9 @@ class ExpressionUnitTests {
         properties.setMaxLength(10);
         assertThatThrownBy(() -> validator.validate("123456789012345",
                 Set.of(), orderScope))
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getCode())
-                .isEqualTo(CoreExceptionCode.INVALID_PARAM.code());
+                .isInstanceOf(FrameworkException.class)
+                .extracting(e -> ((FrameworkException) e).getReason())
+                .isEqualTo(ExpressionReason.EXPR_INVALID);
     }
 
     // ==================== AST 协议回环（Q2） ====================
@@ -175,9 +177,9 @@ class ExpressionUnitTests {
         formulas.put("b", "a + 1");
         assertThatThrownBy(() -> assembler.assemble("v1", scopeOf("a", "b"), formulas))
                 .as("循环依赖组装期拦截")
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getCode())
-                .isEqualTo(CoreExceptionCode.DATA_VALIDATION_FAILED.code());
+                .isInstanceOf(FrameworkException.class)
+                .extracting(e -> ((FrameworkException) e).getReason())
+                .isEqualTo(ExpressionReason.EXPR_CYCLE);
     }
 
     @Test
@@ -190,9 +192,9 @@ class ExpressionUnitTests {
         formulas.put("f3", "f2 + 1");   // 深度 3 超限 2
         assertThatThrownBy(() -> assembler.assemble("v1", scopeOf("f1", "f2", "f3"), formulas))
                 .as("深度超限 fail-closed")
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getCode())
-                .isEqualTo(CoreExceptionCode.INVALID_PARAM.code());
+                .isInstanceOf(FrameworkException.class)
+                .extracting(e -> ((FrameworkException) e).getReason())
+                .isEqualTo(ExpressionReason.EXPR_DEPTH_EXCEEDED);
     }
 
     @Test
@@ -217,9 +219,9 @@ class ExpressionUnitTests {
         assertThatThrownBy(() -> executionEngine.execute(set, context,
                 FormulaExecutionEngine.Mode.STRICT))
                 .as("STRICT 任一失败中止")
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getCode())
-                .isEqualTo(CoreExceptionCode.DATA_VALIDATION_FAILED.code());
+                .isInstanceOf(FrameworkException.class)
+                .extracting(e -> ((FrameworkException) e).getReason())
+                .isEqualTo(ExpressionReason.EXPR_STRICT_FAILED);
     }
 
     @Test

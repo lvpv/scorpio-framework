@@ -1,14 +1,13 @@
 package com.lvpb.scorpio.framework.expression.graph;
 
 import com.lvpb.scorpio.framework.expression.compile.ExpressionVariable;
-import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.exception.BusinessException;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.expression.compile.CompileCache;
 import com.lvpb.scorpio.framework.expression.compile.ExpressionValidator;
 import com.lvpb.scorpio.framework.expression.compile.VariableScope;
 import com.lvpb.scorpio.framework.expression.config.ScorpioExpressionProperties;
 import com.lvpb.scorpio.framework.expression.engine.SandboxedAviatorEngine;
-import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.expression.exception.ExpressionReason;
 import com.lvpb.scorpio.framework.expression.execute.FormulaSet;
 import lombok.extern.slf4j.Slf4j;
 
@@ -116,7 +115,7 @@ public class FormulaSetAssembler {
         String cacheKey = CompileCache.keyOf(text, functionSetVersion,
                 scope.fingerprint(), configFingerprint());
         com.googlecode.aviator.Expression cached = compileCache.get(cacheKey);
-        if (ObjectUtil.isNotNull(cached)) {
+        if ((cached) != null) {
             return cached;
         }
         com.googlecode.aviator.Expression expression = engine.compile(text);
@@ -145,7 +144,7 @@ public class FormulaSetAssembler {
             if (color.getOrDefault(field, 0) == 0) {
                 List<String> path = new ArrayList<>();
                 if (dfsCycle(field, dependencies, color, path)) {
-                    throw new BusinessException(CoreExceptionCode.DATA_VALIDATION_FAILED, "循环依赖: " + String.join(" -> ", path), null);
+                    throw new FrameworkException(ExpressionReason.EXPR_CYCLE, "循环依赖: " + String.join(" -> ", path));
                 }
             }
         }
@@ -190,8 +189,9 @@ public class FormulaSetAssembler {
         }
         for (Map.Entry<String, Integer> entry : depth.entrySet()) {
             if (entry.getValue() > properties.getMaxDependencyDepth()) {
-                throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "字段 " + entry.getKey() + " 依赖深度 " + entry.getValue()
-                                + " 超上限 " + properties.getMaxDependencyDepth(), null);
+                throw new FrameworkException(ExpressionReason.EXPR_DEPTH_EXCEEDED,
+                        "字段 " + entry.getKey() + " 依赖深度 " + entry.getValue()
+                                + " 超上限 " + properties.getMaxDependencyDepth());
             }
         }
     }
