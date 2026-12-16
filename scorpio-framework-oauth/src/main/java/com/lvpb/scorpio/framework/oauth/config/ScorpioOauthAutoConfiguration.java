@@ -34,8 +34,6 @@ import com.lvpb.scorpio.framework.oauth.session.OauthSessionService;
 import com.lvpb.scorpio.framework.oauth.spi.OauthUserAuthenticator;
 import com.lvpb.scorpio.framework.oauth.spi.OauthUserInfoLoader;
 import com.lvpb.scorpio.framework.oauth.strategy.OauthServerStrategy;
-import com.lvpb.scorpio.framework.social.config.ScorpioSocialAutoConfiguration;
-import com.lvpb.scorpio.framework.social.service.SocialLoginService;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -45,6 +43,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 
 /**
@@ -57,7 +56,7 @@ import org.springframework.context.annotation.Bean;
  * @since 2026-12-07
  */
 @Slf4j
-@AutoConfiguration(after = ScorpioSocialAutoConfiguration.class)
+@AutoConfiguration(afterName = "com.lvpb.scorpio.framework.social.config.ScorpioSocialAutoConfiguration")
 @ConditionalOnProperty(prefix = "scorpio.oauth", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ScorpioOauthProperties.class)
 public class ScorpioOauthAutoConfiguration {
@@ -213,8 +212,8 @@ public class ScorpioOauthAutoConfiguration {
     public SocialGrantHandler socialGrantHandler(
             OauthUserAuthenticator userAuthenticator,
             OauthSessionService oauthSessionService,
-            ObjectProvider<SocialLoginService> socialLoginService) {
-        return new SocialGrantHandler(userAuthenticator, oauthSessionService, socialLoginService);
+            ApplicationContext applicationContext) {
+        return new SocialGrantHandler(userAuthenticator, oauthSessionService, applicationContext);
     }
 
     @Bean

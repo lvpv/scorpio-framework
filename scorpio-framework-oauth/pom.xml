@@ -20,10 +20,11 @@
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-auth</artifactId>
         </dependency>
-        <!-- social：grant_type=social 优先 requireBound；scorpio.social.enabled=false 时回落业务验身 -->
+        <!-- social optional：有则 grant_type=social 走 requireBound；无则回落 authenticator -->
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-social</artifactId>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>cn.dev33</groupId>
