@@ -3,47 +3,35 @@ package com.lvpb.scorpio.framework.oauth.grant;
 import cn.dev33.satoken.context.model.SaRequest;
 import cn.dev33.satoken.oauth2.data.model.AccessTokenModel;
 import cn.dev33.satoken.oauth2.granttype.handler.SaOAuth2GrantTypeHandlerInterface;
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.oauth.constant.OauthConstants;
 import com.lvpb.scorpio.framework.oauth.constant.OauthGrantTypes;
 import com.lvpb.scorpio.framework.oauth.session.OauthSessionService;
 import com.lvpb.scorpio.framework.oauth.session.OauthTokenExtra;
 import com.lvpb.scorpio.framework.oauth.spi.OauthAuthenticatedUser;
 import com.lvpb.scorpio.framework.oauth.spi.OauthUserAuthenticator;
-import com.lvpb.scorpio.framework.social.model.SocialBoundUser;
-import com.lvpb.scorpio.framework.social.service.SocialLoginService;
 import java.util.List;
 import org.jspecify.annotations.NonNull;
-import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationContext;
 
 /**
- * 自定义 grant_type={@code social}：platform + social_user_id → 互通 AT/RT。
- *
- * <p>若装配了 {@link SocialLoginService}：{@code requireBound} 解析绑定，再
- * {@link OauthUserAuthenticator#loadActiveUser} 校验用户可登录；否则回落
- * {@link OauthUserAuthenticator#authenticateSocial}。</p>
- *
- * @author lvpb
- * @since 2026-12-07
+ * grant_type=social。有 social 模块时反射 requireBound；否则走 authenticator。
  */
 public class SocialGrantHandler implements SaOAuth2GrantTypeHandlerInterface {
 
+    private static final String SOCIAL_LOGIN_SERVICE =
+            "com.lvpb.scorpio.framework.social.service.SocialLoginService";
+
     private final @NonNull OauthUserAuthenticator userAuthenticator;
     private final @NonNull OauthSessionService oauthSessionService;
-    private final @NonNull ObjectProvider<SocialLoginService> socialLoginService;
+    private final @NonNull ApplicationContext applicationContext;
 
-    /**
-     * @param userAuthenticator   业务验身
-     * @param oauthSessionService 会话与发票
-     * @param socialLoginService  社交编排（可空）
-     */
     public SocialGrantHandler(
             @NonNull OauthUserAuthenticator userAuthenticator,
             @NonNull OauthSessionService oauthSessionService,
-            @NonNull ObjectProvider<SocialLoginService> socialLoginService) {
+            @NonNull ApplicationContext applicationContext) {
         this.userAuthenticator = userAuthenticator;
         this.oauthSessionService = oauthSessionService;
-        this.socialLoginService = socialLoginService;
+        this.applicationContext = applicationContext;
     }
 
     @Override
@@ -65,11 +53,34 @@ public class SocialGrantHandler implements SaOAuth2GrantTypeHandlerInterface {
 
     private @NonNull OauthAuthenticatedUser resolveUser(
             @NonNull String platform, @NonNull String socialUserId) {
-        SocialLoginService social = socialLoginService.getIfAvailable();
-        if (ObjectUtil.isNotNull(social)) {
-            SocialBoundUser bound = social.requireBound(platform, socialUserId);
-            return userAuthenticator.loadActiveUser(bound.userId());
+        Long boundUserId = requireBoundUserId(platform, socialUserId);
+        if (boundUserId != null) {
+            return userAuthenticator.loadActiveUser(boundUserId);
         }
         return userAuthenticator.authenticateSocial(platform, socialUserId);
+    }
+
+    private Long requireBoundUserId(String platform, String socialUserId) {
+        try {
+            Class<?> type = Class.forName(SOCIAL_LOGIN_SERVICE);
+            Object social = applicationContext.getBeanProvider(type).getIfAvailable();
+            if (social == null) {
+                return null;
+            }
+            Object bound = type.getMethod("requireBound", String.class, String.class)
+                    .invoke(social, platform, socialUserId);
+            Object userId = bound.getClass().getMethod("userId").invoke(bound);
+            return userId instanceof Long id ? id : null;
+        } catch (ClassNotFoundException ex) {
+            return null;
+        } catch (java.lang.reflect.InvocationTargetException ex) {
+            Throwable cause = ex.getCause();
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new IllegalStateException(cause);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 }
