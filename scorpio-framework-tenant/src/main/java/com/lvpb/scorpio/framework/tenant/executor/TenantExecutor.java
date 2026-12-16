@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.tenant.executor;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.tenant.exception.TenantReason;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
@@ -79,9 +78,9 @@ public class TenantExecutor {
         TenantContext.setTenantId(tenantId);
         String pushedKey = null;
         try {
-            if (ObjectUtil.isNotNull(keyRouter) && ObjectUtil.isNotNull(tenantProvider)) {
+            if (keyRouter != null && tenantProvider != null) {
                 TenantDatasourceConfig config = tenantProvider.findDatasourceConfig(tenantId);
-                if (ObjectUtil.isNull(config)) {
+                if (config == null) {
                     throw new FrameworkException(TenantReason.TENANT_ROUTING_FAILED);
                 }
                 keyRouter.push(config.dsKey());
@@ -89,10 +88,10 @@ public class TenantExecutor {
             }
             return action.run();
         } finally {
-            if (ObjectUtil.isNotNull(pushedKey)) {
+            if (pushedKey != null) {
                 keyRouter.poll();
             }
-            if (ObjectUtil.isNull(outer)) {
+            if (outer == null) {
                 TenantContext.clear();
             } else {
                 TenantContext.setTenantId(outer);

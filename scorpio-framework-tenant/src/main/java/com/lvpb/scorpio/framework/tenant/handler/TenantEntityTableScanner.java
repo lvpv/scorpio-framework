@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.tenant.handler;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.metadata.TableFieldInfo;
 import com.baomidou.mybatisplus.core.metadata.TableInfo;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
@@ -50,15 +48,15 @@ public class TenantEntityTableScanner implements SmartInitializingSingleton {
         Set<String> tables = new HashSet<>();
         for (TableInfo tableInfo : TableInfoHelper.getTableInfos()) {
             Class<?> entityClass = tableInfo.getEntityType();
-            if (ObjectUtil.isNull(entityClass)) {
+            if (entityClass == null) {
                 continue;
             }
             if (TenantEntity.class.isAssignableFrom(entityClass)
                     || TenantLogicDeleteEntity.class.isAssignableFrom(entityClass)) {
-                tables.add(StrUtil.nullToEmpty(tableInfo.getTableName()).toLowerCase(Locale.ROOT));
+                tables.add((tableInfo.getTableName() == null ? "" : tableInfo.getTableName()).toLowerCase(Locale.ROOT));
             } else if (hasTenantIdField(tableInfo)) {
                 SelfManagedTenant selfManaged = entityClass.getAnnotation(SelfManagedTenant.class);
-                if (ObjectUtil.isNull(selfManaged)) {
+                if (selfManaged == null) {
                     log.warn("[scorpio] 实体 {} 含 tenantId 字段但未继承租户基类（TenantEntity/TenantLogicDeleteEntity）"
                             + "——该表不参与租户行级改写，如需隔离请修正继承关系"
                             + "；若为有意自管（关系表/Store 实现/联合主键），请加 @SelfManagedTenant 显式声明 [表: {}]",
@@ -66,7 +64,7 @@ public class TenantEntityTableScanner implements SmartInitializingSingleton {
                 } else {
                     // 设计形态的自管租户——静音 WARN，原因走 debug 便于巡检
                     log.debug("[scorpio] 实体 {} 自管租户（@SelfManagedTenant）：{} [表: {}]",
-                            entityClass.getName(), StrUtil.nullToEmpty(selfManaged.value()),
+                            entityClass.getName(), (selfManaged.value() == null ? "" : selfManaged.value()),
                             tableInfo.getTableName());
                 }
             }
@@ -83,7 +81,7 @@ public class TenantEntityTableScanner implements SmartInitializingSingleton {
      */
     public boolean isTenantTable(@NonNull String tableName) {
         String normalized = normalize(tableName);
-        return !StrUtil.isEmpty(normalized) && tenantTables.contains(normalized);
+        return normalized != null && !normalized.isEmpty() && tenantTables.contains(normalized);
     }
 
     /**

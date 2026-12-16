@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.tenant.config;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.tenant.enums.TenantIsolationMode;
@@ -342,6 +341,6 @@ public class ScorpioTenantAutoConfiguration implements SmartInitializingSingleto
         }
         log.info("[scorpio] tenant 已装配（隔离模式 {} | multi-tenant {} | 实体四层 | 继承判定 | 双严格度 | Provision 门面 | policy 接线 {}）",
                 properties.getIsolationMode(), properties.isMultiTenant(),
-                ObjectUtil.isNotNull(applicationContext.getBeanProvider(PolicyTenantDecider.class).getIfAvailable()));
+                applicationContext.getBeanProvider(PolicyTenantDecider.class).getIfAvailable() != null);
     }
 }

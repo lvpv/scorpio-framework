@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.tenant.resolver;
 
-import cn.hutool.core.util.ObjectUtil;
+import java.util.Objects;
+
 import com.lvpb.scorpio.framework.tenant.config.ScorpioTenantProperties;
 import com.lvpb.scorpio.framework.tenant.enums.TenantIsolationMode;
 import com.lvpb.scorpio.framework.tenant.exception.TenantReason;
@@ -55,7 +56,7 @@ public class TenantIsolationResolver {
      */
     public TenantIsolationMode resolve(@Nullable Long tenantId) {
         TenantIsolationMode declared = resolveDeclared(tenantId);
-        TenantIsolationMode mode = ObjectUtil.defaultIfNull(declared, properties.getIsolationMode());
+        TenantIsolationMode mode = Objects.requireNonNullElse(declared, properties.getIsolationMode());
         if (mode == TenantIsolationMode.SCHEMA) {
             throw new FrameworkException(TenantReason.SCHEMA_MODE_NOT_SUPPORTED);
         }
@@ -70,10 +71,10 @@ public class TenantIsolationResolver {
      */
     @Nullable
     public TenantIsolationMode resolveDeclared(@Nullable Long tenantId) {
-        if (ObjectUtil.isNull(tenantId) || ObjectUtil.isNull(tenantProvider)) {
+        if (tenantId == null || tenantProvider == null) {
             return null;
         }
         TenantInfo info = tenantProvider.findById(tenantId);
-        return ObjectUtil.isNotNull(info) ? info.isolationMode() : null;
+        return info != null ? info.isolationMode() : null;
     }
 }

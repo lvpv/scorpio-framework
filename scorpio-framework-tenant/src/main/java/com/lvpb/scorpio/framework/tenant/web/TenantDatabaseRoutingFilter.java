@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.tenant.web;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.tenant.config.ScorpioTenantProperties;
 import com.lvpb.scorpio.framework.tenant.enums.TenantIsolationMode;
@@ -102,7 +101,7 @@ public class TenantDatabaseRoutingFilter implements Filter {
     public void doFilter(@NonNull ServletRequest request, @NonNull ServletResponse response,
                          @NonNull FilterChain chain) throws IOException, ServletException {
         Long tenantId = TenantContext.getTenantId();
-        if (ObjectUtil.isNull(tenantId)) {
+        if (tenantId == null) {
             chain.doFilter(request, response);
             return;
         }
@@ -112,7 +111,7 @@ public class TenantDatabaseRoutingFilter implements Filter {
             return;
         }
         TenantDatasourceConfig config = tenantProvider.findDatasourceConfig(tenantId);
-        if (ObjectUtil.isNull(config)) {
+        if (config == null) {
             // 运行期查不到租户库配置=配置错误（开通漏配/注册丢失）——fail-fast 不降级
             throw new FrameworkException(TenantReason.TENANT_PROVIDER_REQUIRED);
         }

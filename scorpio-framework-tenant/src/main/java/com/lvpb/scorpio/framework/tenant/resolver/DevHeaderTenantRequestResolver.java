@@ -1,10 +1,7 @@
 package com.lvpb.scorpio.framework.tenant.resolver;
 
-import cn.hutool.core.util.NumberUtil;
-import cn.hutool.core.util.StrUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
-import cn.hutool.core.util.ObjectUtil;
 
 /**
  * Dev 联调 Header 解析通道（16 号规格 Q-T08——<b>仅开发环境，生产红线</b>）
@@ -31,13 +28,17 @@ public class DevHeaderTenantRequestResolver implements TenantRequestResolver {
      */
     @Override
     public @Nullable Long resolve(@Nullable HttpServletRequest request) {
-        if (ObjectUtil.isNull(request)) {
+        if (request == null) {
             return null;
         }
         String header = request.getHeader(DEV_HEADER);
-        if (StrUtil.isBlank(header) || !NumberUtil.isLong(header)) {
+        if (header == null || header.isBlank()) {
             return null;
         }
-        return Long.valueOf(header);
+        try {
+            return Long.valueOf(header.trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 }

@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.tenant.handler;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.handler.TenantLineHandler;
 import com.lvpb.scorpio.framework.core.constant.CommonConstants;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
@@ -83,7 +82,7 @@ public class ScorpioTenantLineHandler implements TenantLineHandler {
     @Override
     public Expression getTenantId() {
         Long tenantId = TenantContext.getTenantId();
-        if (ObjectUtil.isNotNull(tenantId)) {
+        if (tenantId != null) {
             return new LongValue(tenantId);
         }
         if (properties.isMultiTenant()) {
@@ -119,8 +118,8 @@ public class ScorpioTenantLineHandler implements TenantLineHandler {
             return true;
         }
         // policy needTenant=false + 无租户上下文：跳过租户改写
-        if (ObjectUtil.isNull(TenantContext.getTenantId())
-                && ObjectUtil.isNotNull(policyTenantDecider)
+        if (TenantContext.getTenantId() == null
+                && policyTenantDecider != null
                 && Boolean.FALSE.equals(policyTenantDecider.needTenant())) {
             return true;
         }

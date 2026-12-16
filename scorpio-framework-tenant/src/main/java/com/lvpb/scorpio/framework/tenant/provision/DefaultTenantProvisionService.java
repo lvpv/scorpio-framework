@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.tenant.provision;
 
-import cn.hutool.core.util.ObjectUtil;
+import java.util.Objects;
+
 import com.baomidou.mybatisplus.annotation.DbType;
 import com.lvpb.scorpio.framework.datasource.database.DatabaseRegistry;
 import com.lvpb.scorpio.framework.datasource.database.AbstractDatabase;
@@ -89,8 +90,7 @@ public class DefaultTenantProvisionService implements TenantProvisionService {
      */
     @Override
     public void provision(@NonNull TenantInfo tenantInfo) {
-        TenantIsolationMode mode = ObjectUtil.defaultIfNull(tenantInfo.isolationMode(),
-                isolationResolver.resolve(tenantInfo.tenantId()));
+        TenantIsolationMode mode = Objects.requireNonNullElse(tenantInfo.isolationMode(), isolationResolver.resolve(tenantInfo.tenantId()));
         if (mode == TenantIsolationMode.DATABASE) {
             provisionDatabase(tenantInfo.tenantId());
         }
@@ -130,16 +130,16 @@ public class DefaultTenantProvisionService implements TenantProvisionService {
     private void provisionDatabase(Long tenantId) {
         DynamicDataSourceManager manager = dataSourceManagerProvider.getIfAvailable();
         MultiDsFlywayOrchestrator orchestrator = orchestratorProvider.getIfAvailable();
-        if (ObjectUtil.isNull(manager) || ObjectUtil.isNull(orchestrator)) {
+        if (manager == null || orchestrator == null) {
             throw new FrameworkException(TenantReason.DATASOURCE_MODULE_REQUIRED);
         }
-        TenantDatasourceConfig config = ObjectUtil.isNull(tenantProvider)
+        TenantDatasourceConfig config = tenantProvider == null
                 ? null : tenantProvider.findDatasourceConfig(tenantId);
-        if (ObjectUtil.isNull(config)) {
+        if (config == null) {
             throw new FrameworkException(TenantReason.TENANT_PROVIDER_REQUIRED);
         }
         // ① 建库（方言域知识——租户库名规则由连接配置的 URL 承载；仅当库不存在时）
-        String dsKey = ObjectUtil.defaultIfNull(config.dsKey(), "tenant_" + tenantId);
+        String dsKey = Objects.requireNonNullElse(config.dsKey(), "tenant_" + tenantId);
         manager.addDataSource(dsKey, config.url(), config.username(), config.password(), config.driverClass());
         // ② 显式迁移（Q-D06 注册≠迁移——开通场景必迁移）
         orchestrator.migrate(dsKey);
