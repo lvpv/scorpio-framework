@@ -2,8 +2,6 @@ package com.lvpb.scorpio.framework.sso.core;
 
 import cn.dev33.satoken.sso.config.SaSsoClientConfig;
 import cn.dev33.satoken.sso.config.SaSsoClientModel;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -26,12 +24,12 @@ public final class SsoClientContract {
      * @throws IllegalStateException 契约不满足
      */
     public static void validateMode(@NonNull SaSsoClientConfig cfg, @Nullable String daoClassName) {
-        if (StrUtil.isBlank(cfg.getServerUrl())) {
+        if (((cfg.getServerUrl()) == null || (cfg.getServerUrl()).isBlank())) {
             throw new IllegalStateException(
                     "SSO Client 开箱契约：须配置 sa-token.sso-client.server-url（认证中心地址）");
         }
         if (Boolean.TRUE.equals(cfg.getIsHttp())) {
-            if (StrUtil.isBlank(cfg.getSecretKey())) {
+            if (((cfg.getSecretKey()) == null || (cfg.getSecretKey()).isBlank())) {
                 throw new IllegalStateException(
                         "SSO 模式三（is-http=true）：须配置 sa-token.sso-client.secret-key，"
                                 + "且与认证中心 sa-token.sso-server.secret-key 一致——"
@@ -39,7 +37,7 @@ public final class SsoClientContract {
             }
             return;
         }
-        String dao = StrUtil.blankToDefault(daoClassName, "");
+        String dao = daoClassName == null || daoClassName.isBlank() ? "" : daoClassName;
         if (dao.contains("SaTokenDaoDefault") || dao.contains("Memory")) {
             throw new IllegalStateException(
                     "SSO 模式二（is-http=false）：须与认证中心共享 Redis（显式引入 sa-token-redisson），"
@@ -54,6 +52,6 @@ public final class SsoClientContract {
      * @return true=跳过中心 logout / logoutCall 广播
      */
     public static boolean skipCenterLogout(@Nullable SaSsoClientModel model) {
-        return ObjectUtil.isNotNull(model) && Boolean.FALSE.equals(model.getIsSlo());
+        return (model) != null && Boolean.FALSE.equals(model.getIsSlo());
     }
 }

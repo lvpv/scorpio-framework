@@ -3,8 +3,6 @@ package com.lvpb.scorpio.framework.sso.sample;
 import cn.dev33.satoken.sso.message.SaSsoMessage;
 import cn.dev33.satoken.sso.template.SaSsoTemplate;
 import cn.dev33.satoken.util.SaResult;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.session.AuthSession;
 import com.lvpb.scorpio.framework.auth.session.LoginIds;
 import com.lvpb.scorpio.framework.sso.constant.SsoConstants;
@@ -54,15 +52,15 @@ public class PermRefreshSsoMessageHandler implements SsoMessageHandler {
     @Nullable
     public Object handle(@NonNull SaSsoTemplate ssoTemplate, @NonNull SaSsoMessage message) {
         Object rawLoginId = message.get("loginId");
-        if (ObjectUtil.isNull(rawLoginId) || StrUtil.isBlank(String.valueOf(rawLoginId))) {
+        if ((rawLoginId) == null || ((String.valueOf(rawLoginId)) == null || (String.valueOf(rawLoginId)).isBlank())) {
             return SaResult.error("permRefresh 缺少 loginId");
         }
         Long userId = LoginIds.parseUserId(rawLoginId);
-        if (ObjectUtil.isNull(userId)) {
+        if ((userId) == null) {
             return SaResult.error("permRefresh loginId 非法: " + rawLoginId);
         }
         AuthSession authSession = authSessionProvider.getIfAvailable();
-        if (ObjectUtil.isNull(authSession)) {
+        if ((authSession) == null) {
             log.warn("{} permRefresh 跳过：无 AuthSession, userId={}", SsoConstants.LOG_PREFIX, userId);
             return SaResult.error("AuthSession unavailable");
         }

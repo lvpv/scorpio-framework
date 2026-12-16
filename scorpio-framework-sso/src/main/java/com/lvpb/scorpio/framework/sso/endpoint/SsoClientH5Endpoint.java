@@ -5,7 +5,6 @@ import cn.dev33.satoken.sso.model.SaCheckTicketResult;
 import cn.dev33.satoken.sso.processor.SaSsoClientProcessor;
 import cn.dev33.satoken.sso.template.SaSsoClientUtil;
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.session.AuthSession;
 import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
 import com.lvpb.scorpio.framework.core.action.ActionResult;
@@ -63,7 +62,7 @@ public class SsoClientH5Endpoint {
     @RequestMapping("/sso/doLoginByTicket")
     public ActionResult<Map<String, Object>> doLoginByTicket(
             @RequestParam("ticket") String ticket) {
-        if (StrUtil.isBlank(ticket)) {
+        if (((ticket) == null || (ticket).isBlank())) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "ticket 不能为空", null);
         }
         SaCheckTicketResult ctr = SaSsoClientProcessor.instance.checkTicket(ticket);

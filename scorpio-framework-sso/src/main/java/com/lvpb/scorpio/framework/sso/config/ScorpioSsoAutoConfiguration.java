@@ -3,7 +3,6 @@ package com.lvpb.scorpio.framework.sso.config;
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.sso.SaSsoManager;
 import cn.dev33.satoken.sso.config.SaSsoClientConfig;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.session.AuthSession;
 import com.lvpb.scorpio.framework.auth.spi.user.AuthProvider;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
@@ -225,7 +224,7 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
     private void checkLoopback() {
         String serverUrl = SaSsoManager.getClientConfig().getServerUrl();
         String localPort = environment.getProperty("server.port", "");
-        if (StrUtil.isBlank(serverUrl)) {
+        if (((serverUrl) == null || (serverUrl).isBlank())) {
             throw new IllegalStateException(
                     "联邦形态（sso-server + sso-client 同开）必须配置 sa-token.sso-client.server-url——"
                             + "缺失将无法回连认证中心");

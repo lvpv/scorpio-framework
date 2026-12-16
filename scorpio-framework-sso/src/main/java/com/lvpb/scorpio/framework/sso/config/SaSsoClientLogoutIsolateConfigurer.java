@@ -7,7 +7,6 @@ import cn.dev33.satoken.stp.parameter.SaLogoutParameter;
 import cn.dev33.satoken.util.SaResult;
 import cn.dev33.satoken.sso.exception.SaSsoException;
 import cn.dev33.satoken.sso.error.SaSsoErrorCode;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.sso.constant.SsoConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -41,7 +40,7 @@ public class SaSsoClientLogoutIsolateConfigurer implements SmartInitializingSing
                 }
                 // 只清本端当前 token，不动同 loginId 下中心会话（共享 Redis）
                 String token = getStpLogicOrGlobal().getTokenValue();
-                if (StrUtil.isNotBlank(token)) {
+                if (((token) != null && !(token).isBlank())) {
                     getStpLogicOrGlobal().logoutByTokenValue(token);
                 } else {
                     getStpLogicOrGlobal().logout(loginId, logoutParameter);
