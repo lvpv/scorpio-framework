@@ -265,6 +265,11 @@
             </dependency>
             <dependency>
                 <groupId>com.lvpb.scorpio</groupId>
+                <artifactId>scorpio-framework-dynamic</artifactId>
+                <version>${revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.lvpb.scorpio</groupId>
                 <artifactId>scorpio-framework-policy</artifactId>
                 <version>${revision}</version>
             </dependency>
