@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.datasource.manager;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.dynamic.datasource.toolkit.DynamicDataSourceContextHolder;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.core.task.TaskDecorator;
@@ -30,7 +29,7 @@ public class DynamicDataSourceTaskDecorator implements TaskDecorator {
     @Override
     public Runnable decorate(Runnable runnable) {
         String dsKey = DynamicDataSourceContextHolder.peek();
-        if (ObjectUtil.isNull(dsKey)) {
+        if (dsKey == null) {
             return runnable;
         }
         return () -> {

@@ -26,7 +26,10 @@ public enum DataSourceReason implements FrameworkReason {
     MULTI_DS_MIGRATION_FAILED("多库迁移执行失败"),
 
     /** 方言未注册且无自定义 AbstractDatabase */
-    DATABASE_DIALECT_NOT_FOUND("数据库方言未注册——可注册自定义 AbstractDatabase Bean 扩展支持");
+    DATABASE_DIALECT_NOT_FOUND("数据库方言未注册——可注册自定义 AbstractDatabase Bean 扩展支持"),
+
+    /** 连接池参数非法 */
+    POOL_CONFIG_INVALID("连接池参数校验失败");
 
     /** 可读说明 */
     private final String message;

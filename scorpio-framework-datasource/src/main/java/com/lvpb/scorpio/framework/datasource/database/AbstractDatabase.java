@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.datasource.database;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.DbType;
 import java.util.Locale;
 
@@ -95,7 +94,7 @@ public abstract class AbstractDatabase {
      * @return true 表示 getTablesSql/getFieldsSql 可用
      */
     public boolean hasCustomSql() {
-        return ObjectUtil.isNotNull(getTablesSql()) && ObjectUtil.isNotNull(getFieldsSql("t"));
+        return getTablesSql() != null && getFieldsSql("t") != null;
     }
 
     /**
@@ -105,7 +104,7 @@ public abstract class AbstractDatabase {
      * @return true 表示该 URL 属于本方言
      */
     public boolean matches(String url) {
-        return ObjectUtil.isNotNull(url) && url.toLowerCase(Locale.ROOT).startsWith(getUrlPrefix());
+        return url != null && url.toLowerCase(Locale.ROOT).startsWith(getUrlPrefix());
     }
 
     /**

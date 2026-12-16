@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.datasource.manager;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
+import java.util.Objects;
+
 import com.baomidou.dynamic.datasource.toolkit.DynamicDataSourceContextHolder;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.datasource.exception.DataSourceReason;
@@ -53,7 +53,7 @@ public final class DataSourceScope implements AutoCloseable {
      */
     public static DataSourceScope use(@NonNull String targetKey) {
         String currentKey = DynamicDataSourceContextHolder.peek();
-        if (StrUtil.isNotBlank(currentKey) && !ObjectUtil.equal(currentKey, targetKey)
+        if ((currentKey != null && !currentKey.isBlank()) && !Objects.equals(currentKey, targetKey)
                 && org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new FrameworkException(DataSourceReason.TRANSACTION_DATASOURCE_CONFLICT);
         }

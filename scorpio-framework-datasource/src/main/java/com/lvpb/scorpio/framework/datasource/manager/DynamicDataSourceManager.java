@@ -3,7 +3,6 @@ package com.lvpb.scorpio.framework.datasource.manager;
 import com.baomidou.dynamic.datasource.DynamicRoutingDataSource;
 import com.lvpb.scorpio.framework.datasource.constant.DataSourceConstants;
 import com.lvpb.scorpio.framework.datasource.manager.DruidDataSourceCreator;
-import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.datasource.exception.DataSourceReason;
 import lombok.Getter;
@@ -12,7 +11,6 @@ import lombok.extern.slf4j.Slf4j;
 import javax.sql.DataSource;
 import java.util.HashSet;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -203,23 +201,22 @@ public class DynamicDataSourceManager {
     public void validatePoolParams(int initialSize, int minIdle, int maxActive,
                                    long maxWait, boolean testWhileIdle, String validationQuery) {
         if (maxWait > DataSourceConstants.MAX_MAX_WAIT) {
-            throw new BusinessException("连接池参数校验失败：maxWait=" + maxWait
+            throw new FrameworkException(DataSourceReason.POOL_CONFIG_INVALID, "连接池参数校验失败：maxWait=" + maxWait
                     + "ms 超过上限 30000ms（30s），过长的等待会阻塞业务线程");
         }
         if (maxActive < minIdle) {
-            throw new BusinessException("连接池参数校验失败：maxActive("
+            throw new FrameworkException(DataSourceReason.POOL_CONFIG_INVALID, "连接池参数校验失败：maxActive("
                     + maxActive + ") 不能小于 minIdle(" + minIdle + ")");
         }
         if (initialSize > maxActive) {
-            throw new BusinessException("连接池参数校验失败：initialSize("
+            throw new FrameworkException(DataSourceReason.POOL_CONFIG_INVALID, "连接池参数校验失败：initialSize("
                     + initialSize + ") 不能超过 maxActive(" + maxActive + ")");
         }
         if (maxActive < 1) {
-            throw new BusinessException("连接池参数校验失败：maxActive 至少为 1");
+            throw new FrameworkException(DataSourceReason.POOL_CONFIG_INVALID, "连接池参数校验失败：maxActive 至少为 1");
         }
-        if (testWhileIdle && Objects.isNull(validationQuery)
-                || testWhileIdle && validationQuery.isBlank()) {
-            throw new BusinessException("连接池参数校验失败：testWhileIdle=true 时必须配置 validationQuery");
+        if (testWhileIdle && (validationQuery == null || validationQuery.isBlank())) {
+            throw new FrameworkException(DataSourceReason.POOL_CONFIG_INVALID, "连接池参数校验失败：testWhileIdle=true 时必须配置 validationQuery");
         }
     }
 }
