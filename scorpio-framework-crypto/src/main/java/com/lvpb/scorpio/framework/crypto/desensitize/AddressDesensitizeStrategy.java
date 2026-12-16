@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.crypto.desensitize;
 
-import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
+
 
 /**
  * 地址（留前 6）脱敏策略（23 号 Q8——内置八策略之一，注册制收集，算法对齐 forge 生产语义）。
@@ -30,6 +31,6 @@ public class AddressDesensitizeStrategy implements DesensitizeStrategy {
         if (value.length() <= 6) {
             return value;
         }
-        return StrUtil.hide(value, 6, value.length());
+        return CryptoStrings.hide(value, 6, value.length());
     }
 }

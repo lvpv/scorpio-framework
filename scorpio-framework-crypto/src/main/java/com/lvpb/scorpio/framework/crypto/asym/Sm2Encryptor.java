@@ -1,7 +1,9 @@
 package com.lvpb.scorpio.framework.crypto.asym;
 
-import cn.hutool.core.codec.Base64;
-import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
+
+import java.util.Base64;
+
 import cn.hutool.crypto.SmUtil;
 import cn.hutool.crypto.asymmetric.KeyType;
 import cn.hutool.crypto.asymmetric.SM2;
@@ -33,10 +35,10 @@ public class Sm2Encryptor implements AsymmetricEncryptor {
      */
     @Override
     public String encryptByPublicKey(String plainText, String base64PublicKey) {
-        if (StrUtil.isBlank(base64PublicKey)) {
+        if (CryptoStrings.isBlank(base64PublicKey)) {
             throw new IllegalArgumentException("SM2 公钥未配置");
         }
-        SM2 sm2 = SmUtil.sm2(null, Base64.decode(base64PublicKey));
+        SM2 sm2 = SmUtil.sm2(null, Base64.getDecoder().decode(base64PublicKey));
         return sm2.encryptBase64(plainText, KeyType.PublicKey);
     }
 
@@ -48,10 +50,10 @@ public class Sm2Encryptor implements AsymmetricEncryptor {
      */
     @Override
     public String decryptByPrivateKey(String cipherText, @Nullable String base64PrivateKey) {
-        if (StrUtil.isBlank(base64PrivateKey)) {
+        if (CryptoStrings.isBlank(base64PrivateKey)) {
             throw new IllegalArgumentException("SM2 私钥未配置");
         }
-        SM2 sm2 = SmUtil.sm2(Base64.decode(base64PrivateKey), null);
+        SM2 sm2 = SmUtil.sm2(Base64.getDecoder().decode(base64PrivateKey), null);
         return sm2.decryptStr(cipherText, KeyType.PrivateKey);
     }
 }

@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.crypto.desensitize;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
+
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.crypto.exception.CryptoReason;
 import org.jspecify.annotations.Nullable;
@@ -46,10 +46,10 @@ public class DesensitizeStrategyFactory {
      */
     public DesensitizeStrategyFactory(@Nullable List<DesensitizeStrategy> collected) {
         Map<String, DesensitizeStrategy> index = new LinkedHashMap<>();
-        if (ObjectUtil.isNotNull(collected)) {
+        if (collected != null) {
             for (DesensitizeStrategy strategy : collected) {
                 DesensitizeStrategy previous = index.putIfAbsent(strategy.type(), strategy);
-                if (ObjectUtil.isNotNull(previous)) {
+                if (previous != null) {
                     throw new FrameworkException(CryptoReason.DESENSITIZE_DUPLICATE,
                             "脱敏类型 " + strategy.type() + " 注册了多个实现: "
                                     + previous.getClass().getName() + " / " + strategy.getClass().getName(),
@@ -80,11 +80,11 @@ public class DesensitizeStrategyFactory {
      * @return 脱敏后的值
      */
     public String desensitize(DesensitizeOption option, String value) {
-        if (StrUtil.isBlank(value) || !option.enabled()) {
+        if (CryptoStrings.isBlank(value) || !option.enabled()) {
             return value;
         }
         DesensitizeStrategy strategy = strategies.get(option.type());
-        if (ObjectUtil.isNotNull(strategy)) {
+        if (strategy != null) {
             return strategy.desensitize(value);
         }
         if (DesensitizeConstants.CUSTOM.equals(option.type())) {
@@ -118,9 +118,9 @@ public class DesensitizeStrategyFactory {
         if (prefixKeep + suffixKeep >= length) {
             return value;
         }
-        String prefix = prefixKeep > 0 ? StrUtil.subPre(value, prefixKeep) : StrUtil.EMPTY;
-        String suffix = suffixKeep > 0 ? StrUtil.subSuf(value, length - suffixKeep) : StrUtil.EMPTY;
-        String masked = StrUtil.repeat(option.replaceChar(), length - prefixKeep - suffixKeep);
+        String prefix = prefixKeep > 0 ? CryptoStrings.subPre(value, prefixKeep) : "";
+        String suffix = suffixKeep > 0 ? CryptoStrings.subSuf(value, length - suffixKeep) : "";
+        String masked = CryptoStrings.repeat(option.replaceChar(), length - prefixKeep - suffixKeep);
         return prefix + masked + suffix;
     }
 
@@ -139,8 +139,8 @@ public class DesensitizeStrategyFactory {
         int length = value.length();
         if (hideLast >= length) {
             // 值长不足隐藏位数——全掩（保守：短值无可展示前缀，裸奔不如全掩）
-            return StrUtil.repeat(option.replaceChar(), length);
+            return CryptoStrings.repeat(option.replaceChar(), length);
         }
-        return StrUtil.hide(value, length - hideLast, length);
+        return CryptoStrings.hide(value, length - hideLast, length);
     }
 }

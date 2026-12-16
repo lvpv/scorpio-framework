@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.crypto.config;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
+
 import com.lvpb.scorpio.framework.crypto.constant.CryptoConstants;
 import org.jspecify.annotations.NonNull;
 import org.springframework.boot.EnvironmentPostProcessor;
@@ -143,7 +143,7 @@ public class CryptoSecretEnvironmentPostProcessor implements EnvironmentPostProc
      */
     private boolean isBootstrapEnabled(ConfigurableEnvironment environment) {
         String value = environment.getProperty(CryptoConstants.BOOTSTRAP_ENABLED_PROPERTY);
-        return StrUtil.isBlank(value) || Boolean.parseBoolean(value.trim());
+        return CryptoStrings.isBlank(value) || Boolean.parseBoolean(value.trim());
     }
 
     /**
@@ -156,7 +156,7 @@ public class CryptoSecretEnvironmentPostProcessor implements EnvironmentPostProc
         for (String key : ALLOWED_FILE_KEYS) {
             try {
                 String value = environment.getProperty(key);
-                if (StrUtil.isNotBlank(value)) {
+                if (!CryptoStrings.isBlank(value)) {
                     explicit.put(key, value.trim());
                 }
             } catch (IllegalArgumentException e) {
@@ -175,7 +175,7 @@ public class CryptoSecretEnvironmentPostProcessor implements EnvironmentPostProc
     private Map<String, Object> loadOrCreateFile(ConfigurableEnvironment environment) {
         Path file = resolveFile(environment);
         Map<String, Object> existing = readValidated(file);
-        if (ObjectUtil.isNotNull(existing)) {
+        if (existing != null) {
             return existing;
         }
         Map<String, Object> generated = generate();
@@ -185,7 +185,7 @@ public class CryptoSecretEnvironmentPostProcessor implements EnvironmentPostProc
         } catch (java.nio.file.FileAlreadyExistsException e) {
             // 并发首启竞争落败——胜者已落盘，读胜者（短重试至写入完成）
             Map<String, Object> winner = readWithRetry(file);
-            if (ObjectUtil.isNull(winner)) {
+            if (winner == null) {
                 throw new IllegalStateException("自举密钥文件竞争读取超时: " + file);
             }
             return winner;
@@ -201,7 +201,7 @@ public class CryptoSecretEnvironmentPostProcessor implements EnvironmentPostProc
      */
     private Path resolveFile(ConfigurableEnvironment environment) {
         String configured = environment.getProperty(CryptoConstants.BOOTSTRAP_FILE_PROPERTY);
-        return StrUtil.isNotBlank(configured)
+        return !CryptoStrings.isBlank(configured)
                 ? Path.of(configured.trim())
                 : Path.of(System.getProperty("user.home"), ".scorpio", "secrets", "crypto.properties");
     }
@@ -267,7 +267,7 @@ public class CryptoSecretEnvironmentPostProcessor implements EnvironmentPostProc
         for (int i = 0; i < READ_RETRY_TIMES; i++) {
             try {
                 Map<String, Object> keys = readValidated(file);
-                if (ObjectUtil.isNotNull(keys)) {
+                if (keys != null) {
                     return keys;
                 }
             } catch (IllegalStateException e) {
@@ -312,7 +312,7 @@ public class CryptoSecretEnvironmentPostProcessor implements EnvironmentPostProc
      */
     private void writeAtomically(Path file, Map<String, Object> keys) throws IOException {
         Path directory = file.getParent();
-        if (ObjectUtil.isNull(directory)) {
+        if (directory == null) {
             throw new IllegalStateException("自举密钥文件必须有父目录: " + file);
         }
         Files.createDirectories(directory);
@@ -345,7 +345,7 @@ public class CryptoSecretEnvironmentPostProcessor implements EnvironmentPostProc
         validateBase64Key(CryptoConstants.MASTER_KEY_PROPERTY, keys);
         validateBase64Key(CryptoConstants.GLOBAL_KEY_PROPERTY, keys);
         Object keyId = keys.get(CryptoConstants.GLOBAL_KEY_ID_PROPERTY);
-        if (ObjectUtil.isNull(keyId) || !CryptoConstants.KEY_ID_PATTERN.matcher(String.valueOf(keyId)).matches()) {
+        if (keyId == null || !CryptoConstants.KEY_ID_PATTERN.matcher(String.valueOf(keyId)).matches()) {
             throw new IllegalStateException(CryptoConstants.GLOBAL_KEY_ID_PROPERTY
                     + " 必须匹配 [A-Za-z0-9_-]{1,32}: " + keyId);
         }
@@ -358,8 +358,8 @@ public class CryptoSecretEnvironmentPostProcessor implements EnvironmentPostProc
      */
     private void validateBase64Key(String keyName, Map<String, Object> keys) {
         Object value = keys.get(keyName);
-        String key = ObjectUtil.isNull(value) ? null : String.valueOf(value);
-        if (StrUtil.isBlank(key)) {
+        String key = value == null ? null : String.valueOf(value);
+        if (CryptoStrings.isBlank(key)) {
             throw new IllegalStateException(keyName + " 不可为空");
         }
         int length;
@@ -387,7 +387,7 @@ public class CryptoSecretEnvironmentPostProcessor implements EnvironmentPostProc
      */
     private void tightenPermissions(Path path, Set<PosixFilePermission> permissions) {
         try {
-            if (ObjectUtil.isNotNull(Files.getFileAttributeView(path, PosixFileAttributeView.class))) {
+            if (Files.getFileAttributeView(path, PosixFileAttributeView.class) != null) {
                 Files.setPosixFilePermissions(path, permissions);
             }
         } catch (IOException e) {

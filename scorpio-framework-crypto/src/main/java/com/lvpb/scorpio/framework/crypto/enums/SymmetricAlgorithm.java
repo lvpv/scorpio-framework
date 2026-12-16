@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.crypto.enums;
 
-import cn.hutool.core.util.ObjectUtil;
 
 /**
  * 对称加密算法枚举（23 号 Q1——国密/国际双栈混搭）
@@ -47,7 +46,7 @@ public enum SymmetricAlgorithm {
      * @return 算法枚举；null=未配置
      */
     public static SymmetricAlgorithm fromCode(String code) {
-        if (ObjectUtil.isNull(code) || code.isBlank()) {
+        if (code == null || code.isBlank()) {
             return null;
         }
         for (SymmetricAlgorithm algorithm : values()) {

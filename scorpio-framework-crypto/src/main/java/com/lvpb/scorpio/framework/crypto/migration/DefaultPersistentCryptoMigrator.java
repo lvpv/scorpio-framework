@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.crypto.migration;
 
-import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
+
 import com.lvpb.scorpio.framework.crypto.persistence.PersistentCiphertext;
 import com.lvpb.scorpio.framework.crypto.persistence.VersionedPersistentCryptoService;
 import org.jspecify.annotations.Nullable;
@@ -43,7 +44,7 @@ public class DefaultPersistentCryptoMigrator implements PersistentCryptoMigrator
 
     @Override
     public @Nullable String execute(@Nullable String value, CryptoMigrationReport report) {
-        if (StrUtil.isBlank(value)) {
+        if (CryptoStrings.isBlank(value)) {
             report.record(PersistentCiphertext.Format.EMPTY);
             return value;
         }

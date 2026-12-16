@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.crypto.desensitize;
 
-import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
+
 
 /**
  * 邮箱（首字符 + 域名：s******@ex.com）脱敏策略（23 号 Q8——内置八策略之一，注册制收集）。
@@ -33,6 +34,6 @@ public class EmailDesensitizeStrategy implements DesensitizeStrategy {
             return value;
         }
         // 掩码 [1, atIndex)——hide 原位替换不截断，域名段已在结果内，不再拼接后缀
-        return StrUtil.hide(value, 1, atIndex);
+        return CryptoStrings.hide(value, 1, atIndex);
     }
 }

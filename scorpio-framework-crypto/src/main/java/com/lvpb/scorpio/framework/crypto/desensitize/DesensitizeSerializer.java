@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.crypto.desensitize;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.annotation.FrameworkInternal;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -78,11 +76,11 @@ public class DesensitizeSerializer extends ValueSerializer<String> {
      */
     @Override
     public void serialize(String value, JsonGenerator generator, SerializationContext context) {
-        if (ObjectUtil.isNull(value)) {
+        if (value == null) {
             generator.writeNull();
             return;
         }
-        if (ObjectUtil.isNull(annotation) || ObjectUtil.isNull(boundFactory) || !annotation.enabled()) {
+        if (annotation == null || boundFactory == null || !annotation.enabled()) {
             // 未装配/未启用：原样输出（模块开关语义——类注解同述）
             generator.writeString(value);
             return;
@@ -91,7 +89,7 @@ public class DesensitizeSerializer extends ValueSerializer<String> {
             generator.writeString(boundFactory.desensitize(annotation, value));
         } catch (Exception e) {
             log.error("[scorpio] 脱敏失败 fail-mask（type={}，字段值长度 {}）：{}",
-                    annotation.type(), StrUtil.length(value), e.getMessage());
+                    annotation.type(), (value == null ? 0 : value.length()), e.getMessage());
             generator.writeString(MASK_FALLBACK);
         }
     }
@@ -105,12 +103,12 @@ public class DesensitizeSerializer extends ValueSerializer<String> {
     @Override
     public ValueSerializer<?> createContextual(SerializationContext context,
                                                @Nullable BeanProperty property) {
-        if (ObjectUtil.isNull(property)) {
+        if (property == null) {
             return this;
         }
         Desensitize found = property.getAnnotation(Desensitize.class);
         DesensitizeStrategyFactory current = factory;
-        if (ObjectUtil.isNull(found) || ObjectUtil.isNull(current)) {
+        if (found == null || current == null) {
             return this;
         }
         return new DesensitizeSerializer(found, current);
