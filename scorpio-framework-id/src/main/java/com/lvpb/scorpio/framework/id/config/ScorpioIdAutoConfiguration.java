@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.id.config;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.id.constant.IdConstants;
 import com.lvpb.scorpio.framework.id.mybatis.ScorpioIdentifierGenerator;
 import com.lvpb.scorpio.framework.id.segment.DynamicSegmentRegistry;
@@ -121,8 +120,8 @@ public class ScorpioIdAutoConfiguration implements SmartInitializingSingleton {
         boolean bridgePresent = isMybatisBridgePresent();
         log.info("[scorpio] id 已装配（引擎: {} | 动态号段: {} | MP 桥: {} | "
                         + "注册表容量上限: {} | 单号缺省位数: {}）",
-                ObjectUtil.isNotNull(runtime) ? "CosId 5.0" : "缺席（nextId 进程内兜底——单实例安全）",
-                ObjectUtil.isNotNull(registry) ? "就绪（RangeStore JDBC）" : "未装配（nextFormatted 不可用）",
+                runtime != null ? "CosId 5.0" : "缺席（nextId 进程内兜底——单实例安全）",
+                registry != null ? "就绪（RangeStore JDBC）" : "未装配（nextFormatted 不可用）",
                 bridgePresent ? "ASSIGN_ID 已接管" : "未接管（无 mybatis 或未启用桥）",
                 properties.getDynamicRegistryMaxSize(),
                 properties.getDefaultSequenceLength());

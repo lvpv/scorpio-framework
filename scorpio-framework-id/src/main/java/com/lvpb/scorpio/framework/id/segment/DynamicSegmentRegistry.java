@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.id.segment;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.id.config.ScorpioIdProperties;
 import com.lvpb.scorpio.framework.id.constant.IdConstants;
