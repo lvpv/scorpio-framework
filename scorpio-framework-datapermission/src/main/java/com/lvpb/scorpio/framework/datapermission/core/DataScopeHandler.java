@@ -1,8 +1,7 @@
 package com.lvpb.scorpio.framework.datapermission.core;
 
-import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
+import java.util.Objects;
+
 import com.baomidou.mybatisplus.extension.plugins.handler.MultiDataPermissionHandler;
 import com.lvpb.scorpio.framework.core.context.UserContext;
 import com.lvpb.scorpio.framework.datapermission.config.ScorpioDatapermissionProperties;
@@ -82,7 +81,7 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
         this.userProvider = userProvider;
         this.orgClosureProvider = orgClosureProvider;
         this.regionProvider = regionProvider;
-        this.customProviders = ObjectUtil.isNull(customProviders) ? Map.of() : customProviders.stream()
+        this.customProviders = customProviders == null ? Map.of() : customProviders.stream()
                 .collect(Collectors.toMap(DataScopePredicateProvider::scopeCode,
                         Function.identity(), (a, b) -> b));
         this.properties = properties;
@@ -104,11 +103,11 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
             return where;
         }
         String tableName = table.getName().toLowerCase();
-        String alias = ObjectUtil.isNotNull(table.getAlias()) ? table.getAlias().getName() : tableName;
+        String alias = table.getAlias() != null ? table.getAlias().getName() : tableName;
 
         // ② 表配置（未配置 → 策略处理）
         DataScopeTableConfig config = configProvider.findByTableName(tableName);
-        if (ObjectUtil.isNull(config)) {
+        if (config == null) {
             if (properties.getUnconfiguredTablePolicy()
                     == ScorpioDatapermissionProperties.UnconfiguredPolicy.DENY) {
                 // 06 号宪法：默认拒绝（生产红线——"永不默认放行"）
@@ -133,7 +132,7 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
         // ④ 范围集并集聚合（19 号核心裁决：DataScopeSet）
         List<DataScopeUserProvider.DataScope> scopes = resolveScopes(context);
         if (scopes.stream().map(DataScopeUserProvider.DataScope::code)
-                .filter(ObjectUtil::isNotNull)
+                .filter(Objects::nonNull)
                 .anyMatch(code -> code == DataScopeType.ALL.getCode())) {
             // ALL 短路直通（任一角色含全部即全量——并集语义）
             return where;
@@ -141,11 +140,11 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
 
         // ⑤ 逐范围构建谓词（OR 并集）
         Expression scopeCondition = buildUnion(scopes, context, config, alias);
-        if (ObjectUtil.isNull(scopeCondition)) {
+        if (scopeCondition == null) {
             return where;
         }
         // 与原条件 AND 连接（官方契约：返回追加后的 WHERE）
-        if (ObjectUtil.isNull(where)) {
+        if (where == null) {
             return scopeCondition;
         }
         return new net.sf.jsqlparser.expression.operators.conditional.AndExpression(where, scopeCondition);
@@ -155,7 +154,7 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
      * 范围集解析（用户 SPI + SELF 兜底 + 请求级缓存）。
      */
     private List<DataScopeUserProvider.DataScope> resolveScopes(DataScopeContext context) {
-        if (ObjectUtil.isNotNull(context.scopes())) {
+        if (context.scopes() != null) {
             return context.scopes();
         }
         List<DataScopeUserProvider.DataScope> scopes = userProvider.loadScopes(context.userId());
@@ -175,11 +174,11 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
         List<Expression> conditions = new ArrayList<>();
         for (DataScopeUserProvider.DataScope scope : scopes) {
             Expression single = buildSingle(scope, context, config, alias);
-            if (ObjectUtil.isNotNull(single)) {
+            if (single != null) {
                 conditions.add(single);
             }
         }
-        if (CollUtil.isEmpty(conditions)) {
+        if ((conditions == null || conditions.isEmpty())) {
             return null;
         }
         Expression union = conditions.getFirst();
@@ -197,7 +196,7 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
                                    DataScopeContext context, DataScopeTableConfig config, String alias) {
         Integer code = scope.code();
         DataScopeType type = DataScopeType.fromCode(code);
-        if (ObjectUtil.isNull(type)) {
+        if (type == null) {
             // 100+ 业务自定义码 → SPI 委派（未注册码 fail-closed 告警恒假）
             return buildCustom(code, context, config, alias);
         }
@@ -205,7 +204,7 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
         // 统一改走 SELF 等值语义（修复点：原实现降级后仍在原类型分支拼条件，如 ORG 缺列
         // 降级却拼 IN orgIds——语义错位，2026-11-01 单测实测暴露）
         String resolved = resolveColumn(type, config);
-        if (ObjectUtil.isNull(resolved)) {
+        if (resolved == null) {
             // 本范围列未配置且 SELF 列可用 → 降级 SELF（19 号 Q3-A 用户裁决）
             log.error("[scorpio] 数据权限配置缺陷降级：表 {} 范围[{}]缺列，已降级按[本人]范围执行——请补配置",
                     config.tableName(), type.getDescription());
@@ -238,7 +237,7 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
     @Nullable
     private Expression buildOrg(DataScopeContext context, String column,
                                 String alias, boolean includeChild, DataScopeTableConfig config) {
-        if (ObjectUtil.isNull(context.orgIds()) || context.orgIds().isEmpty()) {
+        if (context.orgIds() == null || context.orgIds().isEmpty()) {
             // 无部门：恒假（fail-safe——对齐 forge 无组织语义）
             return alwaysFalse();
         }
@@ -255,7 +254,7 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
     @Nullable
     private Expression buildCustomOrg(DataScopeUserProvider.DataScope scope,
                                        String column, DataScopeTableConfig config, String alias) {
-        if (ObjectUtil.isNull(scope.customOrgIds()) || scope.customOrgIds().isEmpty()) {
+        if (scope.customOrgIds() == null || scope.customOrgIds().isEmpty()) {
             log.warn("[scorpio] CUSTOM_ORG 范围无部门明细，恒假兜底");
             return alwaysFalse();
         }
@@ -268,7 +267,7 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
     @Nullable
     private Expression buildRegion(DataScopeContext context, String column,
                                    DataScopeTableConfig config, String alias) {
-        if (StrUtil.isBlank(context.regionCode())) {
+        if ((context.regionCode() == null || context.regionCode().isBlank())) {
             log.warn("[scorpio] REGION 范围用户无区划编码，恒假兜底: userId={}", context.userId());
             return alwaysFalse();
         }
@@ -291,14 +290,14 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
     private Expression buildCustom(int code, DataScopeContext context,
                                    DataScopeTableConfig config, String alias) {
         DataScopePredicateProvider provider = customProviders.get(code);
-        if (ObjectUtil.isNull(provider)) {
+        if (provider == null) {
             log.error("[scorpio] 自定义范围码 {} 未注册 Provider——恒假兜底（表={}）",
                     code, config.tableName());
             return alwaysFalse();
         }
         SqlPredicate predicate = provider.buildPredicate(context.userId(),
-                StrUtil.blankToDefault(config.userIdColumn(), ""), config);
-        if (ObjectUtil.isNull(predicate)) {
+                (config.userIdColumn() == null || config.userIdColumn().isBlank() ? "" : config.userIdColumn()), config);
+        if (predicate == null) {
             return alwaysFalse();
         }
         return predicate.toExpression(qualified(alias, config.userIdColumn()));
@@ -319,10 +318,10 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
             case REGION -> config.regionCodeColumn();
             case ALL -> null;
         };
-        if (ObjectUtil.isNotNull(column) && !column.isBlank() && column.matches(SAFE_COLUMN)) {
+        if (column != null && !column.isBlank() && column.matches(SAFE_COLUMN)) {
             return column;
         }
-        if (ObjectUtil.isNotNull(column) && !column.matches(SAFE_COLUMN)) {
+        if (column != null && !column.matches(SAFE_COLUMN)) {
             // 非法标识符（防注入红线）→ fail-closed 恒假
             log.error("[scorpio] 数据权限列配置非法标识符：表 {} 列名 {}——恒假兜底",
                     config.tableName(), column);
@@ -330,7 +329,7 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
         }
         // 本范围列缺失：SELF 列可用 → 降级（返回 null）；也缺 → fail-closed
         String selfColumn = config.userIdColumn();
-        if (ObjectUtil.isNull(selfColumn) || selfColumn.isBlank() || !selfColumn.matches(SAFE_COLUMN)) {
+        if (selfColumn == null || selfColumn.isBlank() || !selfColumn.matches(SAFE_COLUMN)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
         }
         return null;
@@ -344,7 +343,7 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
      * @return 带别名的完整列名（alias.column）
      */
     private String qualified(@Nullable String alias, @NonNull String column) {
-        return StrUtil.isBlank(alias) ? column : alias + "." + column;
+        return (alias == null || alias.isBlank()) ? column : alias + "." + column;
     }
 
     /**
@@ -361,12 +360,12 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
      */
     private DataScopeContext currentContext() {
         var user = UserContext.getUser();
-        if (ObjectUtil.isNull(user) || ObjectUtil.isNull(user.getUserId())) {
+        if (user == null || user.getUserId() == null) {
             return DataScopeContext.anonymous();
         }
         // 请求级缓存（同请求多表回调共享一次范围集查询——Q8 热路径优化）
         DataScopeContext cached = DataScopeIgnoreContext.currentScopeContext();
-        if (ObjectUtil.isNotNull(cached) && cached.userId().equals(user.getUserId())) {
+        if (cached != null && cached.userId().equals(user.getUserId())) {
             return cached;
         }
         DataScopeContext context = DataScopeContext.builder()
