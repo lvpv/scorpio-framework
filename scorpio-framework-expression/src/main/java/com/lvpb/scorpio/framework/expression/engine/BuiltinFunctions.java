@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.expression.engine;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.googlecode.aviator.runtime.function.AbstractFunction;
 import com.googlecode.aviator.runtime.type.AviatorBigInt;
 import com.googlecode.aviator.runtime.type.AviatorBoolean;
@@ -281,11 +280,11 @@ public final class BuiltinFunctions {
         if (value instanceof Boolean b) {
             return b;
         }
-        return ObjectUtil.isNotNull(value);
+        return (value) != null;
     }
 
     private static boolean isNil(Map<String, Object> env, AviatorObject object) {
-        return ObjectUtil.isNull(object) || object == AviatorNil.NIL || object.getValue(env) == null;
+        return (object) == null || object == AviatorNil.NIL || object.getValue(env) == null;
     }
 
     /**

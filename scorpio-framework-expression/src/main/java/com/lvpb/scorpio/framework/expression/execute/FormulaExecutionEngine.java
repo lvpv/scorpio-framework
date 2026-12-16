@@ -1,10 +1,9 @@
 package com.lvpb.scorpio.framework.expression.execute;
 
-import cn.hutool.core.util.ObjectUtil;
-import com.lvpb.scorpio.framework.core.exception.BusinessException;
+import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.expression.config.ScorpioExpressionProperties;
 import com.lvpb.scorpio.framework.expression.engine.SandboxedAviatorEngine;
-import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.expression.exception.ExpressionReason;
 import com.lvpb.scorpio.framework.expression.spi.AggregateDataProvider;
 import com.lvpb.scorpio.framework.expression.spi.LookupDataProvider;
 import lombok.extern.slf4j.Slf4j;
@@ -83,12 +82,12 @@ public class FormulaExecutionEngine {
         List<String> failedFields = new ArrayList<>();
         for (String fieldCode : set.topologicalOrder()) {
             FormulaSet.FormulaBinding binding = set.bindings().get(fieldCode);
-            if (ObjectUtil.isNull(binding)) {
+            if ((binding) == null) {
                 continue;
             }
             // LENIENT 级联跳过：依赖字段已失败 → UPSTREAM_FAILED（根因指认）
             String upstream = firstFailedDependency(binding.dependsOn(), failedFields);
-            if (ObjectUtil.isNotNull(upstream)) {
+            if ((upstream) != null) {
                 skipped.add(FieldError.upstream(fieldCode, upstream));
                 failedFields.add(fieldCode);
                 continue;
@@ -97,14 +96,14 @@ public class FormulaExecutionEngine {
                 Object value = engine.execute(binding.expression(), env);
                 env.put(fieldCode, value);       // 下游公式的输入
                 computed.put(fieldCode, value);  // 结果清单
-            } catch (BusinessException e) {
+            } catch (FrameworkException e) {
                 FieldError error = toFieldError(fieldCode, binding, e);
                 errors.add(error);
                 failedFields.add(fieldCode);
                 if (mode == Mode.STRICT) {
                     // 严格模式：中止后续（带已完成结果+错误清单）
-                    throw new BusinessException(CoreExceptionCode.DATA_VALIDATION_FAILED,
-                            strictMessage(errors, skipped), null);
+                    throw new FrameworkException(ExpressionReason.EXPR_STRICT_FAILED,
+                            strictMessage(errors, skipped));
                 }
             }
         }
@@ -135,8 +134,8 @@ public class FormulaExecutionEngine {
                     com.googlecode.aviator.runtime.type.AviatorObject objectCode,
                     com.googlecode.aviator.runtime.type.AviatorObject fieldCode,
                     com.googlecode.aviator.runtime.type.AviatorObject condition) {
-                if (ObjectUtil.isNull(lookup)) {
-                    throw new BusinessException(CoreExceptionCode.BUSINESS_ERROR, "LOOKUP Provider 未注册", null);
+                if ((lookup) == null) {
+                    throw new FrameworkException(ExpressionReason.EXPR_PROVIDER_MISSING, "LOOKUP Provider 未注册");
                 }
                 Object result = lookup.lookup(new LookupDataProvider.LookupRequest(
                         String.valueOf(objectCode.getValue(evalEnv)),
@@ -157,8 +156,8 @@ public class FormulaExecutionEngine {
                     com.googlecode.aviator.runtime.type.AviatorObject relationCode,
                     com.googlecode.aviator.runtime.type.AviatorObject fieldCode,
                     com.googlecode.aviator.runtime.type.AviatorObject aggregateFn) {
-                if (ObjectUtil.isNull(aggregate)) {
-                    throw new BusinessException(CoreExceptionCode.BUSINESS_ERROR, "AGGREGATE Provider 未注册", null);
+                if ((aggregate) == null) {
+                    throw new FrameworkException(ExpressionReason.EXPR_PROVIDER_MISSING, "AGGREGATE Provider 未注册");
                 }
                 Object result = aggregate.aggregate(new AggregateDataProvider.AggregateRequest(
                         String.valueOf(relationCode.getValue(evalEnv)),
@@ -173,7 +172,7 @@ public class FormulaExecutionEngine {
      * Java 值转 Aviator 值（Provider 返回值适配）。
      */
     private com.googlecode.aviator.runtime.type.AviatorObject toAviator(Object value) {
-        if (ObjectUtil.isNull(value)) {
+        if ((value) == null) {
             return com.googlecode.aviator.runtime.type.AviatorNil.NIL;
         }
         if (value instanceof Number number) {
@@ -206,14 +205,14 @@ public class FormulaExecutionEngine {
      * long selector]）。
      */
     private FieldError toFieldError(String fieldCode, FormulaSet.FormulaBinding binding,
-                                    BusinessException exception) {
-        // R15：模块无自备码表后，按协议消息区分字段错误类型（超时 / 缺变量 / 其它执行失败）
+                                    FrameworkException exception) {
         String message = exception.getMessage();
         FormulaErrorType type;
-        if (message != null && message.contains("超时")) {
+        ExpressionReason reason = exception.getReason() instanceof ExpressionReason r ? r : null;
+        if (reason == ExpressionReason.EXPR_TIMEOUT || (message != null && message.contains("超时"))) {
             type = FormulaErrorType.TIMEOUT;
-        } else if (message != null
-                && (message.contains("未声明的变量") || message.contains("未知变量"))) {
+        } else if (reason == ExpressionReason.EXPR_UNKNOWN_VARIABLE
+                || (message != null && (message.contains("未声明的变量") || message.contains("未知变量")))) {
             type = FormulaErrorType.VARIABLE_MISSING;
         } else {
             type = FormulaErrorType.EXECUTION_FAILED;
