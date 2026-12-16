@@ -1,8 +1,7 @@
 package com.lvpb.scorpio.framework.outbound.signer;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
-import cn.hutool.core.util.IdUtil;
+import java.util.UUID;
+
 import com.lvpb.scorpio.framework.outbound.security.OutboundUrlNormalizer;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -46,19 +45,19 @@ public class HmacSha256OutboundSigner implements OutboundRequestSigner {
     public void sign(String scene, String method, OutboundUrlNormalizer.NormalizedTarget target,
                      Map<String, String> headers, byte[] body,
                      @Nullable OutboundSecretProvider secretProvider) {
-        if (ObjectUtil.isNull(secretProvider)) {
+        if (secretProvider == null) {
             log.warn("[scorpio][outbound] 签名场景 {} 无密钥面——跳过签名", scene);
             return;
         }
         String secret = secretProvider.secretOf(scene);
-        if (StrUtil.isBlank(secret)) {
+        if ((secret == null || secret.isBlank())) {
             log.warn("[scorpio][outbound] 场景 {} 无签名密钥——跳过签名", scene);
             return;
         }
-        String appId = StrUtil.blankToDefault(secretProvider.appId(), "");
+        String appId = (secretProvider.appId() == null || secretProvider.appId().isBlank() ? "" : secretProvider.appId());
         long timestamp = System.currentTimeMillis();
-        String nonce = IdUtil.fastSimpleUUID() + IdUtil.fastSimpleUUID();
-        String uri = StrUtil.blankToDefault(target.path(), "/");
+        String nonce = UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", "");
+        String uri = (target.path() == null || target.path().isBlank() ? "/" : target.path());
         String canonical = appId + "\n" + timestamp + "\n" + nonce + "\n"
                 + method.toUpperCase() + "\n" + uri + "\n" + sha256Hex(body);
         String signature = hmacSha256Hex(canonical, secret);
@@ -74,7 +73,7 @@ public class HmacSha256OutboundSigner implements OutboundRequestSigner {
     private String sha256Hex(byte[] body) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(ObjectUtil.isNull(body) ? new byte[0] : body));
+            return HexFormat.of().formatHex(digest.digest(body == null ? new byte[0] : body));
         } catch (Exception e) {
             throw new IllegalStateException("SHA-256 摘要算法不可用", e);
         }

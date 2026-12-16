@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.job.schedule;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.job.exception.JobReason;
 import org.jspecify.annotations.Nullable;
@@ -26,7 +25,7 @@ public final class JobCronUtils {
      * @throws BusinessException JOB_TIMEZONE_INVALID
      */
     public static ZoneId resolveTimezone(@Nullable String timezone) {
-        if (StrUtil.isBlank(timezone)) {
+        if ((timezone == null || timezone.isBlank())) {
             return ZoneId.of("Asia/Shanghai");
         }
         String trimmed = timezone.trim();
@@ -50,7 +49,7 @@ public final class JobCronUtils {
      * @throws BusinessException JOB_CRON_INVALID
      */
     public static void validateCron(String cron, ZoneId timezone) {
-        if (StrUtil.isBlank(cron)) {
+        if ((cron == null || cron.isBlank())) {
             throw new FrameworkException(JobReason.JOB_CRON_INVALID);
         }
         try {

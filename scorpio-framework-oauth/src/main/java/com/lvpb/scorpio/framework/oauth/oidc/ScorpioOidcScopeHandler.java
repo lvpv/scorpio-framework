@@ -2,8 +2,6 @@ package com.lvpb.scorpio.framework.oauth.oidc;
 
 import cn.dev33.satoken.oauth2.data.model.oidc.IdTokenModel;
 import cn.dev33.satoken.oauth2.scope.handler.OidcScopeHandler;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.session.LoginIds;
 import com.lvpb.scorpio.framework.oauth.spi.OauthUserInfoLoader;
 import java.util.LinkedHashMap;
@@ -32,22 +30,22 @@ public class ScorpioOidcScopeHandler extends OidcScopeHandler {
     @Override
     public IdTokenModel workExtraData(IdTokenModel idToken) {
         OauthUserInfoLoader loader = userInfoLoaders.getIfAvailable();
-        if (ObjectUtil.isNull(loader)) {
+        if (loader == null) {
             return idToken;
         }
         Long userId = LoginIds.parseUserId(idToken.sub);
-        if (ObjectUtil.isNull(userId) || userId <= 0L) {
+        if (userId == null || userId <= 0L) {
             return idToken;
         }
         Map<String, Object> claims = loader.load(userId, List.of("openid", "profile", "oidc"));
-        if (ObjectUtil.isNull(claims) || claims.isEmpty()) {
+        if (claims == null || claims.isEmpty()) {
             return idToken;
         }
-        if (ObjectUtil.isNull(idToken.extraData)) {
+        if (idToken.extraData == null) {
             idToken.extraData = new LinkedHashMap<>();
         }
         claims.forEach((key, value) -> {
-            if (StrUtil.isNotBlank(key) && ObjectUtil.isNotNull(value) && !isReserved(key)) {
+            if ((key != null && !key.isBlank()) && value != null && !isReserved(key)) {
                 idToken.extraData.put(key, value);
             }
         });
@@ -61,7 +59,7 @@ public class ScorpioOidcScopeHandler extends OidcScopeHandler {
     }
 
     private static boolean isReserved(@Nullable String key) {
-        if (StrUtil.isBlank(key)) {
+        if ((key == null || key.isBlank())) {
             return true;
         }
         return switch (key) {

@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.job.spi;
 
-import cn.hutool.core.util.ObjectUtil;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
@@ -40,7 +39,7 @@ public record JobContext(
      * @return 参数 Map；无参数或非 JSON 空表
      */
     public Map<String, Object> paramsAsMap() {
-        if (ObjectUtil.isNull(params) || params.isBlank()) {
+        if (params == null || params.isBlank()) {
             return Map.of();
         }
         try {

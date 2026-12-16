@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.excel.template;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.excel.engine.ExcelHeaders;
 import com.lvpb.scorpio.framework.excel.exception.ExcelReason;
@@ -62,7 +60,7 @@ public class ExcelTemplateGenerator {
      */
     public byte[] generate(List<ExcelColumnDefinition> columns, @Nullable List<ExcelImportRule> rules,
                            String sheetName) {
-        if (ObjectUtil.isEmpty(columns)) {
+        if ((columns == null || columns.isEmpty())) {
             throw new FrameworkException(ExcelReason.EXCEL_COLUMNS_REQUIRED);
         }
         Map<String, ExcelImportRule> ruleMap = new HashMap<>();
@@ -84,7 +82,7 @@ public class ExcelTemplateGenerator {
                 displayName = displayName + "*";
             }
             headNames.add(displayName);
-            if (StrUtil.isNotBlank(column.dictType()) && dictProvider != null) {
+            if ((column.dictType() != null && !column.dictType().isBlank()) && dictProvider != null) {
                 List<String> labels = dictProvider.dropdownLabels(column.dictType());
                 if (!labels.isEmpty()) {
                     dropdowns.put(i, labels);
@@ -102,7 +100,7 @@ public class ExcelTemplateGenerator {
             builder.registerWriteHandler(new DropdownWriteHandler(dropdowns));
         }
         try (ExcelWriter writer = builder.build()) {
-            WriteSheet sheet = FesodSheet.writerSheet(StrUtil.blankToDefault(sheetName, "导入模板")).build();
+            WriteSheet sheet = FesodSheet.writerSheet((sheetName == null || sheetName.isBlank() ? "导入模板" : sheetName)).build();
             writer.write(List.of(), sheet);
             writer.finish();
         }

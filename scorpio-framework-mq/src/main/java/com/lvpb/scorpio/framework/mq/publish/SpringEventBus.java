@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.mq.publish;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.event.DomainEvent;
 import com.lvpb.scorpio.framework.core.event.EventBus;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
@@ -78,9 +77,9 @@ public class SpringEventBus implements EventBus {
         this.registry = registry;
         this.properties = properties;
         this.metrics = metrics == null ? MqMetrics.NOOP : metrics;
-        TransactionTemplate template = ObjectUtil.isNotNull(transactionManager)
+        TransactionTemplate template = transactionManager != null
                 ? new TransactionTemplate(transactionManager) : null;
-        if (ObjectUtil.isNotNull(template)) {
+        if (template != null) {
             template.setPropagationBehavior(TransactionTemplate.PROPAGATION_REQUIRES_NEW);
         }
         this.standaloneTransaction = template;
@@ -119,7 +118,7 @@ public class SpringEventBus implements EventBus {
     @Override
     public void publishDelayed(DomainEvent event, Duration delay) {
         OutboxStore store = requireStore();
-        if (ObjectUtil.isNull(delay) || delay.isNegative() || delay.isZero()) {
+        if (delay == null || delay.isNegative() || delay.isZero()) {
             throw new FrameworkException(MqReason.EVENT_DELAY_INVALID);
         }
         enqueue(store, event, LocalDateTime.now().plus(delay));
@@ -128,14 +127,14 @@ public class SpringEventBus implements EventBus {
     @Override
     public void publishBatch(List<? extends DomainEvent> events) {
         OutboxStore store = requireStore();
-        if (ObjectUtil.isEmpty(events)) {
+        if ((events == null || events.isEmpty())) {
             return;
         }
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             writeOutbox(store, events.stream().map(event -> buildRecord(store, event, LocalDateTime.now())).toList());
         } else {
             TransactionTemplate template = standaloneTransaction;
-            if (ObjectUtil.isNull(template)) {
+            if (template == null) {
                 writeOutbox(store, events.stream().map(event -> buildRecord(store, event, LocalDateTime.now())).toList());
             } else {
                 template.executeWithoutResult(status -> writeOutbox(store,
@@ -147,7 +146,7 @@ public class SpringEventBus implements EventBus {
 
     private void deliverBroadcast(DomainEvent event, String payload) {
         EventBroadcaster broadcaster = broadcasterProvider.getIfAvailable();
-        if (ObjectUtil.isNull(broadcaster)) {
+        if (broadcaster == null) {
             log.warn("[scorpio][mq] 广播底座缺席，本机一次（{}）", EventPayloadCodec.observeLine(event));
             publishLocalFallback(event);
             return;
@@ -171,7 +170,7 @@ public class SpringEventBus implements EventBus {
             writeOutbox(store, List.of(buildRecord(store, event, availableAt)));
             return;
         }
-        if (ObjectUtil.isNull(standaloneTransaction)) {
+        if (standaloneTransaction == null) {
             writeOutbox(store, List.of(buildRecord(store, event, availableAt)));
             return;
         }
@@ -198,7 +197,7 @@ public class SpringEventBus implements EventBus {
         record.setSource(event.getSource());
         record.setAggregateType(event.getAggregateType());
         record.setAggregateId(event.getAggregateId());
-        if (ObjectUtil.isNotNull(event.getAggregateType()) && ObjectUtil.isNotNull(event.getAggregateId())) {
+        if (event.getAggregateType() != null && event.getAggregateId() != null) {
             record.setAggregateSequence(store.nextSequence(tenantId, event.getAggregateType(), event.getAggregateId()));
         }
         record.setPayload(payload);
@@ -215,7 +214,7 @@ public class SpringEventBus implements EventBus {
             store.insertBatch(records);
             return;
         }
-        if (ObjectUtil.isNull(standaloneTransaction)) {
+        if (standaloneTransaction == null) {
             store.insertBatch(records);
             return;
         }
@@ -223,7 +222,7 @@ public class SpringEventBus implements EventBus {
     }
 
     private void requireRegistered(DomainEvent event) {
-        if (ObjectUtil.isNull(registry.resolve(event.getEventType()))) {
+        if (registry.resolve(event.getEventType()) == null) {
             throw new FrameworkException(MqReason.EVENT_TYPE_NOT_REGISTERED);
         }
     }
@@ -236,7 +235,7 @@ public class SpringEventBus implements EventBus {
             throw new BusinessException(CoreExceptionCode.EVENT_RELIABLE_NOT_SUPPORTED);
         }
         OutboxStore store = storeProvider.getIfAvailable();
-        if (ObjectUtil.isNull(store)) {
+        if (store == null) {
             throw new BusinessException(CoreExceptionCode.EVENT_RELIABLE_NOT_SUPPORTED);
         }
         return store;

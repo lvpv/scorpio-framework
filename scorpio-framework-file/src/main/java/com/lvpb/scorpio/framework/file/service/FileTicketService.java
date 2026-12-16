@@ -1,8 +1,7 @@
 package com.lvpb.scorpio.framework.file.service;
 
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.StrUtil;
-import cn.hutool.crypto.SecureUtil;
+import java.util.UUID;
+
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.context.UserContext;
 import com.lvpb.scorpio.framework.core.context.UserInfo;
@@ -60,7 +59,7 @@ public class FileTicketService {
         this.properties = properties;
         this.currentSecret = material(properties.getPresignHmacSecret(), true);
         this.currentKeyId = keyIdOf(this.currentSecret);
-        if (StrUtil.isNotBlank(properties.getPresignHmacSecretPrevious())) {
+        if ((properties.getPresignHmacSecretPrevious() != null && !properties.getPresignHmacSecretPrevious().isBlank())) {
             this.previousSecret = material(properties.getPresignHmacSecretPrevious(), false);
             this.previousKeyId = keyIdOf(this.previousSecret);
         } else {
@@ -113,7 +112,7 @@ public class FileTicketService {
         }
         FileAccessContext context = currentContext();
         for (String fileId : fileIds) {
-            if (StrUtil.isBlank(fileId)) {
+            if ((fileId == null || fileId.isBlank())) {
                 continue;
             }
             Optional<FileMetadata> found = metadataStore.findByFileId(tenantId, fileId.trim())
@@ -168,7 +167,7 @@ public class FileTicketService {
             return urls;
         }
         for (String fileId : fileIds) {
-            if (StrUtil.isBlank(fileId)) {
+            if ((fileId == null || fileId.isBlank())) {
                 continue;
             }
             FileMetadata metadata = metadataStore.findByFileId(tenantId, fileId.trim())
@@ -186,7 +185,7 @@ public class FileTicketService {
      * @return 票；无效 empty
      */
     public Optional<FileTicket> verify(@Nullable String token) {
-        if (StrUtil.isBlank(token)) {
+        if ((token == null || token.isBlank())) {
             return Optional.empty();
         }
         int dot = token.lastIndexOf('.');
@@ -292,26 +291,26 @@ public class FileTicketService {
     }
 
     private static String urlPrefix(String urlPrefix) {
-        return StrUtil.blankToDefault(urlPrefix, DEFAULT_TICKET_PREFIX);
+        return (urlPrefix == null || urlPrefix.isBlank() ? DEFAULT_TICKET_PREFIX : urlPrefix);
     }
 
     private static String material(@Nullable String configured, boolean randomIfBlank) {
-        if (StrUtil.isNotBlank(configured)) {
+        if ((configured != null && !configured.isBlank())) {
             return FileConstants.PRESIGN_HMAC_SALT + ":" + configured;
         }
         if (!randomIfBlank) {
             return FileConstants.PRESIGN_HMAC_SALT + ":";
         }
-        return FileConstants.PRESIGN_HMAC_SALT + ":" + IdUtil.fastSimpleUUID();
+        return FileConstants.PRESIGN_HMAC_SALT + ":" + UUID.randomUUID().toString().replace("-", "");
     }
 
     private static String keyIdOf(String secret) {
-        String hex = SecureUtil.sha256(secret);
+        String hex = com.lvpb.scorpio.framework.core.util.Digests.sha256(secret);
         return hex.substring(0, 8);
     }
 
     private static String hmac(String body, String secret) {
-        return SecureUtil.hmacSha256(secret.getBytes(StandardCharsets.UTF_8)).digestHex(body);
+        return hmacSha256Hex(secret.getBytes(StandardCharsets.UTF_8), body);
     }
 
     private static Long requireTenant() {
@@ -331,5 +330,16 @@ public class FileTicketService {
                 || list.contains(UserInfo.PERMISSION_ALL)
                 || (roles != null && (roles.contains(UserInfo.ROLE_SUPER_ADMIN) || roles.contains("admin")));
         return new FileAccessContext(TenantContext.getTenantId(), UserContext.getUserId(), admin, null, list);
+    }
+
+    private static String hmacSha256Hex(byte[] key, String body) {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"));
+            return java.util.HexFormat.of().formatHex(
+                    mac.doFinal(body.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException("HmacSHA256 unavailable", e);
+        }
     }
 }

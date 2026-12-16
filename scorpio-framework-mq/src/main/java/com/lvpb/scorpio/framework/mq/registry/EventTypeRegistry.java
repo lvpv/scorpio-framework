@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.mq.registry;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.event.DomainEvent;
 import org.jspecify.annotations.Nullable;
 
@@ -44,11 +43,11 @@ public final class EventTypeRegistry {
      */
     public int register(String eventType, Class<? extends DomainEvent> eventClass) {
         Class<? extends DomainEvent> previous = mapping.putIfAbsent(eventType, eventClass);
-        if (ObjectUtil.isNotNull(previous) && previous != eventClass) {
+        if (previous != null && previous != eventClass) {
             throw new IllegalStateException("事件类型码冲突（框架模块自报注册）: " + eventType
                     + " -> " + eventClass.getName() + " vs " + previous.getName());
         }
-        return ObjectUtil.isNull(previous) ? 1 : 0;
+        return previous == null ? 1 : 0;
     }
 
     /**

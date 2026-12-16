@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.open.policy;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.open.annotation.OpenApi;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.server.PathContainer;
@@ -42,7 +40,7 @@ public class OpenPolicyResolver {
             if (!matches(override.path(), uri)) {
                 continue;
             }
-            if (StrUtil.isNotBlank(override.method())
+            if ((override.method() != null && !override.method().isBlank())
                     && !override.method().equalsIgnoreCase(method)) {
                 continue;
             }
@@ -58,11 +56,11 @@ public class OpenPolicyResolver {
                 orOverride(override.idempotent(), baseline.idempotent()),
                 orOverride(override.rateLimit(), baseline.rateLimit()),
                 orOverride(override.audit(), baseline.audit()),
-                ObjectUtil.isNotNull(override.qps()) ? override.qps() : baseline.qps());
+                override.qps() != null ? override.qps() : baseline.qps());
     }
 
     private static boolean orOverride(@Nullable Boolean override, boolean fallback) {
-        return ObjectUtil.isNotNull(override) ? override : fallback;
+        return override != null ? override : fallback;
     }
 
     private static boolean matches(String pattern, String path) {

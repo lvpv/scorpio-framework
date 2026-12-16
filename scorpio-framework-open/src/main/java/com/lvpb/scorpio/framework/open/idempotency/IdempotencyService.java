@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.open.idempotency;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
@@ -63,7 +62,7 @@ public class IdempotencyService {
      */
     public IdempotencyOutcome begin(String appId, String method, String route,
                                     String rawKey, String bodyDigest) {
-        if (StrUtil.isBlank(appId) || StrUtil.isBlank(rawKey) || !KEY_PATTERN.matcher(rawKey).matches()) {
+        if ((appId == null || appId.isBlank()) || (rawKey == null || rawKey.isBlank()) || !KEY_PATTERN.matcher(rawKey).matches()) {
             throw new FrameworkException(OpenReason.OPEN_IDEMPOTENCY_KEY_INVALID);
         }
         RedissonClient redisson = redisson();
@@ -180,7 +179,7 @@ public class IdempotencyService {
             throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
         }
         int status = Integer.parseInt(lines[0]);
-        String type = StrUtil.isEmpty(lines[1]) ? null : lines[1];
+        String type = (lines[1] == null || lines[1].isEmpty()) ? null : lines[1];
         byte[] body = Base64.getDecoder().decode(lines[3]);
         return new IdempotencySnapshot(status, type, lines[2], body);
     }

@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.job.registry;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.job.spi.JobHandler;
 import com.lvpb.scorpio.framework.job.spi.JobHandlerAnnotation;
 import org.jspecify.annotations.Nullable;
@@ -27,18 +26,18 @@ public final class JobHandlerNames {
     public static String resolve(JobHandler handler, @Nullable String beanName) {
         Class<?> type = userClass(handler);
         JobHandlerAnnotation annotation = type.getAnnotation(JobHandlerAnnotation.class);
-        if (annotation != null && StrUtil.isNotBlank(annotation.value())) {
+        if (annotation != null && (annotation.value() != null && !annotation.value().isBlank())) {
             return annotation.value().trim();
         }
         String explicit = handler.code();
-        if (StrUtil.isNotBlank(explicit)) {
+        if ((explicit != null && !explicit.isBlank())) {
             return explicit.trim();
         }
-        if (StrUtil.isNotBlank(beanName) && !beanName.contains("$")) {
+        if ((beanName != null && !beanName.isBlank()) && !beanName.contains("$")) {
             return beanName;
         }
         String simple = type.getSimpleName();
-        if (StrUtil.isBlank(simple) || simple.contains("$")) {
+        if ((simple == null || simple.isBlank()) || simple.contains("$")) {
             throw new IllegalStateException("无法解析 JobHandler 名称: " + type.getName());
         }
         return Introspector.decapitalize(simple);

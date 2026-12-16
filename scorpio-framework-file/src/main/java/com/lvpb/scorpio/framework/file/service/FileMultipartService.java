@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.file.service;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.file.exception.FileReason;
 import com.lvpb.scorpio.framework.file.config.ScorpioFileProperties;
@@ -184,7 +183,7 @@ public class FileMultipartService {
     }
 
     private List<Integer> parseReceived(@Nullable String receivedParts) {
-        if (ObjectUtil.isNull(receivedParts) || receivedParts.isBlank()) {
+        if (receivedParts == null || receivedParts.isBlank()) {
             return List.of();
         }
         return Arrays.stream(receivedParts.split(","))

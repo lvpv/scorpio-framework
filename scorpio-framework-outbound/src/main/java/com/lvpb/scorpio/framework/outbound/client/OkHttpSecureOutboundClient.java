@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.outbound.client;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.outbound.audit.OutboundAuditPublisher;
@@ -211,7 +210,7 @@ public class OkHttpSecureOutboundClient implements SecureOutboundClient {
     }
 
     private String buildUrl(OutboundUrlNormalizer.NormalizedTarget target, OutboundRequest request) {
-        String path = StrUtil.blankToDefault(target.path(), "/");
+        String path = (target.path() == null || target.path().isBlank() ? "/" : target.path());
         if (!path.startsWith("/")) {
             path = "/" + path;
         }
@@ -224,7 +223,7 @@ public class OkHttpSecureOutboundClient implements SecureOutboundClient {
     }
 
     private static String canonicalMethod(@Nullable String method) {
-        if (StrUtil.isBlank(method)) {
+        if ((method == null || method.isBlank())) {
             throw new FrameworkException(OutboundReason.OUTBOUND_METHOD_REJECTED);
         }
         String canonical = method.trim().toUpperCase(Locale.ROOT);
@@ -240,7 +239,7 @@ public class OkHttpSecureOutboundClient implements SecureOutboundClient {
             return safe;
         }
         customHeaders.forEach((name, value) -> {
-            if (StrUtil.isBlank(name) || StrUtil.isBlank(value)) {
+            if ((name == null || name.isBlank()) || (value == null || value.isBlank())) {
                 return;
             }
             if (FORBIDDEN_HEADERS.stream().anyMatch(name::equalsIgnoreCase)) {

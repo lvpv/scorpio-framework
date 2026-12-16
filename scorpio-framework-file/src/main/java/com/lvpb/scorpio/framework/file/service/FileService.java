@@ -1,8 +1,7 @@
 package com.lvpb.scorpio.framework.file.service;
 
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
+import java.util.UUID;
+
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.context.TraceContext;
 import com.lvpb.scorpio.framework.core.context.UserContext;
@@ -152,10 +151,10 @@ public class FileService {
             throw new FrameworkException(FileReason.FILE_NAME_INVALID);
         }
         if (command.audience() != null || command.role() != null
-                || StrUtil.isNotBlank(command.businessType()) || StrUtil.isNotBlank(command.businessId())) {
+                || (command.businessType() != null && !command.businessType().isBlank()) || (command.businessId() != null && !command.businessId().isBlank())) {
             throw new FrameworkException(FileReason.FILE_PROFILE_UNSUPPORTED);
         }
-        if (StrUtil.isBlank(properties.resolvedDomain())) {
+        if ((properties.resolvedDomain() == null || properties.resolvedDomain().isBlank())) {
             throw new FrameworkException(FileReason.FILE_DOMAIN_REQUIRED);
         }
         String basename = validator.validateName(command.originalName());
@@ -177,7 +176,7 @@ public class FileService {
     public String urlOf(String objectKey) {
         requirePathApi();
         assertSafeObjectKey(objectKey);
-        if (StrUtil.isBlank(properties.resolvedDomain())) {
+        if ((properties.resolvedDomain() == null || properties.resolvedDomain().isBlank())) {
             throw new FrameworkException(FileReason.FILE_DOMAIN_REQUIRED);
         }
         return properties.resolvedDomain() + properties.resolvedPublicPathPrefix() + "/" + objectKey;
@@ -232,7 +231,7 @@ public class FileService {
         if (hit.isPresent()) {
             return attachExisting(tenantId, command, hit.get(), basename, extension, mime, digest, audience, role, owner);
         }
-        String bucket = StrUtil.blankToDefault(config.bucketName(), "scorpio-file");
+        String bucket = (config.bucketName() == null || config.bucketName().isBlank() ? "scorpio-file" : config.bucketName());
         String objectKey = generateObjectKey(extension);
         ObjectStorage storage = storageOf(config);
         storage.upload(bucket, objectKey, new ByteArrayInputStream(digest.content()), digest.size(), mime);
@@ -621,7 +620,7 @@ public class FileService {
                                      FileUploadCommand command) {
         LocalDateTime now = LocalDateTime.now();
         return new FileMetadata(
-                null, tenantId, IdUtil.fastSimpleUUID(), config.id(), config.storageType(), bucket, objectKey,
+                null, tenantId, UUID.randomUUID().toString().replace("-", ""), config.id(), config.storageType(), bucket, objectKey,
                 basename, extension, mime, digest.size(), digest.sha256(), audience, role, blobId, 1,
                 owner.type(), owner.id(), command.businessType(), command.businessId(), currentUserId(),
                 command.groupId(), null, 0, null, false, null, now, now);
@@ -680,7 +679,7 @@ public class FileService {
         if (purpose == ReadPurpose.PREVIEW && !properties.getAudit().isPreviewAuditEnabled()) {
             return;
         }
-        String extension = StrUtil.nullToEmpty(metadata.extension());
+        String extension = (metadata.extension() == null ? "" : metadata.extension());
         if (properties.getAudit().getAuditExemptTypes().contains(extension)) {
             return;
         }
@@ -690,7 +689,7 @@ public class FileService {
 
     private void appendUploadLog(FileMetadata metadata) {
         if (!properties.getAudit().isEnabled() || properties.getAudit().getAuditExemptTypes()
-                .contains(StrUtil.nullToEmpty(metadata.extension()))) {
+                .contains((metadata.extension() == null ? "" : metadata.extension()))) {
             return;
         }
         appendAudit(metadata, FileDownloadLog.SOURCE_FILE, "UPLOAD");
@@ -772,7 +771,7 @@ public class FileService {
     }
 
     private StorageConfig decryptSecret(StorageConfig config) {
-        if (StrUtil.isBlank(config.secretKeyCipher()) || fpc1 == null) {
+        if ((config.secretKeyCipher() == null || config.secretKeyCipher().isBlank()) || fpc1 == null) {
             return config;
         }
         String plain = fpc1.decrypt(config.secretKeyCipher());
@@ -783,15 +782,15 @@ public class FileService {
     }
 
     private Owner resolveOwner(FileUploadCommand command) {
-        if (StrUtil.isNotBlank(command.ownerType()) && command.ownerId() != null) {
+        if ((command.ownerType() != null && !command.ownerType().isBlank()) && command.ownerId() != null) {
             return new Owner(command.ownerType(), command.ownerId());
         }
-        return new Owner(FileMetadata.OWNER_USER, ObjectUtil.defaultIfNull(currentUserId(), 0L));
+        return new Owner(FileMetadata.OWNER_USER, Objects.requireNonNullElse(currentUserId(), 0L));
     }
 
     private String generateObjectKey(String extension) {
         String month = LocalDateTime.now().format(MONTH);
-        return month + "/" + IdUtil.fastSimpleUUID() + (StrUtil.isBlank(extension) ? "" : "." + extension);
+        return month + "/" + UUID.randomUUID().toString().replace("-", "") + ((extension == null || extension.isBlank()) ? "" : "." + extension);
     }
 
     private FileMetadata requireFile(Long tenantId, String fileId) {
@@ -845,7 +844,7 @@ public class FileService {
     }
 
     private static void assertSafeObjectKey(String objectKey) {
-        if (StrUtil.isBlank(objectKey) || objectKey.contains("..") || objectKey.startsWith("/")
+        if ((objectKey == null || objectKey.isBlank()) || objectKey.contains("..") || objectKey.startsWith("/")
                 || objectKey.contains("\\")) {
             throw new FrameworkException(FileReason.FILE_NAME_INVALID);
         }
@@ -907,7 +906,7 @@ public class FileService {
     }
 
     private static String declaredMime(FileUploadCommand command) {
-        return StrUtil.blankToDefault(command.contentType(), "application/octet-stream");
+        return (command.contentType() == null || command.contentType().isBlank() ? "application/octet-stream" : command.contentType());
     }
 
     private record Owner(String type, Long id) {

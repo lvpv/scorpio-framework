@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.oauth.session;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.auth.event.AuthUserLogoutEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +21,7 @@ public class OauthLogoutRefreshRevokeListener {
 
     @EventListener
     public void onLogout(AuthUserLogoutEvent event) {
-        if (ObjectUtil.isNull(event) || ObjectUtil.isNull(event.getSessionUserId())) {
+        if (event == null || event.getSessionUserId() == null) {
             return;
         }
         // revokeByRefreshToken 内部 logoutByTokenValue 会再次发注销事件，避免重入拖慢注销

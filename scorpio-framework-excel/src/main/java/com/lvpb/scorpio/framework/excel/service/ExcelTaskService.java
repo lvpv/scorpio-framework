@@ -1,8 +1,7 @@
 package com.lvpb.scorpio.framework.excel.service;
 
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
+import java.util.UUID;
+
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.core.util.JsonUtils;
 import com.lvpb.scorpio.framework.excel.config.ScorpioExcelProperties;
@@ -78,10 +77,10 @@ public class ExcelTaskService {
             throw new FrameworkException(ExcelReason.EXCEL_IMPORT_HANDLER_NOT_FOUND, "导入任务缺少 handler code");
         }
         registry.requireHandler(handlerCode);
-        if (ObjectUtil.isEmpty(columns)) {
+        if ((columns == null || columns.isEmpty())) {
             throw new FrameworkException(ExcelReason.EXCEL_COLUMN_SNAPSHOT_REQUIRED);
         }
-        if (StrUtil.isBlank(sourceFileId)) {
+        if ((sourceFileId == null || sourceFileId.isBlank())) {
             throw new FrameworkException(ExcelReason.EXCEL_IO_FAILED, "导入任务缺少源文件");
         }
         return submit(tenantId, userId, ExcelConstants.TASK_TYPE_IMPORT, handlerCode,
@@ -108,9 +107,9 @@ public class ExcelTaskService {
             throw new FrameworkException(ExcelReason.EXCEL_DATA_SOURCE_NOT_FOUND, "导出任务缺少数据源 code");
         }
         ExcelDataSource dataSource = registry.requireDataSource(dataSourceCode);
-        List<ExcelColumnDefinition> snapshot = ObjectUtil.isEmpty(columns)
+        List<ExcelColumnDefinition> snapshot = (columns == null || columns.isEmpty())
                 ? dataSource.definition() : columns;
-        if (ObjectUtil.isEmpty(snapshot)) {
+        if ((snapshot == null || snapshot.isEmpty())) {
             throw new FrameworkException(ExcelReason.EXCEL_COLUMN_SNAPSHOT_REQUIRED);
         }
         return submit(tenantId, userId, ExcelConstants.TASK_TYPE_EXPORT, dataSourceCode,
@@ -207,7 +206,7 @@ public class ExcelTaskService {
                           String columnsJson, String rulesJson, @Nullable String sheetName,
                           @Nullable String fileName, @Nullable String sourceFileId,
                           @Nullable Map<String, Object> params) {
-        String taskId = IdUtil.simpleUUID();
+        String taskId = UUID.randomUUID().toString().replace("-", "");
         ExcelTask task = ExcelTask.pending(tenantId, taskId, taskType, bindingCode, columnsJson, rulesJson,
                 sheetName, fileName, userId, JsonUtils.toJson(params == null ? Map.of() : params),
                 sourceFileId, LocalDateTime.now().plus(properties.getTaskRetention()));
@@ -228,7 +227,7 @@ public class ExcelTaskService {
     }
 
     private void deleteQuietly(@Nullable String fileId) {
-        if (StrUtil.isBlank(fileId)) {
+        if ((fileId == null || fileId.isBlank())) {
             return;
         }
         try {

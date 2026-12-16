@@ -2,7 +2,6 @@ package com.lvpb.scorpio.framework.oauth.client;
 
 import cn.dev33.satoken.oauth2.SaOAuth2Manager;
 import cn.dev33.satoken.oauth2.data.model.loader.SaClientModel;
-import cn.hutool.core.util.StrUtil;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
@@ -71,7 +70,7 @@ public final class OauthClientPolicy {
 
     @Nullable
     private static SaClientModel getClientModel(@Nullable String clientId) {
-        if (StrUtil.isBlank(clientId)) {
+        if ((clientId == null || clientId.isBlank())) {
             return null;
         }
         return SaOAuth2Manager.getDataLoader().getClientModel(clientId);

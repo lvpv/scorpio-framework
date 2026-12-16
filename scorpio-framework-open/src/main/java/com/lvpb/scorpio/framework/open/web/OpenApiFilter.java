@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.open.web;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.context.ActorType;
 import com.lvpb.scorpio.framework.core.context.ExecutionIdentity;
 import com.lvpb.scorpio.framework.core.context.ExecutionIdentityContext;
@@ -85,7 +83,7 @@ public class OpenApiFilter extends OncePerRequestFilter {
             return;
         }
         OpenResolved resolved = policyResolver.resolve(match.annotation(), match.requestPath(), request.getMethod());
-        String headerAppId = StrUtil.trimToNull(request.getHeader(ProtectionConstants.HEADER_APP_ID));
+        String headerAppId = (request.getHeader(ProtectionConstants.HEADER_APP_ID) == null || request.getHeader(ProtectionConstants.HEADER_APP_ID).trim().isEmpty() ? null : request.getHeader(ProtectionConstants.HEADER_APP_ID).trim());
         auditPublisher.openContext(headerAppId, resolved, match.requestPath(), request.getMethod(),
                 request.getRemoteAddr());
         WriteScope wrote = new WriteScope();
@@ -169,11 +167,11 @@ public class OpenApiFilter extends OncePerRequestFilter {
     }
 
     private SignAppCredentials verify(OpenApiBodyCachingRequest request, OpenMatch match) {
-        String appId = StrUtil.trimToNull(request.getHeader(ProtectionConstants.HEADER_APP_ID));
+        String appId = (request.getHeader(ProtectionConstants.HEADER_APP_ID) == null || request.getHeader(ProtectionConstants.HEADER_APP_ID).trim().isEmpty() ? null : request.getHeader(ProtectionConstants.HEADER_APP_ID).trim());
         String timestamp = request.getHeader(ProtectionConstants.HEADER_TIMESTAMP);
         String nonce = request.getHeader(ProtectionConstants.HEADER_NONCE);
         String signature = request.getHeader(ProtectionConstants.HEADER_SIGNATURE);
-        if (appId == null || StrUtil.isBlank(timestamp) || StrUtil.isBlank(nonce) || StrUtil.isBlank(signature)) {
+        if (appId == null || (timestamp == null || timestamp.isBlank()) || (nonce == null || nonce.isBlank()) || (signature == null || signature.isBlank())) {
             throw new BusinessException(CoreExceptionCode.CLIENT_UNAUTHORIZED);
         }
         long parsedTimestamp;
@@ -194,10 +192,10 @@ public class OpenApiFilter extends OncePerRequestFilter {
         if (!resolved.rateLimit()) {
             return;
         }
-        Integer qps = ObjectUtil.isNotNull(resolved.qps())
+        Integer qps = resolved.qps() != null
                 ? resolved.qps()
                 : (credentials == null ? null : credentials.rateLimitQps());
-        if (ObjectUtil.isNull(qps)) {
+        if (qps == null) {
             return;
         }
         if (qps == 0) {
@@ -242,7 +240,7 @@ public class OpenApiFilter extends OncePerRequestFilter {
 
     private static void writeReplay(HttpServletResponse response, IdempotencySnapshot snapshot) throws IOException {
         response.setStatus(snapshot.status());
-        if (StrUtil.isNotBlank(snapshot.contentType())) {
+        if ((snapshot.contentType() != null && !snapshot.contentType().isBlank())) {
             response.setContentType(snapshot.contentType());
         }
         byte[] body = snapshot.body() == null ? new byte[0] : snapshot.body();

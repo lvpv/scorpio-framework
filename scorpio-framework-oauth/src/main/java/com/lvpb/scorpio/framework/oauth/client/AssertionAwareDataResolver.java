@@ -10,7 +10,6 @@ import cn.dev33.satoken.oauth2.data.model.request.ClientIdAndSecretModel;
 import cn.dev33.satoken.oauth2.data.model.request.RequestAuthModel;
 import cn.dev33.satoken.oauth2.data.resolver.SaOAuth2DataResolver;
 import cn.dev33.satoken.oauth2.exception.SaOAuth2Exception;
-import cn.hutool.core.util.StrUtil;
 import java.util.Map;
 
 /**
@@ -31,7 +30,7 @@ public class AssertionAwareDataResolver implements SaOAuth2DataResolver {
     @Override
     public ClientIdAndSecretModel readClientIdAndSecret(SaRequest request) {
         Object verified = SaHolder.getStorage().get(ClientAssertionAuthenticator.STORAGE_CLIENT_ID);
-        if (verified != null && StrUtil.isNotBlank(String.valueOf(verified))) {
+        if (verified != null && (String.valueOf(verified) != null && !String.valueOf(verified).isBlank())) {
             String clientId = String.valueOf(verified);
             SaClientModel client = SaOAuth2Manager.getDataLoader().getClientModel(clientId);
             if (client == null) {

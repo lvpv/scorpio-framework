@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.job.config;
 
-import cn.hutool.core.util.StrUtil;
 
 /**
  * job 分档：memory 默认开箱；jdbc 须显式打开并由使用方自备 Store / DataSource。
@@ -20,7 +19,7 @@ public enum JobProfile {
      * @return 分档；空或缺省 memory
      */
     public static JobProfile from(String raw) {
-        if (StrUtil.isBlank(raw) || "memory".equalsIgnoreCase(raw.trim())) {
+        if ((raw == null || raw.isBlank()) || "memory".equalsIgnoreCase(raw.trim())) {
             return MEMORY;
         }
         if ("jdbc".equalsIgnoreCase(raw.trim())) {

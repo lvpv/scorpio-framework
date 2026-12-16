@@ -1,8 +1,7 @@
 package com.lvpb.scorpio.framework.file.security;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.util.StrUtil;
+import java.nio.file.Path;
+
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.file.config.ScorpioFileProperties;
 import com.lvpb.scorpio.framework.file.exception.FileReason;
@@ -71,13 +70,15 @@ public class FileValidator {
      * @return 剥离后的安全 basename
      */
     public String validateName(String originalName) {
-        if (StrUtil.isBlank(originalName) || originalName.length() > 255) {
+        if ((originalName == null || originalName.isBlank()) || originalName.length() > 255) {
             throw new FrameworkException(FileReason.FILE_NAME_INVALID);
         }
-        // basename 剥离（跨平台分隔符——../、/、\ 全处理）
-        String basename = FileUtil.getName(originalName.replace("\\", "/"));
+        // basename 剥离（跨平台分隔符——../、/、\ 全处理；勿用 Path.of：空字节等非法名会抛 NIO 异常）
+        String normalized = originalName.replace('\\', '/');
+        int slash = normalized.lastIndexOf('/');
+        String basename = slash < 0 ? normalized : normalized.substring(slash + 1);
         // 空文件名 / `.` / `..` / 再含分隔符残余——拒
-        if (StrUtil.isBlank(basename) || ".".equals(basename) || "..".equals(basename)
+        if ((basename == null || basename.isBlank()) || ".".equals(basename) || "..".equals(basename)
                 || basename.contains("/") || basename.contains("\\")) {
             throw new FrameworkException(FileReason.FILE_NAME_INVALID);
         }
@@ -97,16 +98,16 @@ public class FileValidator {
      * @return 归一化扩展名（小写无点）
      */
     public String validateType(String basename, String declaredMime, byte[] magicHeader) {
-        String extension = StrUtil.subAfter(basename, ".", true).toLowerCase(Locale.ROOT);
+        String extension = ((basename) == null ? null : ((basename).contains(".") ? (basename).substring((basename).lastIndexOf(".") + (".").length()) : "")).toLowerCase(Locale.ROOT);
         // 危险黑名单恒生效（allow-all 也不能关）
-        if (StrUtil.isNotBlank(extension) && properties.getDangerousTypes().contains(extension)) {
+        if ((extension != null && !extension.isBlank()) && properties.getDangerousTypes().contains(extension)) {
             throw new FrameworkException(FileReason.FILE_TYPE_FORBIDDEN);
         }
         if (properties.isAllowAllTypes()) {
-            return StrUtil.nullToEmpty(extension);
+            return (extension == null ? "" : extension);
         }
         List<String> allowed = properties.getAllowedTypes();
-        if (StrUtil.isBlank(extension)) {
+        if ((extension == null || extension.isBlank())) {
             if (!allowed.isEmpty()) {
                 throw new FrameworkException(FileReason.FILE_TYPE_FORBIDDEN);
             }
@@ -116,7 +117,7 @@ public class FileValidator {
             throw new FrameworkException(FileReason.FILE_TYPE_FORBIDDEN);
         }
         // 内容 MIME↔扩展名一致（改名绕过免疫——jpg 内容改 .png 后缀拒）
-        if (ObjectUtil.isNotNull(magicHeader) && magicHeader.length > 0) {
+        if (magicHeader != null && magicHeader.length > 0) {
             String detectedMime = FileMagicDetector.detectMime(magicHeader);
             if (!isConsistent(extension, detectedMime)) {
                 throw new FrameworkException(FileReason.FILE_TYPE_MISMATCH,
@@ -145,7 +146,7 @@ public class FileValidator {
      * <p>无法识别（octet-stream）放行；否则优先族映射，再回落 Tika 注册表扩展名。</p>
      */
     private boolean isConsistent(String extension, String mime) {
-        if (StrUtil.isBlank(mime) || MediaType.OCTET_STREAM.toString().equalsIgnoreCase(mime)) {
+        if ((mime == null || mime.isBlank()) || MediaType.OCTET_STREAM.toString().equalsIgnoreCase(mime)) {
             return true;
         }
         String normalized = mime.toLowerCase(Locale.ROOT);

@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.trans.handler;
 
-import cn.hutool.core.util.ObjectUtil;
 import java.lang.reflect.Field;
 import java.util.Map;
 import java.util.Optional;
@@ -42,12 +41,12 @@ public final class EnumTranslateHandler {
         Field labelField = LABEL_FIELD_CACHE
                 .computeIfAbsent(value.getDeclaringClass(), EnumTranslateHandler::findLabelField)
                 .orElse(null);
-        if (ObjectUtil.isNull(labelField)) {
+        if (labelField == null) {
             return value.name();
         }
         try {
             Object label = labelField.get(value);
-            return ObjectUtil.isNull(label) ? value.name() : String.valueOf(label);
+            return label == null ? value.name() : String.valueOf(label);
         } catch (IllegalAccessException e) {
             // setAccessible 已在 findLabelField 做过——理论不可达；兜底 name()
             return value.name();

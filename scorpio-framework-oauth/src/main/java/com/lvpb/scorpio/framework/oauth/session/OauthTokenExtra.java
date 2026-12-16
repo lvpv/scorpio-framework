@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.oauth.session;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.auth.session.AttrValues;
 import com.lvpb.scorpio.framework.oauth.constant.OauthConstants;
 import java.util.Map;
@@ -34,7 +32,7 @@ public final class OauthTokenExtra {
      * @return 是否记住我
      */
     public static boolean rememberMeParam(@Nullable String raw) {
-        return Boolean.parseBoolean(StrUtil.trim(raw));
+        return Boolean.parseBoolean((raw == null ? null : raw.trim()));
     }
 
     /**
@@ -44,7 +42,7 @@ public final class OauthTokenExtra {
      * @param username 登录名；空白则跳过
      */
     public static void putUsername(@NonNull Map<String, Object> extra, @Nullable String username) {
-        if (StrUtil.isNotBlank(username)) {
+        if ((username != null && !username.isBlank())) {
             extra.put(OauthConstants.Field.USERNAME, username.trim());
         }
     }
@@ -56,7 +54,7 @@ public final class OauthTokenExtra {
      * @param tenantId 租户 ID；{@code null} 则跳过
      */
     public static void putTenantId(@NonNull Map<String, Object> extra, @Nullable Long tenantId) {
-        if (ObjectUtil.isNotNull(tenantId)) {
+        if (tenantId != null) {
             extra.put(OauthConstants.Field.TENANT_ID, tenantId);
         }
     }
@@ -68,7 +66,7 @@ public final class OauthTokenExtra {
      * @param userId 用户 ID；{@code null} 则跳过
      */
     public static void putUserId(@NonNull Map<String, Object> extra, @Nullable Long userId) {
-        if (ObjectUtil.isNotNull(userId)) {
+        if (userId != null) {
             extra.put(OauthConstants.Field.USER_ID, userId);
         }
     }
@@ -80,7 +78,7 @@ public final class OauthTokenExtra {
      * @param clientId 客户端 ID；空白则跳过
      */
     public static void putClientId(@NonNull Map<String, Object> extra, @Nullable String clientId) {
-        if (StrUtil.isNotBlank(clientId)) {
+        if ((clientId != null && !clientId.isBlank())) {
             extra.put(OauthConstants.Field.CLIENT_ID, clientId.trim());
         }
     }
@@ -102,7 +100,7 @@ public final class OauthTokenExtra {
      * @param loginIp 登录 IP；空白则跳过
      */
     public static void putLoginIp(@NonNull Map<String, Object> extra, @Nullable String loginIp) {
-        if (StrUtil.isNotBlank(loginIp)) {
+        if ((loginIp != null && !loginIp.isBlank())) {
             extra.put(OauthConstants.Field.LOGIN_IP, loginIp.trim());
         }
     }
@@ -114,7 +112,7 @@ public final class OauthTokenExtra {
      * @param loginTime 登录时间；{@code null} 则跳过
      */
     public static void putLoginTime(@NonNull Map<String, Object> extra, @Nullable Long loginTime) {
-        if (ObjectUtil.isNotNull(loginTime)) {
+        if (loginTime != null) {
             extra.put(OauthConstants.Field.LOGIN_TIME, loginTime);
         }
     }

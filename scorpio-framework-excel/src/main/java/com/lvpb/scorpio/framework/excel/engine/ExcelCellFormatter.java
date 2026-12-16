@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.excel.engine;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.excel.exception.ExcelReason;
 import com.lvpb.scorpio.framework.excel.spi.ExcelColumnDefinition;
@@ -41,10 +39,10 @@ public class ExcelCellFormatter {
      * @return 写出值
      */
     public @Nullable Object format(ExcelColumnDefinition column, @Nullable Object value) {
-        if (ObjectUtil.isNull(value)) {
+        if (value == null) {
             return null;
         }
-        if (StrUtil.isNotBlank(column.maskType())) {
+        if ((column.maskType() != null && !column.maskType().isBlank())) {
             if (masker == null) {
                 throw new FrameworkException(ExcelReason.EXCEL_MASK_REQUIRED,
                         "列 " + column.columnName() + " 配置了 maskType=" + column.maskType()
@@ -57,12 +55,12 @@ public class ExcelCellFormatter {
             }
         }
         if (ExcelColumnDefinition.TYPE_DICT.equals(column.columnType())
-                && StrUtil.isNotBlank(column.dictType()) && dictProvider != null) {
+                && (column.dictType() != null && !column.dictType().isBlank()) && dictProvider != null) {
             String label = dictProvider.toLabel(column.dictType(), String.valueOf(value));
             value = label == null ? value : label;
         }
         if (value instanceof LocalDateTime dateTime) {
-            String pattern = StrUtil.blankToDefault(column.dateFormat(), "yyyy-MM-dd HH:mm:ss");
+            String pattern = (column.dateFormat() == null || column.dateFormat().isBlank() ? "yyyy-MM-dd HH:mm:ss" : column.dateFormat());
             return dateTime.format(DateTimeFormatter.ofPattern(pattern));
         }
         if (column.longText() || ExcelLongText.exceedsSafeInteger(value)) {

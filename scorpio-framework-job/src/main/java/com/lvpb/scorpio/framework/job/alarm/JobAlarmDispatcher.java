@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.job.alarm;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
+import java.util.Objects;
+
 import com.lvpb.scorpio.framework.core.util.JsonUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -26,7 +26,7 @@ public class JobAlarmDispatcher {
      * @param channels 渠道集（WEBHOOK 默认 + 业务注册）
      */
     public JobAlarmDispatcher(List<JobAlarmChannel> channels) {
-        this.channels = ObjectUtil.defaultIfNull(channels, List.of());
+        this.channels = Objects.requireNonNullElse(channels, List.of());
     }
 
     /**
@@ -40,7 +40,7 @@ public class JobAlarmDispatcher {
      */
     public void dispatch(String jobName, Long tenantId, @Nullable Long executionId,
                          @Nullable String reason, @Nullable String alarmTargetsJson) {
-        if (StrUtil.isBlank(alarmTargetsJson) || channels.isEmpty()) {
+        if ((alarmTargetsJson == null || alarmTargetsJson.isBlank()) || channels.isEmpty()) {
             return;
         }
         List<Map<String, String>> targets;
@@ -53,13 +53,13 @@ public class JobAlarmDispatcher {
             return;
         }
         // fromJson 解析失败语义含返回 null（如 "null" 串/空对象）——显式判空消解引用告警
-        if (ObjectUtil.isNull(targets) || targets.isEmpty()) {
+        if (targets == null || targets.isEmpty()) {
             return;
         }
         for (Map<String, String> entry : targets) {
             String channelKey = entry.get("channel");
             String target = entry.get("target");
-            if (StrUtil.isBlank(channelKey) || StrUtil.isBlank(target)) {
+            if ((channelKey == null || channelKey.isBlank()) || (target == null || target.isBlank())) {
                 continue;
             }
             channels.stream()

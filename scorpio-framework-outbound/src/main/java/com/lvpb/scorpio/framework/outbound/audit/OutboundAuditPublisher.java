@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.outbound.audit;
 
-import cn.hutool.core.util.ObjectUtil;
+import java.util.Objects;
+
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.event.EventBus;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
@@ -100,18 +101,18 @@ public class OutboundAuditPublisher {
                          OutboundUrlNormalizer.@Nullable NormalizedTarget target,
                          @Nullable Integer statusCode, String result,
                          @Nullable String failureReason, long duration) {
-        String path = ObjectUtil.isNull(target) ? null : target.path();
-        String host = ObjectUtil.isNull(target) ? null : target.host();
-        String scheme = ObjectUtil.isNull(target) ? null : target.scheme();
-        Integer port = ObjectUtil.isNull(target) ? null : target.port();
+        String path = target == null ? null : target.path();
+        String host = target == null ? null : target.host();
+        String scheme = target == null ? null : target.scheme();
+        Integer port = target == null ? null : target.port();
         Long tenantId = TenantContext.getTenantId();
         String traceId = com.lvpb.scorpio.framework.core.context.TraceContext.getTraceId();
         log.info("{} scene={} method={} {}://{}:{} path={} status={} result={} reason={} latency={}ms tenant={} traceId={}",
                 OutboundConstants.AUDIT_LOG_PREFIX, scene, method, scheme, host, port, path,
-                ObjectUtil.defaultIfNull(statusCode, "-"), result,
-                ObjectUtil.defaultIfNull(failureReason, "-"), duration, tenantId, traceId);
+                Objects.requireNonNullElse(statusCode, "-"), result,
+                Objects.requireNonNullElse(failureReason, "-"), duration, tenantId, traceId);
         EventBus eventBus = eventBusProvider.getIfAvailable();
-        if (ObjectUtil.isNull(eventBus)) {
+        if (eventBus == null) {
             return;
         }
         try {

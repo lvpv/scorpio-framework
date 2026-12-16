@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.outbound.signer;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.outbound.exception.OutboundReason;
 import lombok.extern.slf4j.Slf4j;
@@ -42,7 +41,7 @@ public class ConfigOutboundSecretProvider implements OutboundSecretProvider {
     @Override
     public @Nullable String secretOf(String scene) {
         String raw = configuredSecrets.get(scene);
-        if (StrUtil.isBlank(raw)) {
+        if ((raw == null || raw.isBlank())) {
             return null;
         }
         return decrypt(scene, raw);
@@ -66,7 +65,7 @@ public class ConfigOutboundSecretProvider implements OutboundSecretProvider {
         try {
             Method method = fpc1Decryptor.getClass().getMethod("decrypt", String.class);
             Object decrypted = method.invoke(fpc1Decryptor, raw);
-            if (decrypted == null || StrUtil.isBlank(String.valueOf(decrypted))) {
+            if (decrypted == null || (String.valueOf(decrypted) == null || String.valueOf(decrypted).isBlank())) {
                 throw new FrameworkException(OutboundReason.OUTBOUND_SECRET_INVALID);
             }
             String text = String.valueOf(decrypted);

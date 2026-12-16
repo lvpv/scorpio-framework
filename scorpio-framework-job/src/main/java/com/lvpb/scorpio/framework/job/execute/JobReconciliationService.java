@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.job.execute;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.job.config.JobProfile;
 import com.lvpb.scorpio.framework.job.config.ScorpioJobProperties;
 import com.lvpb.scorpio.framework.job.constant.JobConstants;
@@ -81,7 +80,7 @@ public class JobReconciliationService {
                         continue;
                     }
                     String keyStr = keyString(key.getGroup(), key.getName());
-                    if (!known.containsKey(keyStr) && ObjectUtil.isNotNull(JobKeyCodec.decodeTenant(key.getGroup()))) {
+                    if (!known.containsKey(keyStr) && JobKeyCodec.decodeTenant(key.getGroup()) != null) {
                         schedulerManager.removeByKey(key);
                         removed++;
                     }

@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.open.audit;
 
-import cn.hutool.core.util.ObjectUtil;
+import java.util.Objects;
+
 import com.lvpb.scorpio.framework.core.context.ExecutionIdentityContext;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.event.EventBus;
@@ -90,7 +91,7 @@ public class OpenAuditPublisher {
      */
     public void closeRequest() {
         AuditSlot slot = SLOT.get();
-        if (ObjectUtil.isNull(slot)) {
+        if (slot == null) {
             return;
         }
         try {
@@ -105,7 +106,7 @@ public class OpenAuditPublisher {
 
     private void finish(String result, @Nullable String reason) {
         AuditSlot slot = SLOT.get();
-        if (ObjectUtil.isNull(slot) || slot.finished) {
+        if (slot == null || slot.finished) {
             return;
         }
         slot.finished = true;
@@ -114,10 +115,10 @@ public class OpenAuditPublisher {
         // slf4j 双轨之日志轨（无 mq 也留痕）
         log.info("{} appId={} tenant={} path={} result={} reason={} latency={}ms traceId={}",
                 OpenConstants.AUDIT_LOG_PREFIX, slot.appId, TenantContext.getTenantId(),
-                slot.path, result, ObjectUtil.defaultIfNull(reason, "-"), latency, traceId);
+                slot.path, result, Objects.requireNonNullElse(reason, "-"), latency, traceId);
         // 事件轨（mq 在场——RELIABLE 审计证据；缺席/失败 fail-open 降级）
         EventBus eventBus = eventBusProvider.getIfAvailable();
-        if (ObjectUtil.isNull(eventBus)) {
+        if (eventBus == null) {
             return;
         }
         try {

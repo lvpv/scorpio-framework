@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.excel.task;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.context.UserContext;
 import com.lvpb.scorpio.framework.core.context.UserInfo;
@@ -158,7 +157,7 @@ public class ExcelTaskExecutor {
         ExcelImportHandler handler = registry.requireHandler(task.bindingCode());
         ExcelTaskProgressListener listener = taskListener(task);
         ExcelService.ImportResult result;
-        if (StrUtil.isBlank(task.sourceFileId())) {
+        if ((task.sourceFileId() == null || task.sourceFileId().isBlank())) {
             throw new FrameworkException(ExcelReason.EXCEL_IO_FAILED, "导入任务缺少源文件");
         }
         try (InputStream stream = fileChannel.readSource(task.sourceFileId())) {
@@ -171,7 +170,7 @@ public class ExcelTaskExecutor {
         }
         if (result.failed() > 0 && !result.errors().isEmpty()) {
             String reportFileId = excelService.publishErrorReport(result.errors(),
-                    StrUtil.nullToEmpty(task.bindingCode()));
+                    (task.bindingCode() == null ? "" : task.bindingCode()));
             taskStore.attachFile(task.tenantId(), task.taskId(), ExcelTaskStore.FileSlot.ERROR_REPORT, reportFileId);
         }
         return new TaskOutcome(result.success(), result.failed(), null);
@@ -192,7 +191,7 @@ public class ExcelTaskExecutor {
             tempFile = Files.createTempFile("scorpio-excel-export-", ".xlsx");
             try (OutputStream out = Files.newOutputStream(tempFile)) {
                 try (FesodStreamWriter writer = excelService.openWriter(out,
-                        StrUtil.blankToDefault(task.sheetName(), "Sheet1"), columns)) {
+                        (task.sheetName() == null || task.sheetName().isBlank() ? "Sheet1" : task.sheetName()), columns)) {
                     sink = new CountingSink(writer, listener, maxRows, batchSize);
                     dataSource.export(new ExcelQueryContext(
                             task.tenantId(), task.userId(), task.taskId(), params), sink);
@@ -243,19 +242,18 @@ public class ExcelTaskExecutor {
     }
 
     private static String artifactName(ExcelTask task) {
-        String name = StrUtil.blankToDefault(task.fileName(),
-                StrUtil.blankToDefault(task.bindingCode(), "export") + "-" + task.taskId());
-        if (!StrUtil.endWithIgnoreCase(name, ".xlsx")) {
+        String name = (task.fileName() == null || task.fileName().isBlank() ? (task.bindingCode() == null || task.bindingCode().isBlank() ? "export" : task.bindingCode()) + "-" + task.taskId() : task.fileName());
+        if (!(name != null && name.regionMatches(true, name.length() - ".xlsx".length(), ".xlsx", 0, ".xlsx".length()))) {
             name = name + ".xlsx";
         }
         return name;
     }
 
     private static String failureText(RuntimeException ex) {
-        if (ex instanceof FrameworkException framework && StrUtil.isNotBlank(framework.getMessage())) {
+        if (ex instanceof FrameworkException framework && (framework.getMessage() != null && !framework.getMessage().isBlank())) {
             return framework.getMessage();
         }
-        if (StrUtil.isNotBlank(ex.getMessage())) {
+        if ((ex.getMessage() != null && !ex.getMessage().isBlank())) {
             return ex.getMessage();
         }
         return "任务执行异常: " + ex.getClass().getSimpleName();

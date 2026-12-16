@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.log.delivery;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.log.annotation.LogDeliveryMode;
 import com.lvpb.scorpio.framework.log.config.ScorpioLogProperties;
 import lombok.extern.slf4j.Slf4j;
@@ -68,7 +67,7 @@ public class LogDeliveryRouter {
     public LogDelivery route(LogDeliveryMode mode) {
         LogDeliveryMode resolved = LogDeliveryContract.resolveMode(mode, defaultOperationMode);
         LogDelivery delivery = deliveries.get(resolved);
-        if (ObjectUtil.isNotNull(delivery)) {
+        if (delivery != null) {
             return delivery;
         }
         long count = degradedCount.incrementAndGet();

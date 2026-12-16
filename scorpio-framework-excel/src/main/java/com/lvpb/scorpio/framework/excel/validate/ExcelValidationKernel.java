@@ -1,8 +1,5 @@
 package com.lvpb.scorpio.framework.excel.validate;
 
-import cn.hutool.core.util.NumberUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.excel.spi.ExcelColumnDefinition;
 import com.lvpb.scorpio.framework.excel.spi.ExcelDictProvider;
 import com.lvpb.scorpio.framework.excel.spi.ExcelRowError;
@@ -59,14 +56,14 @@ public class ExcelValidationKernel {
             Object value = row.get(column.fieldName());
             String text = cellText(value);
             ExcelImportRule rule = ruleMap.get(column.fieldName());
-            if (ObjectUtil.isNotNull(rule) && rule.required() && StrUtil.isBlank(text)) {
+            if (rule != null && rule.required() && (text == null || text.isBlank())) {
                 errors.add(new ExcelRowError(rowIndex, column.fieldName(), "必填项为空"));
                 continue;
             }
-            if (StrUtil.isBlank(text)) {
+            if ((text == null || text.isBlank())) {
                 continue;
             }
-            if (ObjectUtil.isNotNull(rule) && StrUtil.isNotBlank(rule.regex())) {
+            if (rule != null && (rule.regex() != null && !rule.regex().isBlank())) {
                 try {
                     if (!text.matches(rule.regex())) {
                         errors.add(new ExcelRowError(rowIndex, column.fieldName(), "格式不符"));
@@ -75,7 +72,7 @@ public class ExcelValidationKernel {
                     log.warn("[scorpio][excel] 列 {} 的正则非法（{}），跳过该层", column.fieldName(), rule.regex());
                 }
             }
-            if (StrUtil.isNotBlank(column.dictType()) && dictProvider != null) {
+            if ((column.dictType() != null && !column.dictType().isBlank()) && dictProvider != null) {
                 String stored = storedDictValue(column.dictType(), text);
                 if (stored == null) {
                     errors.add(new ExcelRowError(rowIndex, column.fieldName(), "值不在字典范围内"));
@@ -84,10 +81,10 @@ public class ExcelValidationKernel {
                 }
             }
             String formatError = validateFormat(column, value);
-            if (StrUtil.isNotBlank(formatError)) {
+            if ((formatError != null && !formatError.isBlank())) {
                 errors.add(new ExcelRowError(rowIndex, column.fieldName(), formatError));
             }
-            if (ObjectUtil.isNotNull(rule) && rule.hasLengthConstraint()) {
+            if (rule != null && rule.hasLengthConstraint()) {
                 int length = text.length();
                 boolean tooShort = rule.minLength() > 0 && length < rule.minLength();
                 boolean tooLong = rule.maxLength() > 0 && length > rule.maxLength();
@@ -125,7 +122,7 @@ public class ExcelValidationKernel {
             if (value instanceof LocalDateTime) {
                 return null;
             }
-            String pattern = StrUtil.blankToDefault(column.dateFormat(), DEFAULT_DATE_PATTERN);
+            String pattern = (column.dateFormat() == null || column.dateFormat().isBlank() ? DEFAULT_DATE_PATTERN : column.dateFormat());
             try {
                 LocalDateTime.parse(String.valueOf(value), DateTimeFormatter.ofPattern(pattern));
                 return null;
@@ -137,7 +134,7 @@ public class ExcelValidationKernel {
             if (value instanceof Number) {
                 return null;
             }
-            if (NumberUtil.isNumber(String.valueOf(value))) {
+            if (isParsableNumber(String.valueOf(value))) {
                 return null;
             }
             return "应为数字";
@@ -166,5 +163,17 @@ public class ExcelValidationKernel {
         String lower = rule.minLength() > 0 ? String.valueOf(rule.minLength()) : "0";
         String upper = rule.maxLength() > 0 ? String.valueOf(rule.maxLength()) : "不限";
         return lower + " ~ " + upper + " 字符";
+    }
+
+    private static boolean isParsableNumber(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        try {
+            new java.math.BigDecimal(text.trim());
+            return true;
+        } catch (NumberFormatException ex) {
+            return false;
+        }
     }
 }

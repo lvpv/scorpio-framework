@@ -5,7 +5,6 @@ import cn.dev33.satoken.context.model.SaRequest;
 import cn.dev33.satoken.oauth2.data.model.AccessTokenModel;
 import cn.dev33.satoken.oauth2.granttype.handler.PasswordGrantTypeHandler;
 import cn.dev33.satoken.oauth2.granttype.handler.model.PasswordAuthResult;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.oauth.constant.OauthConstants;
 import com.lvpb.scorpio.framework.oauth.constant.OauthGrantTypes;
 import com.lvpb.scorpio.framework.oauth.session.OauthSessionService;
@@ -36,7 +35,7 @@ public class PasswordGrantHandler extends PasswordGrantTypeHandler {
     @Override
     public PasswordAuthResult loginByUsernamePassword(String username, String password) {
         OauthAuthenticatedUser user = userAuthenticator.authenticatePassword(username, password);
-        String clientId = StrUtil.trim(SaHolder.getRequest().getParam(OauthConstants.Param.CLIENT_ID));
+        String clientId = (SaHolder.getRequest().getParam(OauthConstants.Param.CLIENT_ID) == null ? null : SaHolder.getRequest().getParam(OauthConstants.Param.CLIENT_ID).trim());
         boolean rememberMe = OauthTokenExtra.rememberMeParam(
                 SaHolder.getRequest().getParam(OauthConstants.Param.REMEMBER_ME));
         oauthSessionService.establishSession(clientId, user, OauthGrantTypes.PASSWORD, rememberMe);

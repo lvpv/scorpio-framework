@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.open.web;
 
-import cn.hutool.core.util.StrUtil;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -31,13 +30,13 @@ public final class OpenSignUris {
      * @return 入签 URI
      */
     public static String canonical(@Nullable String path, @Nullable String queryString) {
-        String safePath = StrUtil.isBlank(path) ? "/" : path;
-        if (StrUtil.isBlank(queryString)) {
+        String safePath = (path == null || path.isBlank()) ? "/" : path;
+        if ((queryString == null || queryString.isBlank())) {
             return safePath;
         }
         List<String> pairs = new ArrayList<>();
         for (String part : queryString.split("&", -1)) {
-            if (StrUtil.isNotEmpty(part)) {
+            if ((part != null && !part.isEmpty())) {
                 pairs.add(part);
             }
         }

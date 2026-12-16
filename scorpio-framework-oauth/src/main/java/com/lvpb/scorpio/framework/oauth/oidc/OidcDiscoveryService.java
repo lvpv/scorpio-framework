@@ -1,7 +1,6 @@
 package com.lvpb.scorpio.framework.oauth.oidc;
 
 import cn.dev33.satoken.context.SaHolder;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.oauth.config.ScorpioOauthProperties;
 import com.lvpb.scorpio.framework.oauth.constant.OauthConstants;
 import com.lvpb.scorpio.framework.oauth.constant.OauthGrantTypes;
@@ -70,7 +69,7 @@ public class OidcDiscoveryService {
 
     public String resolveIssuer() {
         ScorpioOauthProperties.Oidc oidc = properties.getOidc();
-        if (StrUtil.isNotBlank(oidc.getIssuer())) {
+        if ((oidc.getIssuer() != null && !oidc.getIssuer().isBlank())) {
             return stripTrailingSlash(oidc.getIssuer().trim());
         }
         try {
@@ -87,9 +86,9 @@ public class OidcDiscoveryService {
     }
 
     private static String stripTrailingSlash(@Nullable String value) {
-        if (StrUtil.isBlank(value)) {
+        if ((value == null || value.isBlank())) {
             return "";
         }
-        return StrUtil.removeSuffix(value, "/");
+        return ((value != null && "/" != null && value.endsWith("/")) ? value.substring(0, value.length() - "/".length()) : value);
     }
 }

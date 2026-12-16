@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import cn.hutool.core.util.StrUtil;
 import com.baomidou.dynamic.datasource.toolkit.DynamicDataSourceContextHolder;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.datasource.exception.DataSourceReason;
@@ -40,7 +39,7 @@ class DataSourceScopeTest {
             }
             assertThat(DynamicDataSourceContextHolder.peek()).isEqualTo("master");
         }
-        assertThat(StrUtil.isBlank(DynamicDataSourceContextHolder.peek())).isTrue();
+        assertThat((DynamicDataSourceContextHolder.peek() == null || DynamicDataSourceContextHolder.peek().isBlank())).isTrue();
     }
 
     /** 事务激活且 key 变更 → FrameworkException */

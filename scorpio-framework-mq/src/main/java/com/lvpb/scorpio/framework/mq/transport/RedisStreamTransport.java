@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.mq.transport;
 
-import cn.hutool.core.thread.ThreadFactoryBuilder;
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.event.DomainEvent;
 import com.lvpb.scorpio.framework.mq.constant.MqConstants;
 import com.lvpb.scorpio.framework.mq.registry.EventContextRestorer;
@@ -78,14 +76,14 @@ public class RedisStreamTransport implements EventTransport, AutoCloseable {
             // 组空转。只吞 BUSYGROUP（幂等初始化语义——Redisson 4.8 实测 XGROUP
             // 冲突抛 RedisException 带 BUSYGROUP 消息前缀，非 RedisBusyException
             // 类型），其余异常如实抛出（装配失败快暴露优于消费静默失联）。
-            if (ObjectUtil.isNull(e.getMessage()) || !e.getMessage().startsWith("BUSYGROUP")) {
+            if (e.getMessage() == null || !e.getMessage().startsWith("BUSYGROUP")) {
                 throw e;
             }
             log.info("[scorpio][mq] Stream 消费组已存在（幂等初始化）");
         }
         try {
             loop = Executors.newSingleThreadExecutor(
-                    ThreadFactoryBuilder.create().setNamePrefix("scorpio-mq-stream-relay").setDaemon(true).build());
+                    r -> { Thread th = new Thread(r, "scorpio-mq-stream-relay"); th.setDaemon(true); return th; });
             running.set(true);
             loop.execute(this::consumeLoop);
         } catch (Exception e) {
@@ -124,7 +122,7 @@ public class RedisStreamTransport implements EventTransport, AutoCloseable {
                 Map<StreamMessageId, Map<String, String>> messages = stream().readGroup(
                         MqConstants.STREAM_GROUP, consumerName,
                         StreamReadGroupArgs.neverDelivered());
-                if (ObjectUtil.isEmpty(messages)) {
+                if ((messages == null || messages.isEmpty())) {
                     TimeUnit.MILLISECONDS.sleep(500);
                     continue;
                 }
@@ -168,12 +166,12 @@ public class RedisStreamTransport implements EventTransport, AutoCloseable {
     }
 
     private DomainEvent readEvent(@Nullable String payload) {
-        if (ObjectUtil.isNull(payload)) {
+        if (payload == null) {
             throw new IllegalStateException("空载荷");
         }
         String eventType = EventPayloadCodec.extractEventType(payload);
         Class<? extends DomainEvent> type = registry.resolve(eventType);
-        if (ObjectUtil.isNull(type)) {
+        if (type == null) {
             throw new IllegalStateException("未知事件类型: " + eventType);
         }
         try {
@@ -205,7 +203,7 @@ public class RedisStreamTransport implements EventTransport, AutoCloseable {
     @Override
     public void close() {
         running.set(false);
-        if (ObjectUtil.isNotNull(consumerLoop)) {
+        if (consumerLoop != null) {
             consumerLoop.shutdownNow();
         }
     }

@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.file.service;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.file.config.ScorpioFileProperties;
 import com.lvpb.scorpio.framework.file.exception.FileReason;
@@ -67,7 +66,7 @@ public class FileQuotaService {
 
     private long parseSize(String text) {
         try {
-            return ObjectUtil.isNull(text) ? 0 : DataSize.parse(text).toBytes();
+            return text == null ? 0 : DataSize.parse(text).toBytes();
         } catch (Exception e) {
             return 0;
         }

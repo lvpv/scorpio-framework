@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.outbound.security;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.outbound.exception.OutboundReason;
 import org.jspecify.annotations.Nullable;
@@ -37,7 +36,7 @@ public final class OutboundUrlNormalizer {
      * @return 规范化目标
      */
     public static NormalizedTarget normalize(String rawUrl) {
-        if (StrUtil.isBlank(rawUrl) || rawUrl.length() > 2048 || hasIllegalMarkup(rawUrl)) {
+        if ((rawUrl == null || rawUrl.isBlank()) || rawUrl.length() > 2048 || hasIllegalMarkup(rawUrl)) {
             throw url();
         }
         URI source;
@@ -46,17 +45,17 @@ public final class OutboundUrlNormalizer {
         } catch (URISyntaxException ex) {
             throw url();
         }
-        String scheme = StrUtil.nullToEmpty(source.getScheme()).toLowerCase(Locale.ROOT);
+        String scheme = (source.getScheme() == null ? "" : source.getScheme()).toLowerCase(Locale.ROOT);
         if (!"http".equals(scheme) && !"https".equals(scheme)) {
             throw url();
         }
-        if (!source.isAbsolute() || source.isOpaque() || StrUtil.isBlank(source.getRawAuthority())) {
+        if (!source.isAbsolute() || source.isOpaque() || (source.getRawAuthority() == null || source.getRawAuthority().isBlank())) {
             throw url();
         }
         String rawAuthority = source.getRawAuthority();
         if (rawAuthority.indexOf('@') >= 0 || rawAuthority.indexOf('%') >= 0
-                || rawAuthority.indexOf('\\') >= 0 || StrUtil.isNotBlank(source.getRawUserInfo())
-                || StrUtil.isNotBlank(source.getFragment())) {
+                || rawAuthority.indexOf('\\') >= 0 || (source.getRawUserInfo() != null && !source.getRawUserInfo().isBlank())
+                || (source.getFragment() != null && !source.getFragment().isBlank())) {
             throw url();
         }
         HostAndPort parsed = parseHostAndPort(source);
@@ -66,7 +65,7 @@ public final class OutboundUrlNormalizer {
             throw url();
         }
         String path = source.getRawPath();
-        return new NormalizedTarget(scheme, host, port, StrUtil.isEmpty(path) ? null : path);
+        return new NormalizedTarget(scheme, host, port, (path == null || path.isEmpty()) ? null : path);
     }
 
     /**
@@ -76,7 +75,7 @@ public final class OutboundUrlNormalizer {
      * @return 小写 ASCII / IPv6 文本
      */
     public static String canonicalHost(String host) {
-        if (StrUtil.isBlank(host)) {
+        if ((host == null || host.isBlank())) {
             throw url();
         }
         return canonicalHostLiteral(stripBrackets(host.trim()));
@@ -89,7 +88,7 @@ public final class OutboundUrlNormalizer {
      * @return authority 中的 host
      */
     public static String authorityHost(String host) {
-        if (StrUtil.isBlank(host)) {
+        if ((host == null || host.isBlank())) {
             throw url();
         }
         if (host.indexOf(':') >= 0) {
@@ -148,12 +147,12 @@ public final class OutboundUrlNormalizer {
 
     private static HostAndPort parseHostAndPort(URI source) {
         String rawHost = source.getHost();
-        if (StrUtil.isNotBlank(rawHost)) {
+        if ((rawHost != null && !rawHost.isBlank())) {
             return new HostAndPort(stripBrackets(rawHost), source.getPort());
         }
         // JDK 对非 ASCII 主机名给出 host=null，authority 仍在。混淆 IP 走同一条再被拒绝。
         String authority = source.getRawAuthority();
-        if (StrUtil.isBlank(authority) || authority.indexOf('[') >= 0) {
+        if ((authority == null || authority.isBlank()) || authority.indexOf('[') >= 0) {
             throw url();
         }
         int colon = authority.lastIndexOf(':');
@@ -175,8 +174,8 @@ public final class OutboundUrlNormalizer {
     }
 
     private static String canonicalHostLiteral(String rawHost) {
-        String host = stripBrackets(StrUtil.trim(rawHost));
-        if (StrUtil.isBlank(host) || host.indexOf('%') >= 0 || host.indexOf('*') >= 0
+        String host = stripBrackets((rawHost == null ? null : rawHost.trim()));
+        if ((host == null || host.isBlank()) || host.indexOf('%') >= 0 || host.indexOf('*') >= 0
                 || host.indexOf('/') >= 0 || host.indexOf('@') >= 0) {
             throw url();
         }
@@ -190,7 +189,7 @@ public final class OutboundUrlNormalizer {
             throw url();
         }
         ascii = ascii.toLowerCase(Locale.ROOT);
-        if (StrUtil.isBlank(ascii) || ascii.length() > MAX_HOST_LENGTH) {
+        if ((ascii == null || ascii.isBlank()) || ascii.length() > MAX_HOST_LENGTH) {
             throw url();
         }
         if (ascii.codePoints().anyMatch(cp -> cp <= 0x20 || cp >= 0x7f)) {
@@ -198,7 +197,7 @@ public final class OutboundUrlNormalizer {
         }
         String[] labels = ascii.split("\\.", -1);
         for (String label : labels) {
-            if (StrUtil.isBlank(label) || label.length() > 63
+            if ((label == null || label.isBlank()) || label.length() > 63
                     || label.startsWith("-") || label.endsWith("-")) {
                 throw url();
             }

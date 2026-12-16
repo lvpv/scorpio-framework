@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.job.schedule;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.job.constant.JobConstants;
 
 /**
@@ -34,7 +33,7 @@ public final class JobKeyCodec {
      * @return 租户 ID；非本编码形态 null
      */
     public static Long decodeTenant(String group) {
-        if (ObjectUtil.isNull(group) || !group.startsWith(JobConstants.GROUP_PREFIX)) {
+        if (group == null || !group.startsWith(JobConstants.GROUP_PREFIX)) {
             return null;
         }
         int sep = group.indexOf(JobConstants.GROUP_SEPARATOR);

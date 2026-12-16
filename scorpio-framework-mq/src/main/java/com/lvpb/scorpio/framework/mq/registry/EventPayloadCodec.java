@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.mq.registry;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.event.DomainEvent;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.core.util.Digests;
@@ -126,7 +125,7 @@ public final class EventPayloadCodec {
      * @param event 事件
      */
     public static void requireEventType(DomainEvent event) {
-        if (StrUtil.isBlank(event.getEventType())) {
+        if ((event.getEventType() == null || event.getEventType().isBlank())) {
             throw new FrameworkException(MqReason.EVENT_TYPE_MISSING);
         }
     }
@@ -185,7 +184,7 @@ public final class EventPayloadCodec {
             return null;
         }
         String value = node.asString();
-        return StrUtil.isEmpty(value) ? null : value;
+        return (value == null || value.isEmpty()) ? null : value;
     }
 
     private static @Nullable Long longOrNull(JsonNode tree, String field) {

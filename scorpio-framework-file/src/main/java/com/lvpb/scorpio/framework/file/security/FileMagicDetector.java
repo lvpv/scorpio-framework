@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.file.security;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import org.apache.tika.Tika;
 import org.apache.tika.mime.MediaType;
 import org.jspecify.annotations.NonNull;
@@ -31,10 +29,10 @@ public final class FileMagicDetector {
      */
     @NonNull
     public static String detectMime(byte @Nullable [] magicHeader) {
-        if (ObjectUtil.isNull(magicHeader) || magicHeader.length == 0) {
+        if (magicHeader == null || magicHeader.length == 0) {
             return MediaType.OCTET_STREAM.toString();
         }
         String mime = TIKA.detect(magicHeader);
-        return StrUtil.blankToDefault(mime, MediaType.OCTET_STREAM.toString());
+        return (mime == null || mime.isBlank() ? MediaType.OCTET_STREAM.toString() : mime);
     }
 }

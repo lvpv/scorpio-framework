@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.excel.service;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.context.UserContext;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
@@ -79,7 +77,7 @@ public class ExcelService {
      */
     public void write(OutputStream out, List<ExcelColumnDefinition> columns,
                       Iterator<Map<String, Object>> rows, @Nullable String sheetName) {
-        if (ObjectUtil.isEmpty(columns)) {
+        if ((columns == null || columns.isEmpty())) {
             throw new FrameworkException(ExcelReason.EXCEL_COLUMNS_REQUIRED);
         }
         if (rows == null) {
@@ -120,7 +118,7 @@ public class ExcelService {
         String sheetName = annotation == null ? rowType.getSimpleName() : annotation.sheetName();
         List<?> data = rows == null ? List.of() : rows;
         write(out, columns, data.stream().map(row -> toRowMap(row, columns)).iterator(),
-                StrUtil.blankToDefault(sheetName, rowType.getSimpleName()));
+                (sheetName == null || sheetName.isBlank() ? rowType.getSimpleName() : sheetName));
     }
 
     /**
@@ -181,7 +179,7 @@ public class ExcelService {
                                    @Nullable List<ExcelImportRule> rules, ExcelImportHandler handler,
                                    @Nullable Map<String, Object> params, @Nullable String taskId,
                                    @Nullable ExcelTaskProgressListener progress) {
-        if (ObjectUtil.isEmpty(columns)) {
+        if ((columns == null || columns.isEmpty())) {
             throw new FrameworkException(ExcelReason.EXCEL_COLUMNS_REQUIRED);
         }
         if (handler == null) {
@@ -261,14 +259,14 @@ public class ExcelService {
                 }
                 Map<String, Object> row = new HashMap<>();
                 row.put("行号", String.valueOf(error.rowIndex()));
-                row.put("字段", StrUtil.nullToEmpty(error.fieldName()));
-                row.put("原因", StrUtil.nullToEmpty(error.message()));
+                row.put("字段", (error.fieldName() == null ? "" : error.fieldName()));
+                row.put("原因", (error.message() == null ? "" : error.message()));
                 writer.writeRow(row);
             }
             writer.finish();
         }
         return fileChannel.publishArtifact(new ByteArrayInputStream(out.toByteArray()),
-                "错误报告-" + StrUtil.nullToEmpty(templateName) + ".xlsx",
+                "错误报告-" + (templateName == null ? "" : templateName) + ".xlsx",
                 ExcelConstants.XLSX_MEDIA_TYPE);
     }
 
@@ -276,7 +274,7 @@ public class ExcelService {
                             List<ExcelImportRow> batch, ImportSummary summary) {
         try {
             List<ExcelRowError> errors = handler.handle(context, List.copyOf(batch));
-            if (ObjectUtil.isNull(errors) || errors.isEmpty()) {
+            if (errors == null || errors.isEmpty()) {
                 summary.success += batch.size();
             } else {
                 int failedInBatch = Math.min(errors.size(), batch.size());
