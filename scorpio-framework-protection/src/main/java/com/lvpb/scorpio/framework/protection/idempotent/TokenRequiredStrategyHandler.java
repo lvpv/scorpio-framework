@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.protection.idempotent;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.protection.annotation.Idempotent;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
@@ -46,7 +45,7 @@ public class TokenRequiredStrategyHandler implements IdempotentStrategyHandler {
     public Object handle(ProceedingJoinPoint joinPoint, String idempotentKey,
                                  Idempotent idempotent) throws Throwable {
         String token = currentToken();
-        if (StrUtil.isBlank(token)) {
+        if ((token == null || token.isBlank())) {
             // 无 web 上下文/缺头——契约缺失直接拒（fail-closed：调用姿态即契约）
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
         }

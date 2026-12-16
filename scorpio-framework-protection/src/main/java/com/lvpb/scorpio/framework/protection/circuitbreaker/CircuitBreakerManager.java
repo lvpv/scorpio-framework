@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.protection.circuitbreaker;
 
-import cn.hutool.core.util.ObjectUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.redisson.api.RAtomicLong;
@@ -63,7 +62,7 @@ public class CircuitBreakerManager {
      * @return true 放行；false 熔断中
      */
     public boolean tryAcquire(String key) {
-        if (ObjectUtil.isNull(redisson)) {
+        if (redisson == null) {
             return localTryAcquire(key);
         }
         String state = redisson.<String>getBucket(STATE_KEY_PREFIX + key).get();
@@ -86,7 +85,7 @@ public class CircuitBreakerManager {
      * @param key 熔断键
      */
     public void recordSuccess(String key) {
-        if (ObjectUtil.isNull(redisson)) {
+        if (redisson == null) {
             LOCAL_OPEN_UNTIL.remove(key);
             return;
         }
@@ -103,7 +102,7 @@ public class CircuitBreakerManager {
      * @param key 熔断键
      */
     public void recordFailure(String key) {
-        if (ObjectUtil.isNull(redisson)) {
+        if (redisson == null) {
             localRecordFailure(key);
             return;
         }
@@ -124,7 +123,7 @@ public class CircuitBreakerManager {
 
     private boolean localTryAcquire(String key) {
         Long openUntil = LOCAL_OPEN_UNTIL.get(key);
-        return ObjectUtil.isNull(openUntil) || System.currentTimeMillis() > openUntil;
+        return openUntil == null || System.currentTimeMillis() > openUntil;
     }
 
     private void localRecordFailure(String key) {

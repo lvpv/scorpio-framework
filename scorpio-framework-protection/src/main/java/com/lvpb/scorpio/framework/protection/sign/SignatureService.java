@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.protection.sign;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.cache.client.CacheClient;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.protection.config.ScorpioProtectionProperties;
@@ -75,11 +73,11 @@ public class SignatureService {
             throw invalid();
         }
         SignAppCredentials credentials = appProvider.findByAppId(material.appId());
-        if (ObjectUtil.isNull(credentials)) {
+        if (credentials == null) {
             throw invalid();
         }
         boolean verified = verifySignature(material, credentials.activeKey())
-                || (StrUtil.isNotBlank(credentials.previousKey())
+                || ((credentials.previousKey() != null && !credentials.previousKey().isBlank())
                         && verifySignature(material, credentials.previousKey()));
         if (!verified) {
             throw invalid();
@@ -89,9 +87,9 @@ public class SignatureService {
     }
 
     private void validateMaterial(SignVerificationMaterial material) {
-        if (ObjectUtil.isNull(material) || StrUtil.isBlank(material.appId())
-                || StrUtil.isBlank(material.nonce()) || StrUtil.isBlank(material.signature())
-                || StrUtil.isBlank(material.method()) || StrUtil.isBlank(material.uri())) {
+        if (material == null || (material.appId() == null || material.appId().isBlank())
+                || (material.nonce() == null || material.nonce().isBlank()) || (material.signature() == null || material.signature().isBlank())
+                || (material.method() == null || material.method().isBlank()) || (material.uri() == null || material.uri().isBlank())) {
             throw invalid();
         }
         if (!ProtectionConstants.NONCE_PATTERN.matcher(material.nonce()).matches()) {

@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.protection.lock;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.protection.annotation.Lock;
 import com.lvpb.scorpio.framework.protection.constant.ProtectionConstants;

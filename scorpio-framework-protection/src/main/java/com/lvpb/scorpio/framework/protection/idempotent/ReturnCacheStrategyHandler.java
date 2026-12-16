@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.protection.idempotent;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.cache.client.CacheClient;
 import com.lvpb.scorpio.framework.protection.annotation.Idempotent;
@@ -75,10 +74,10 @@ public class ReturnCacheStrategyHandler implements IdempotentStrategyHandler {
         String resultKey = resultKey(idempotentKey);
         // 前置查缓存（命中回放——类型保真反序列化）
         Object cached = replay(resolveMethod(joinPoint), resultKey);
-        if (ObjectUtil.isNotNull(cached)) {
+        if (cached != null) {
             return ((ReplayHit) cached).value();
         }
-        if (ObjectUtil.isNull(redisson)) {
+        if (redisson == null) {
             return joinPoint.proceed();
         }
         // 第一段：锁获取（通道异常 fail-open 全并发——Q8 矩阵）
@@ -98,7 +97,7 @@ public class ReturnCacheStrategyHandler implements IdempotentStrategyHandler {
         try {
             if (locked) {
                 Object second = replay(resolveMethod(joinPoint), resultKey);
-                if (ObjectUtil.isNotNull(second)) {
+                if (second != null) {
                     return ((ReplayHit) second).value();
                 }
                 Object result = joinPoint.proceed();
@@ -121,7 +120,7 @@ public class ReturnCacheStrategyHandler implements IdempotentStrategyHandler {
                 break;
             }
             Object replayed = replay(resolveMethod(joinPoint), resultKey);
-            if (ObjectUtil.isNotNull(replayed)) {
+            if (replayed != null) {
                 return ((ReplayHit) replayed).value();
             }
         }
@@ -136,7 +135,7 @@ public class ReturnCacheStrategyHandler implements IdempotentStrategyHandler {
             // 读通道异常——fail-open 退化为无缓存执行（性能件 Q8 矩阵）
             return null;
         }
-        if (ObjectUtil.isNull(envelopeJson)) {
+        if (envelopeJson == null) {
             return null;
         }
         try {
@@ -151,7 +150,7 @@ public class ReturnCacheStrategyHandler implements IdempotentStrategyHandler {
     }
 
     private @Nullable Object replayEnvelope(java.lang.reflect.Type returnType, IdempotentResult envelope) {
-        if (ObjectUtil.isNull(envelope.resultJson())) {
+        if (envelope.resultJson() == null) {
             return null;
         }
         // 回放类型保真（修 forge 擦除坑）：按方法返回泛型构造 JavaType 反序列化；
@@ -221,7 +220,7 @@ public class ReturnCacheStrategyHandler implements IdempotentStrategyHandler {
     private java.lang.reflect.Method resolveMethod(ProceedingJoinPoint joinPoint) {
         java.lang.reflect.Method declared =
                 ((org.aspectj.lang.reflect.MethodSignature) joinPoint.getSignature()).getMethod();
-        Class<?> target = ObjectUtil.isNotNull(joinPoint.getTarget())
+        Class<?> target = joinPoint.getTarget() != null
                 ? joinPoint.getTarget().getClass()
                 : declared.getDeclaringClass();
         return org.springframework.aop.support.AopUtils.getMostSpecificMethod(declared, target);

@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.protection.ratelimit;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.protection.annotation.RateLimit;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
@@ -71,12 +69,12 @@ public class RateLimitAspect implements Ordered {
     public Object around(ProceedingJoinPoint pjp, RateLimit rateLimit) throws Throwable {
         Method method = ProtectionKeyResolver.resolveMethod(pjp);
         // SpEL 维度求值（空=全局方法级——维度值为 null 不参与 digest）
-        String dimensionValue = StrUtil.isBlank(rateLimit.key())
+        String dimensionValue = (rateLimit.key() == null || rateLimit.key().isBlank())
                 ? null
                 : String.valueOf(keyResolver.evaluateSpel(rateLimit.key(), method, pjp.getArgs()));
         String bucketKey = bucketKey(method, rateLimit, dimensionValue);
         // 26 号 Q-D：表值 QPS 优先——仅覆盖 permits/window（digest 不含表值，坑⑨免疫）
-        Integer contextQps = ObjectUtil.isNull(rateLimitPolicySource)
+        Integer contextQps = rateLimitPolicySource == null
                 ? null : rateLimitPolicySource.currentQps();
         int permits = resolvePermits(rateLimit, contextQps);
         Duration window = resolveWindow(rateLimit, contextQps);
@@ -95,7 +93,7 @@ public class RateLimitAspect implements Ordered {
      * @return 生效许可数
      */
     int resolvePermits(RateLimit rateLimit, @Nullable Integer contextQps) {
-        return ObjectUtil.isNotNull(contextQps) ? contextQps : rateLimit.permits();
+        return contextQps != null ? contextQps : rateLimit.permits();
     }
 
     /**
@@ -106,7 +104,7 @@ public class RateLimitAspect implements Ordered {
      * @return 生效窗口
      */
     Duration resolveWindow(RateLimit rateLimit, @Nullable Integer contextQps) {
-        if (ObjectUtil.isNotNull(contextQps)) {
+        if (contextQps != null) {
             return Duration.ofSeconds(1);
         }
         return org.springframework.boot.convert.DurationStyle.detectAndParse(rateLimit.window());
@@ -116,7 +114,7 @@ public class RateLimitAspect implements Ordered {
         // digest 材料：方法签名+注解参数+维度值——参数进 digest（改参即换桶）
         String material = method.toGenericString() + "|"
                 + rateLimit.permits() + "|" + rateLimit.window() + "|"
-                + (ObjectUtil.isNull(dimensionValue) ? "" : dimensionValue);  // 三元表达式按格式化习惯保留——参数维度值语义清晰
+                + (dimensionValue == null ? "" : dimensionValue);  // 三元表达式按格式化习惯保留——参数维度值语义清晰
         String digest = digest(material);
         return com.lvpb.scorpio.framework.protection.constant.ProtectionConstants.RATE_LIMIT_PREFIX
                 + digest;

@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.protection.idempotent;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.protection.config.ScorpioProtectionProperties;
 import com.lvpb.scorpio.framework.cache.client.CacheClient;
 import org.jspecify.annotations.Nullable;
@@ -54,7 +53,7 @@ public class IdempotentStrategyHandlerFactory {
                 tokenService, returnCache));
         // fail-fast 穷举：任一策略无 Handler 即启动失败（零静默放行——修 forge 坑）
         for (IdempotentStrategy strategy : IdempotentStrategy.values()) {
-            if (ObjectUtil.isNull(assembled.get(strategy))) {
+            if (assembled.get(strategy) == null) {
                 throw new IllegalStateException("幂等策略 " + strategy + " 无对应 Handler——装配缺失");
             }
         }
@@ -69,7 +68,7 @@ public class IdempotentStrategyHandlerFactory {
      */
     public IdempotentStrategyHandler handler(IdempotentStrategy strategy) {
         IdempotentStrategyHandler handler = handlers.get(strategy);
-        if (ObjectUtil.isNull(handler)) {
+        if (handler == null) {
             // 理论不可达（穷举已校验）——防御性 fail-fast 不放行
             throw new IllegalStateException("幂等策略 " + strategy + " 无对应 Handler");
         }

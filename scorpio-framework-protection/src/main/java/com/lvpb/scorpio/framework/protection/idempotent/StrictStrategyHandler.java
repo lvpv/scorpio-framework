@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.protection.idempotent;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.cache.client.CacheClient;
 import com.lvpb.scorpio.framework.protection.annotation.Idempotent;
@@ -56,7 +55,7 @@ public class StrictStrategyHandler implements IdempotentStrategyHandler {
         if (isMarked(markKey)) {
             throw rejected(idempotent);
         }
-        if (ObjectUtil.isNull(redisson)) {
+        if (redisson == null) {
             // 底座缺席——穿透执行（STRICT 防重为 UX 件，不放行为正确性件语义）
             return joinPoint.proceed();
         }
@@ -99,7 +98,7 @@ public class StrictStrategyHandler implements IdempotentStrategyHandler {
 
     private boolean isMarked(String markKey) {
         try {
-            return ObjectUtil.isNotNull(cacheClient.get(markKey));
+            return cacheClient.get(markKey) != null;
         } catch (Exception e) {
             // 标记通道异常——fail-open（视为无标记，防护失效仅此请求）
             return false;

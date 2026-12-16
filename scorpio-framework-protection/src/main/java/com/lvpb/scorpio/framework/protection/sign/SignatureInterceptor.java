@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.protection.sign;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.protection.annotation.Signature;
 import com.lvpb.scorpio.framework.protection.constant.ProtectionConstants;
@@ -80,7 +78,7 @@ public class SignatureInterceptor implements HandlerInterceptor {
      * 验签成功后的租户注入（verify 本身不写上下文）。已有租户不覆盖。
      */
     private void injectTenant(SignVerificationResult result) {
-        if (ObjectUtil.isNotNull(result.tenantId()) && ObjectUtil.isNull(TenantContext.getTenantId())) {
+        if (result.tenantId() != null && TenantContext.getTenantId() == null) {
             TenantContext.setTenantId(result.tenantId());
         }
     }
@@ -92,12 +90,12 @@ public class SignatureInterceptor implements HandlerInterceptor {
         }
         // ② 注解（方法/类级——@Signature）
         if (handler instanceof HandlerMethod handlerMethod) {
-            if (ObjectUtil.isNotNull(AnnotatedElementUtils.findMergedAnnotation(
-                    handlerMethod.getMethod(), Signature.class))) {
+            if (AnnotatedElementUtils.findMergedAnnotation(
+                    handlerMethod.getMethod(), Signature.class) != null) {
                 return true;
             }
-            return ObjectUtil.isNotNull(AnnotatedElementUtils.findMergedAnnotation(
-                    handlerMethod.getBeanType(), Signature.class));
+            return AnnotatedElementUtils.findMergedAnnotation(
+                    handlerMethod.getBeanType(), Signature.class) != null;
         }
         return false;
     }
@@ -123,7 +121,8 @@ public class SignatureInterceptor implements HandlerInterceptor {
 
     private SignVerificationMaterial extractMaterial(HttpServletRequest request) {
         // multipart（文件上传）不验签——返回 null 拒（请求头无签名语义）
-        if (StrUtil.containsIgnoreCase(request.getContentType(), "multipart/")) {
+        String contentType = request.getContentType();
+        if (contentType != null && contentType.toLowerCase(java.util.Locale.ROOT).contains("multipart/")) {
             throw new com.lvpb.scorpio.framework.core.exception.BusinessException(
                     com.lvpb.scorpio.framework.core.exception.CoreExceptionCode.CLIENT_UNAUTHORIZED);
         }
@@ -152,7 +151,7 @@ public class SignatureInterceptor implements HandlerInterceptor {
     }
 
     private long parseTimestamp(@Nullable String timestampHeader) {
-        if (StrUtil.isBlank(timestampHeader)) {
+        if ((timestampHeader == null || timestampHeader.isBlank())) {
             throw new com.lvpb.scorpio.framework.core.exception.BusinessException(
                     com.lvpb.scorpio.framework.core.exception.CoreExceptionCode.CLIENT_UNAUTHORIZED);
         }

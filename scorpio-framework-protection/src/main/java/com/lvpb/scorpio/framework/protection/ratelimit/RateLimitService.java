@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.protection.ratelimit;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import org.jspecify.annotations.Nullable;
@@ -53,7 +52,7 @@ public class RateLimitService {
      * @return true 获取成功；false 超限
      */
     public boolean tryAcquire(String bucketKey, int permits, Duration window) {
-        if (ObjectUtil.isNull(redisson)) {
+        if (redisson == null) {
             // fail-closed：限流不可用即拒绝（Q6 矩阵——不给病流量放行）
             throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
         }
