@@ -20,10 +20,12 @@ import com.lvpb.scorpio.framework.file.spi.ReadPurpose;
 import com.lvpb.scorpio.framework.file.storage.DelegatingObjectStorageFactory;
 import com.lvpb.scorpio.framework.file.storage.LocalObjectStorageFactory;
 import com.lvpb.scorpio.framework.file.store.FileBlob;
+import com.lvpb.scorpio.framework.file.store.FileGrant;
 import com.lvpb.scorpio.framework.file.store.FileMetadata;
 import com.lvpb.scorpio.framework.file.store.memory.InMemoryFileLedger;
 import java.io.ByteArrayInputStream;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -74,6 +76,46 @@ class FileServiceAudienceTest {
     void private_rejectsNonUploader() {
         FileMetadata meta = upload(FileAudience.PRIVATE, "order", "1");
         asUser(10L);
+        FrameworkException ex = assertThrows(FrameworkException.class,
+                () -> service.readContent(meta.fileId(), ReadPurpose.BROWSE));
+        assertEquals(FileReason.FILE_ACCESS_DENIED, ex.getReason());
+    }
+
+    @Test
+    void private_roleIdGrant_allowsRead() {
+        FileMetadata meta = upload(FileAudience.PRIVATE, "order", "1");
+        grant(meta.fileId(), FileGrant.SUBJECT_ROLE, "7", FileGrant.ACTION_READ);
+        asUser(10L, Set.of(7L), Set.of());
+        assertNotNull(service.readContent(meta.fileId(), ReadPurpose.BROWSE));
+    }
+
+    @Test
+    void private_roleKeyGrant_allowsReadButNotDelete() {
+        FileMetadata meta = upload(FileAudience.PRIVATE, "order", "1");
+        grant(meta.fileId(), FileGrant.SUBJECT_ROLE, "auditor", FileGrant.ACTION_READ);
+        asUserWithRoleKey(10L, "auditor");
+        assertNotNull(service.readContent(meta.fileId(), ReadPurpose.BROWSE));
+        FrameworkException ex = assertThrows(FrameworkException.class, () -> service.delete(meta.fileId()));
+        assertEquals(FileReason.FILE_ACCESS_DENIED, ex.getReason());
+    }
+
+    @Test
+    void private_deptGrant_allowsReadAndDelete() {
+        FileMetadata meta = upload(FileAudience.PRIVATE, "order", "1");
+        grant(meta.fileId(), FileGrant.SUBJECT_DEPT, "42", FileGrant.ACTION_READ);
+        grant(meta.fileId(), FileGrant.SUBJECT_DEPT, "42", FileGrant.ACTION_DELETE);
+        asUser(10L, Set.of(), Set.of(42L));
+        assertNotNull(service.readContent(meta.fileId(), ReadPurpose.BROWSE));
+        service.delete(meta.fileId());
+        assertTrue(ledger.findByFileId(1L, meta.fileId()).orElseThrow().deleted());
+    }
+
+    @Test
+    void private_otherRoleAndDept_stillDenied() {
+        FileMetadata meta = upload(FileAudience.PRIVATE, "order", "1");
+        grant(meta.fileId(), FileGrant.SUBJECT_ROLE, "7", FileGrant.ACTION_READ);
+        grant(meta.fileId(), FileGrant.SUBJECT_DEPT, "42", FileGrant.ACTION_READ);
+        asUser(10L, Set.of(8L), Set.of(99L));
         FrameworkException ex = assertThrows(FrameworkException.class,
                 () -> service.readContent(meta.fileId(), ReadPurpose.BROWSE));
         assertEquals(FileReason.FILE_ACCESS_DENIED, ex.getReason());
@@ -142,8 +184,32 @@ class FileServiceAudienceTest {
                 .build());
     }
 
+    private void grant(String fileId, String subjectType, String subjectId, String action) {
+        ledger.insert(new FileGrant(null, 1L, fileId, subjectType, subjectId, action, null));
+    }
+
     private static void asUser(long userId) {
-        UserContext.set(UserInfo.builder().userId(userId).username("u" + userId).tenantId(1L).build());
+        asUser(userId, Set.of(), Set.of());
+    }
+
+    private static void asUser(long userId, Set<Long> roleIds, Set<Long> orgIds) {
+        UserContext.set(UserInfo.builder()
+                .userId(userId)
+                .username("u" + userId)
+                .tenantId(1L)
+                .roleIds(roleIds)
+                .orgIds(orgIds)
+                .build());
+        TenantContext.setTenantId(1L);
+    }
+
+    private static void asUserWithRoleKey(long userId, String roleKey) {
+        UserContext.set(UserInfo.builder()
+                .userId(userId)
+                .username("u" + userId)
+                .tenantId(1L)
+                .roleKeys(Set.of(roleKey))
+                .build());
         TenantContext.setTenantId(1L);
     }
 }

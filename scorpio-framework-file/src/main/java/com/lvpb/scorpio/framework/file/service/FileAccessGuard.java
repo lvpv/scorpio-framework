@@ -68,19 +68,37 @@ final class FileAccessGuard {
         return false;
     }
 
+    /**
+     * USER、ROLE（角色标识或角色 ID）、DEPT（组织 ID）、PERMISSION。
+     */
     private static boolean hasGrant(FileMetadata metadata, FileAccessContext context,
                                     FileGrantStore grants, String action) {
         if (grants == null) {
             return false;
         }
+        Long tenantId = metadata.tenantId();
+        String fileId = metadata.fileId();
         if (context.userId() != null && grants.hasAction(
-                metadata.tenantId(), metadata.fileId(), FileGrant.SUBJECT_USER,
-                String.valueOf(context.userId()), action)) {
+                tenantId, fileId, FileGrant.SUBJECT_USER, String.valueOf(context.userId()), action)) {
             return true;
         }
+        for (String role : context.roleKeys()) {
+            if (grants.hasAction(tenantId, fileId, FileGrant.SUBJECT_ROLE, role, action)) {
+                return true;
+            }
+        }
+        for (String roleId : context.roleIds()) {
+            if (grants.hasAction(tenantId, fileId, FileGrant.SUBJECT_ROLE, roleId, action)) {
+                return true;
+            }
+        }
+        for (Long orgId : context.orgIds()) {
+            if (grants.hasAction(tenantId, fileId, FileGrant.SUBJECT_DEPT, String.valueOf(orgId), action)) {
+                return true;
+            }
+        }
         for (String code : context.permissions()) {
-            if (grants.hasAction(metadata.tenantId(), metadata.fileId(),
-                    FileGrant.SUBJECT_PERMISSION, code, action)) {
+            if (grants.hasAction(tenantId, fileId, FileGrant.SUBJECT_PERMISSION, code, action)) {
                 return true;
             }
         }
