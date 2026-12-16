@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.mybatis.config;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor;
@@ -158,11 +157,11 @@ public class ScorpioMybatisAutoConfiguration implements SmartInitializingSinglet
         org.apache.ibatis.session.SqlSessionFactory sessionFactory = applicationContext
                 .getBeanProvider(org.apache.ibatis.session.SqlSessionFactory.class)
                 .getIfAvailable();
-        if (ObjectUtil.isNotNull(sessionFactory)) {
+        if (sessionFactory != null) {
             registry.seedFrom(sessionFactory.getConfiguration());
         }
         TextEncryptor encryptor = applicationContext.getBeanProvider(TextEncryptor.class).getIfAvailable();
-        if (registry.hasAnyEncryptedFields() && ObjectUtil.isNull(encryptor)) {
+        if (registry.hasAnyEncryptedFields() && encryptor == null) {
             throw new FrameworkException(MybatisReason.ENCRYPTOR_REQUIRED);
         }
         int columns = registry.allEncryptedFields().size();

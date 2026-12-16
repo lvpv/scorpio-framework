@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.mybatis.interceptor;
 
-import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 
@@ -39,7 +38,7 @@ public class CountOnePaginationInnerInterceptor extends PaginationInnerIntercept
      * @return 替换后的 SQL（原文为空或非该形态时原样返回）
      */
     private String replaceCountStar(String countSql) {
-        if (StrUtil.isBlank(countSql)) {
+        if ((countSql == null || countSql.isBlank())) {
             return countSql;
         }
         String prefix = "SELECT COUNT(*)";

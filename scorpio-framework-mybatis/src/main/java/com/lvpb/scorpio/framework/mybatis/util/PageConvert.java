@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.mybatis.util;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.metadata.OrderItem;
 import com.baomidou.mybatisplus.core.metadata.TableFieldInfo;
@@ -51,18 +50,18 @@ public final class PageConvert {
         // IDEA 静态分析对后续方法调用保守告警 NPE——Optional 语义 IDEA 100% 信任）
         PageRequest safeRequest = Optional.ofNullable(request).orElseGet(PageRequest::new);
         Page<T> page = new Page<>(safeRequest.getSafePageNum(), safeRequest.getSafePageSize());
-        if (ObjectUtil.isNull(entityClass)) {
+        if (entityClass == null) {
             return page;
         }
         TableInfo tableInfo = TableInfoHelper.getTableInfo(entityClass);
-        if (ObjectUtil.isNull(tableInfo)) {
+        if (tableInfo == null) {
             return page;
         }
         // 白名单封闭集 = 主键属性名 + 普通字段属性名（Q-M07 修订：@TableId 主键存于
         // keyProperty/keyColumn 而非 fieldList——遗漏主键会导致按主键排序被静默丢弃）
         List<TableFieldInfo> fieldList = tableInfo.getFieldList();
         java.util.Set<String> allowedFields = new java.util.HashSet<>();
-        if (ObjectUtil.isNotNull(tableInfo.getKeyProperty())) {
+        if (tableInfo.getKeyProperty() != null) {
             allowedFields.add(tableInfo.getKeyProperty());
         }
         fieldList.forEach(field -> allowedFields.add(field.getProperty()));
@@ -94,7 +93,7 @@ public final class PageConvert {
      * @return 协议层分页结果
      */
     public static <T> PageResult<T> toResult(@Nullable IPage<T> page) {
-        if (ObjectUtil.isNull(page)) {
+        if (page == null) {
             PageRequest fallback = new PageRequest();
             return PageResult.empty(fallback.getSafePageNum(), fallback.getSafePageSize());
         }

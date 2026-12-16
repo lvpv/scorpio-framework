@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.mybatis.interceptor;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
+import java.util.Objects;
+
 import com.baomidou.mybatisplus.core.toolkit.PluginUtils;
 import com.baomidou.mybatisplus.extension.plugins.inner.InnerInterceptor;
 import com.lvpb.scorpio.framework.core.context.ExecutionIdentity;
@@ -70,11 +70,12 @@ public class LogicDeleteAuditInnerInterceptor implements InnerInterceptor {
         }
         BoundSql boundSql = (BoundSql) metaObject.getValue("delegate.boundSql");
         String sql = boundSql.getSql();
-        if (StrUtil.isBlank(sql) || !StrUtil.startWithIgnoreCase(StrUtil.trim(sql), "UPDATE")) {
+        String trimmed = sql == null ? "" : sql.trim();
+        if (trimmed.isEmpty() || !trimmed.regionMatches(true, 0, "UPDATE", 0, "UPDATE".length())) {
             return;
         }
         String rewritten = appendAuditColumns(sql);
-        if (!ObjectUtil.equal(sql, rewritten)) {
+        if (!Objects.equals(sql, rewritten)) {
             metaObject.setValue("delegate.boundSql.sql", rewritten);
             log.debug("[scorpio] 墓碑审计补写：{}", ms.getId());
         }
@@ -99,7 +100,7 @@ public class LogicDeleteAuditInnerInterceptor implements InnerInterceptor {
         }
         StringBuilder extra = new StringBuilder(UPDATE_TIME_SQL);
         Long operator = resolveOperatorId();
-        if (ObjectUtil.isNotNull(operator)) {
+        if (operator != null) {
             extra.append(UPDATE_BY_SQL_PREFIX).append(operator);
         }
         return sql.substring(0, whereIdx) + extra + sql.substring(whereIdx);
@@ -125,9 +126,9 @@ public class LogicDeleteAuditInnerInterceptor implements InnerInterceptor {
      */
     private Long resolveOperatorId() {
         ExecutionIdentity identity = ExecutionIdentityContext.getIdentity();
-        if (ObjectUtil.isNull(identity)) {
+        if (identity == null) {
             return null;
         }
-        return ObjectUtil.defaultIfNull(identity.getActorUserId(), identity.getServiceUserId());
+        return Objects.requireNonNullElse(identity.getActorUserId(), identity.getServiceUserId());
     }
 }
