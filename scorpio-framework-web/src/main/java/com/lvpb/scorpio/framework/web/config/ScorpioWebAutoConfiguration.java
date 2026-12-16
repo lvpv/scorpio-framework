@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.web.config;
 
-import cn.hutool.core.collection.CollUtil;
 import com.lvpb.scorpio.framework.web.exception.GlobalExceptionHandler;
 import com.lvpb.scorpio.framework.web.filter.ExceptionTranslationFilter;
 import com.lvpb.scorpio.framework.web.filter.TraceContextFilter;
@@ -76,7 +75,7 @@ public class ScorpioWebAutoConfiguration implements SmartInitializingSingleton {
     public CorsFilter scorpioCorsFilter() {
         ScorpioWebProperties.Cors cors = properties.getCors();
         CorsConfiguration config = new CorsConfiguration();
-        if (CollUtil.isNotEmpty(cors.getAllowedOriginPatterns())) {
+        if (cors.getAllowedOriginPatterns() != null && !cors.getAllowedOriginPatterns().isEmpty()) {
             config.setAllowedOriginPatterns(cors.getAllowedOriginPatterns());
         }
         config.setAllowedMethods(cors.getAllowedMethods());

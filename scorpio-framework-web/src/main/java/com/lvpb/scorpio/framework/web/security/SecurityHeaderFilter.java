@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.web.security;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.web.config.ScorpioWebProperties;
 import com.lvpb.scorpio.framework.web.config.ScorpioWebProperties.Security;
 import jakarta.servlet.FilterChain;
@@ -141,7 +140,7 @@ public class SecurityHeaderFilter extends OncePerRequestFilter {
      * setIfMissing（W-已7 查重）：响应已含同名头不覆写；值空白视为关闭该项。
      */
     private void setIfMissing(@NonNull HttpServletResponse response, @NonNull String name, @Nullable String value) {
-        if (StrUtil.isBlank(value) || response.containsHeader(name)) {
+        if ((value == null || value.isBlank()) || response.containsHeader(name)) {
             return;
         }
         response.setHeader(name, value);
@@ -153,7 +152,7 @@ public class SecurityHeaderFilter extends OncePerRequestFilter {
     private boolean isAuthPath(@NonNull HttpServletRequest request) {
         String path = request.getRequestURI();
         String contextPath = request.getContextPath();
-        if (StrUtil.isNotEmpty(contextPath) && path.startsWith(contextPath)) {
+        if ((contextPath != null && !contextPath.isEmpty()) && path.startsWith(contextPath)) {
             path = path.substring(contextPath.length());
         }
         return path.startsWith(AUTH_PATH_PREFIX) || AUTH_PATH_EXACT.equals(path);

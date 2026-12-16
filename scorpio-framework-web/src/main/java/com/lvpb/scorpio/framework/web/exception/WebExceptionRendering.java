@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.web.exception;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
+import java.util.Objects;
+
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
@@ -52,7 +52,7 @@ public final class WebExceptionRendering {
      * @return ActionResult
      */
     public static ActionResult<Object> render(@NonNull BusinessException ex) {
-        String message = ObjectUtil.defaultIfNull(ex.getMessage(), ex.getExceptionCode().message());
+        String message = Objects.requireNonNullElse(ex.getMessage(), ex.getExceptionCode().message());
         return ActionResult.build(ex.getCode(), message, ex.getData());
     }
 
@@ -63,7 +63,9 @@ public final class WebExceptionRendering {
      * @return ActionResult
      */
     public static ActionResult<Object> renderFramework(@NonNull FrameworkException ex) {
-        String message = StrUtil.blankToDefault(ex.getMessage(), ex.getReason().message());
+        String message = ex.getMessage() == null || ex.getMessage().isBlank()
+                ? ex.getReason().message()
+                : ex.getMessage();
         return ActionResult.error(CoreExceptionCode.INVALID_PARAM.code(), message);
     }
 
@@ -82,7 +84,7 @@ public final class WebExceptionRendering {
      */
     public static HttpStatus httpStatusOf(@NonNull BusinessException ex) {
         // 优先：码自带 HTTP 语义（ExceptionCode 契约扩展——default 200 不破坏现有码表）
-        if (ObjectUtil.isNotNull(ex.getExceptionCode()) && ex.getExceptionCode().httpStatus() != 200) {
+        if (ex.getExceptionCode() != null && ex.getExceptionCode().httpStatus() != 200) {
             return HttpStatus.valueOf(ex.getExceptionCode().httpStatus());
         }
         long code = ex.getCode();
@@ -142,7 +144,7 @@ public final class WebExceptionRendering {
     public static @Nullable BusinessException findBusinessException(@Nullable Throwable ex) {
         Throwable current = ex;
         int depth = 0;
-        while (ObjectUtil.isNotNull(current) && depth < CAUSE_CHAIN_MAX_DEPTH) {
+        while (current != null && depth < CAUSE_CHAIN_MAX_DEPTH) {
             if (current instanceof BusinessException business) {
                 return business;
             }
@@ -161,7 +163,7 @@ public final class WebExceptionRendering {
     public static @Nullable FrameworkException findFrameworkException(@Nullable Throwable ex) {
         Throwable current = ex;
         int depth = 0;
-        while (ObjectUtil.isNotNull(current) && depth < CAUSE_CHAIN_MAX_DEPTH) {
+        while (current != null && depth < CAUSE_CHAIN_MAX_DEPTH) {
             if (current instanceof FrameworkException framework) {
                 return framework;
             }

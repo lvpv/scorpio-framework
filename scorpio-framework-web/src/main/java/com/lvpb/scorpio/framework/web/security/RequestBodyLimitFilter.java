@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.web.security;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.core.constant.CommonConstants;
 import com.lvpb.scorpio.framework.core.util.JsonUtils;
@@ -102,7 +100,8 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
      */
     private boolean isMultipart(@NonNull HttpServletRequest request) {
         String contentType = request.getContentType();
-        return ObjectUtil.isNotNull(contentType) && StrUtil.startWithIgnoreCase(contentType, MULTIPART_PREFIX);
+        return contentType != null
+                && contentType.regionMatches(true, 0, MULTIPART_PREFIX, 0, MULTIPART_PREFIX.length());
     }
 
     /**
@@ -142,7 +141,7 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
 
         @Override
         public @NonNull ServletInputStream getInputStream() throws IOException {
-            if (ObjectUtil.isNull(limitedStream)) {
+            if (limitedStream == null) {
                 limitedStream = new LimitedServletInputStream(super.getInputStream(), maxBytes);
             }
             return limitedStream;
