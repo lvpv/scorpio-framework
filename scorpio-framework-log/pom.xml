@@ -22,11 +22,21 @@
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
-        <!-- web 硬（39 号 Q1+评审纠偏——LogRequestCollector 从
-             HttpServletRequest 直取六件；log 与 plugin 同为依赖 web 的两模块） -->
+        <!-- web optional：批处理/MQ 可不引 web；请求六件经 LogRequestSupport -->
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-web</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-web</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <!-- mq optional（39 号 Q4——RELIABLE 投递通道；缺席降级 ASYNC+WARN
@@ -84,8 +94,8 @@
         </dependency>
 
         <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

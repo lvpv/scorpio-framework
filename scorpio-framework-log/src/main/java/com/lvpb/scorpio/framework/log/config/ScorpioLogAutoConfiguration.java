@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.log.config;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.event.EventBus;
+import com.lvpb.scorpio.framework.log.aspect.LogRequestSupport;
 import com.lvpb.scorpio.framework.log.aspect.OperationLogAspect;
 import com.lvpb.scorpio.framework.log.context.AuditSnapshots;
 import com.lvpb.scorpio.framework.log.delivery.AsyncBatchDelivery;
@@ -135,11 +135,23 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
     }
 
     /**
+     * 请求采集：有 Servlet 用 Servlet 实现，否则 NOOP（批处理/MQ 可无 web）。
+     */
+    @Bean
+    @ConditionalOnMissingBean(LogRequestSupport.class)
+    public LogRequestSupport logRequestSupport() {
+        try {
+            Class.forName("jakarta.servlet.http.HttpServletRequest");
+            Class<?> type = Class.forName(
+                    "com.lvpb.scorpio.framework.log.web.ServletLogRequestSupport");
+            return (LogRequestSupport) type.getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException ex) {
+            return LogRequestSupport.NOOP;
+        }
+    }
+
+    /**
      * 操作日志切面（@OperationLog——operation.enabled 控制，缺省 true）。
-     *
-     * @param properties 配置面
-     * @param router     投递路由器
-     * @return 切面
      */
     @Bean
     @ConditionalOnBean(LogStore.class)
@@ -148,8 +160,9 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
     @ConditionalOnMissingBean(OperationLogAspect.class)
     public OperationLogAspect operationLogAspect(ScorpioLogProperties properties,
                                                  LogDeliveryRouter router,
+                                                 LogRequestSupport requestSupport,
                                                  org.springframework.beans.factory.ObjectProvider<org.springframework.transaction.PlatformTransactionManager> transactionManagerProvider) {
-        return new OperationLogAspect(properties, router,
+        return new OperationLogAspect(properties, router, requestSupport,
                 transactionManagerProvider.getIfAvailable());
     }
 
@@ -180,8 +193,9 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
     @ConditionalOnProperty(prefix = "scorpio.log.security", name = "enabled",
             havingValue = "true", matchIfMissing = true)
     @ConditionalOnMissingBean(LogService.class)
-    public LogService logService(ScorpioLogProperties properties, LogDeliveryRouter router) {
-        return new LogService(properties, router);
+    public LogService logService(ScorpioLogProperties properties, LogDeliveryRouter router,
+                                 LogRequestSupport requestSupport) {
+        return new LogService(properties, router, requestSupport);
     }
 
     // ==================== 自知（五维） ====================
@@ -193,17 +207,17 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
     public void afterSingletonsInstantiated() {
         bindCryptoDesensitize();
         LogStore store = applicationContext.getBeanProvider(LogStore.class).getIfAvailable();
-        if (ObjectUtil.isNull(store)) {
+        if (store == null) {
             log.warn("[scorpio][log] LogStore SPI 缺席——日志核心件未装配（@OperationLog 注解/登录监听/"
                     + "recordSecurity 均静默跳过）；请实现 LogStore SPI 或引入 system 层官方实现");
             return;
         }
         EventBus eventBus = applicationContext.getBeanProvider(EventBus.class).getIfAvailable();
         LogDeliveryRouter router = applicationContext.getBeanProvider(LogDeliveryRouter.class).getIfAvailable();
-        boolean reliableBean = ObjectUtil.isNotNull(
-                applicationContext.getBeanProvider(ReliableDelivery.class).getIfAvailable());
+        boolean reliableBean =
+                applicationContext.getBeanProvider(ReliableDelivery.class).getIfAvailable() != null;
         // 只在可靠档补挂。local 档有 EventBus 也不登记，否则缺省 RELIABLE 日志会抛 10000005001。
-        if (!reliableBean && ObjectUtil.isNotNull(eventBus) && ObjectUtil.isNotNull(router)
+        if (!reliableBean && eventBus != null && router != null
                 && mqReliableEnabled()) {
             router.register(new ReliableDelivery(eventBus));
             reliableBean = true;

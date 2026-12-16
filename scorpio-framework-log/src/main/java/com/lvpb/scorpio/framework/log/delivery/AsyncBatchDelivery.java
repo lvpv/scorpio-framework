@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.log.delivery;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.log.annotation.LogDeliveryMode;
 import com.lvpb.scorpio.framework.log.config.ScorpioLogProperties;
 import com.lvpb.scorpio.framework.log.model.LoginLogEntry;
@@ -142,7 +141,7 @@ public class AsyncBatchDelivery implements LogDelivery, SmartLifecycle {
             return;
         }
         running = false;
-        if (ObjectUtil.isNotNull(worker)) {
+        if ((worker) != null) {
             worker.interrupt();
             try {
                 worker.join(TimeUnit.SECONDS.toMillis(10));
@@ -171,7 +170,7 @@ public class AsyncBatchDelivery implements LogDelivery, SmartLifecycle {
         while (running) {
             try {
                 LogTask head = queue.poll(flushMillis, TimeUnit.MILLISECONDS);
-                if (ObjectUtil.isNull(head)) {
+                if ((head) == null) {
                     continue;
                 }
                 batch.add(head);
@@ -209,18 +208,18 @@ public class AsyncBatchDelivery implements LogDelivery, SmartLifecycle {
         try {
             List<OperationLogEntry> operations = null;
             for (LogTask task : batch) {
-                if (ObjectUtil.isNotNull(task.operation())) {
-                    if (ObjectUtil.isNull(operations)) {
+                if ((task.operation() != null)) {
+                    if ((operations) == null) {
                         operations = new ArrayList<>();
                     }
                     operations.add(task.operation());
-                } else if (ObjectUtil.isNotNull(task.login())) {
+                } else if ((task.login() != null)) {
                     store.saveLogin(task.login());
-                } else if (ObjectUtil.isNotNull(task.security())) {
+                } else if ((task.security() != null)) {
                     store.saveSecurity(task.security());
                 }
             }
-            if (ObjectUtil.isNotNull(operations)) {
+            if ((operations) != null) {
                 store.saveBatch(operations);
             }
         } catch (Exception e) {
