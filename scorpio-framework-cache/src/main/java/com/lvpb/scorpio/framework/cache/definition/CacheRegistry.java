@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.cache.definition;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.cache.codec.TypedCacheCodec;
 import com.lvpb.scorpio.framework.cache.constant.CacheConstants;
 import com.lvpb.scorpio.framework.cache.exception.CacheReason;
@@ -67,7 +65,7 @@ public class CacheRegistry {
         validateScope(definition);
         validateMultiTtl(definition);
         return runtimes.compute(definition.name(), (name, existing) -> {
-            if (ObjectUtil.isNotNull(existing)) {
+            if (existing != null) {
                 if (!existing.definition().equals(definition)) {
                     throw new FrameworkException(CacheReason.CACHE_DEFINITION_CONFLICT,
                             "缓存名 " + name + " 已注册不同定义——请核对 @ScorpioCacheConfig 声明"
@@ -88,7 +86,7 @@ public class CacheRegistry {
      */
     public CacheRuntime runtime(String name) {
         CacheRuntime runtime = runtimes.get(name);
-        if (ObjectUtil.isNull(runtime)) {
+        if (runtime == null) {
             throw new FrameworkException(CacheReason.CACHE_NAME_UNREGISTERED,
                     "缓存名 " + name + " 未注册——请先以 @ScorpioCacheConfig 声明或 CacheClient.register()", null);
         }
@@ -113,7 +111,7 @@ public class CacheRegistry {
     }
 
     private void validateName(CacheDefinition definition) {
-        if (StrUtil.isBlank(definition.name())
+        if ((definition.name() == null || definition.name().isBlank())
                 || !CacheConstants.CACHE_NAME_PATTERN.matcher(definition.name()).matches()) {
             throw new FrameworkException(CacheReason.CACHE_CONFIG_INVALID,
                     "缓存名 " + definition.name() + " 不合法（须 [a-zA-Z0-9] 开头 2~128 位）", null);

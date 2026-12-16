@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.cache.store;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Expiry;
@@ -47,7 +46,7 @@ public class LocalCacheStore implements CacheStore {
     @Override
     public CacheLookup get(String key) {
         CacheEntry<Object> entry = localCache.getIfPresent(key);
-        if (ObjectUtil.isNull(entry)) {
+        if (entry == null) {
             return CacheLookup.miss();
         }
         return CacheLookup.hit(entry.nullValue() ? null : entry.value());

@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.cache.key;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.cache.constant.CacheConstants;
 import com.lvpb.scorpio.framework.cache.definition.CacheDefinition;
 import com.lvpb.scorpio.framework.cache.identity.CacheIdentity;
@@ -67,7 +65,7 @@ public class CacheKeyResolver {
     public Optional<String> resolve(CacheDefinition definition, CacheIdentity identity,
                                     Method method, Object[] args, @Nullable String keySpel) {
         String identitySegment = identitySegment(definition.scope(), identity);
-        if (ObjectUtil.isNull(identitySegment)) {
+        if (identitySegment == null) {
             return Optional.empty();
         }
         String material = annotationMaterial(method, args, keySpel);
@@ -85,7 +83,7 @@ public class CacheKeyResolver {
     public Optional<String> resolveBusinessKey(CacheDefinition definition, CacheIdentity identity,
                                                String businessKey) {
         String identitySegment = identitySegment(definition.scope(), identity);
-        if (ObjectUtil.isNull(identitySegment)) {
+        if (identitySegment == null) {
             return Optional.empty();
         }
         return Optional.of(identitySegment + ":" + digest(JsonUtils.toJson(businessKey)));
@@ -105,15 +103,15 @@ public class CacheKeyResolver {
     private @Nullable String identitySegment(CacheScope scope, CacheIdentity identity) {
         return switch (scope) {
             case GLOBAL -> CacheConstants.IDENTITY_GLOBAL;
-            case TENANT -> ObjectUtil.isNull(identity.tenantId())
+            case TENANT -> identity.tenantId() == null
                     ? null
                     : CacheConstants.IDENTITY_TENANT_PREFIX + identity.tenantId();
-            case TENANT_USER -> ObjectUtil.isNull(identity.tenantId()) || ObjectUtil.isNull(identity.userId())
+            case TENANT_USER -> identity.tenantId() == null || identity.userId() == null
                     ? null
                     : CacheConstants.IDENTITY_TENANT_PREFIX + identity.tenantId()
                     + CacheConstants.IDENTITY_USER_PREFIX + identity.userId();
-            case TENANT_USER_ORG -> ObjectUtil.isNull(identity.tenantId())
-                    || ObjectUtil.isNull(identity.userId()) || ObjectUtil.isNull(identity.orgId())
+            case TENANT_USER_ORG -> identity.tenantId() == null
+                    || identity.userId() == null || identity.orgId() == null
                     ? null
                     : CacheConstants.IDENTITY_TENANT_PREFIX + identity.tenantId()
                     + CacheConstants.IDENTITY_USER_PREFIX + identity.userId()
@@ -124,10 +122,10 @@ public class CacheKeyResolver {
     }
 
     private String annotationMaterial(Method method, Object[] args, @Nullable String keySpel) {
-        if (StrUtil.isBlank(keySpel)) {
+        if ((keySpel == null || keySpel.isBlank())) {
             // 默认材料：方法签名 + 全参（修 forge 撞 key 坑——同 cacheName 多方法免疫）
             // Arrays.asList 而非 List.of——null 实参合法（List.of 遇 null NPE，批 8 评审修复）
-            Object[] safeArgs = ObjectUtil.isNull(args) ? new Object[0] : args;
+            Object[] safeArgs = args == null ? new Object[0] : args;
             return method.toGenericString() + "|" + JsonUtils.toJson(java.util.Arrays.asList(safeArgs));
         }
         StandardEvaluationContext context = new MethodBasedEvaluationContext(

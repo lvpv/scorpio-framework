@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.cache.definition;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.cache.annotation.ScorpioCacheConfig;
 import com.lvpb.scorpio.framework.cache.annotation.ScorpioCacheable;
 import com.lvpb.scorpio.framework.cache.annotation.ScorpioCacheEvict;
@@ -51,7 +49,7 @@ public class CacheDefinitionResolver {
                                    @Nullable CacheScope methodScope,
                                    @Nullable Boolean methodSync) {
         return cache.compute(new DefinitionKey(method, targetClass), (key, cached) -> {
-            if (ObjectUtil.isNotNull(cached)) {
+            if (cached != null) {
                 return cached;
             }
             List<ScorpioCacheConfig> configs = List.copyOf(AnnotatedElementUtils
@@ -61,7 +59,7 @@ public class CacheDefinitionResolver {
                         "方法 " + method.toGenericString()
                                 + " 声明了缓存注解但类上无 @ScorpioCacheConfig 声明", null);
             }
-            String cacheName = StrUtil.isNotBlank(methodCacheName)
+            String cacheName = (methodCacheName != null && !methodCacheName.isBlank())
                     ? methodCacheName
                     : configs.getFirst().name();
             ScorpioCacheConfig config = configs.stream()
@@ -69,10 +67,10 @@ public class CacheDefinitionResolver {
                     .findFirst()
                     .orElseThrow(() -> new FrameworkException(CacheReason.CACHE_CONFIG_INVALID,
                             "方法注解指定的缓存名 " + cacheName + " 未在类上声明（@ScorpioCacheConfig）", null));
-            CacheScope scope = ObjectUtil.isNotNull(methodScope) && methodScope != CacheScope.UNDEFINED
+            CacheScope scope = methodScope != null && methodScope != CacheScope.UNDEFINED
                     ? methodScope
                     : config.scope();
-            boolean sync = ObjectUtil.isNull(methodSync) || methodSync;
+            boolean sync = methodSync == null || methodSync;
             return CacheDefinition.of(
                     config.name(),
                     scope,

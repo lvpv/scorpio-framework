@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.cache.store;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.cache.codec.TypedCacheCodec;
 import com.lvpb.scorpio.framework.cache.definition.CacheDefinition;
 import org.jspecify.annotations.Nullable;
@@ -43,7 +42,7 @@ public class RedisCacheStore implements CacheStore {
      */
     public RedisCacheStore(@Nullable RedissonClient redisson, String mapName,
                            TypedCacheCodec codec, CacheDefinition definition) {
-        this.mapCache = ObjectUtil.isNull(redisson) ? null
+        this.mapCache = redisson == null ? null
                 : redisson.getMapCache(mapName, codec);
         this.definition = definition;
     }
@@ -57,12 +56,12 @@ public class RedisCacheStore implements CacheStore {
     @Override
     @SuppressWarnings("unchecked")
     public CacheLookup get(String key) {
-        if (ObjectUtil.isNull(mapCache)) {
+        if (mapCache == null) {
             return CacheLookup.miss();
         }
         try {
             Object raw = mapCache.get(key);
-            if (ObjectUtil.isNull(raw)) {
+            if (raw == null) {
                 return CacheLookup.miss();
             }
             CacheEntry<Object> entry = (CacheEntry<Object>) raw;
@@ -86,7 +85,7 @@ public class RedisCacheStore implements CacheStore {
      */
     @Override
     public void put(String key, @Nullable Object value, boolean nullValue) {
-        if (ObjectUtil.isNull(mapCache)) {
+        if (mapCache == null) {
             return;
         }
         Duration ttl = nullValue ? definition.nullTtl() : definition.redisTtl();
@@ -105,7 +104,7 @@ public class RedisCacheStore implements CacheStore {
      */
     @Override
     public void evict(String key) {
-        if (ObjectUtil.isNotNull(mapCache)) {
+        if (mapCache != null) {
             mapCache.remove(key);
         }
     }
@@ -115,7 +114,7 @@ public class RedisCacheStore implements CacheStore {
      */
     @Override
     public void clear() {
-        if (ObjectUtil.isNotNull(mapCache)) {
+        if (mapCache != null) {
             mapCache.clear();
         }
     }
@@ -130,7 +129,7 @@ public class RedisCacheStore implements CacheStore {
 
     private boolean isCorruption(Exception e) {
         Throwable current = e;
-        for (int i = 0; i < 5 && ObjectUtil.isNotNull(current); i++) {
+        for (int i = 0; i < 5 && current != null; i++) {
             if (current instanceof JacksonException) {
                 return true;
             }

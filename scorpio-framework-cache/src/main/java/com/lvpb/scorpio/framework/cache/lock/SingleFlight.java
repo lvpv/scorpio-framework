@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.cache.lock;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.cache.constant.CacheConstants;
 import com.lvpb.scorpio.framework.cache.store.CacheLookup;
 import org.jspecify.annotations.Nullable;
@@ -60,7 +59,7 @@ public class SingleFlight {
     private ReentrantLock acquireLocalLock(String lockKey) {
         synchronized (localLocksGuard) {
             ReentrantLock lock = localLocks.get(lockKey);
-            if (ObjectUtil.isNull(lock)) {
+            if (lock == null) {
                 lock = new ReentrantLock();
                 localLocks.put(lockKey, lock);
             }
@@ -89,7 +88,7 @@ public class SingleFlight {
                 return castValue(lookup.value());
             }
             Object lock = acquire(lockKey);
-            if (ObjectUtil.isNotNull(lock)) {
+            if (lock != null) {
                 try {
                     // double-check：持锁后二次读（前一个持锁者可能刚回填）
                     CacheLookup second = cacheRead.get();
@@ -111,13 +110,13 @@ public class SingleFlight {
 
     private @Nullable Object acquire(String lockKey) {
         try {
-            if (ObjectUtil.isNotNull(redisson)) {
+            if (redisson != null) {
                 RLock rLock = redisson.getLock(lockKey);
                 // tryLock(waitTime=0) 立即成败且不设 leaseTime——watchdog 自动续期
                 return rLock.tryLock(0, TimeUnit.SECONDS) ? rLock : null;
             }
             ReentrantLock local = acquireLocalLock(lockKey);
-            return ObjectUtil.isNotNull(local) && local.tryLock() ? local : null;
+            return local != null && local.tryLock() ? local : null;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return null;
