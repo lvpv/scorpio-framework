@@ -73,23 +73,15 @@ public class RedisEventBroadcaster implements EventBroadcaster, AutoCloseable {
     }
 
     /**
-     * 广播发布（尽力而为——失败 WARN 不抛，重投由接收方 TTL 兜）。
+     * 广播发布。通道不可用或 publish 失败时抛出，不在这里再发本地事件。
      */
     @Override
     public void broadcast(DomainEvent event, String eventType, String payload) {
         if (ObjectUtil.isNull(topic)) {
-            // 订阅注册失败的降级路径：本地直发
-            log.warn("[scorpio][mq] 广播通道不可用本地直发（{}）", EventPayloadCodec.observeLine(event));
-            eventPublisher.publishEvent(event);
-            return;
+            throw new IllegalStateException("广播通道不可用");
         }
-        try {
-            // 模式订阅只收不发——发布经具体通道 RTopic（每次 getTopic 轻量复用）
-            redisson.getTopic(MqConstants.BROADCAST_CHANNEL_PREFIX + eventType, StringCodec.INSTANCE)
-                    .publish(payload);
-        } catch (Exception e) {
-            log.warn("[scorpio][mq] 广播发布失败（尽力而为——接收方 TTL 兜底）: {}", e.getMessage());
-        }
+        redisson.getTopic(MqConstants.BROADCAST_CHANNEL_PREFIX + eventType, StringCodec.INSTANCE)
+                .publish(payload);
     }
 
     /**

@@ -1,1 +1,2 @@
 com.lvpb.scorpio.framework.outbound.config.ScorpioOutboundAutoConfiguration
+com.lvpb.scorpio.framework.outbound.config.OutboundEventTypeContributorConfiguration

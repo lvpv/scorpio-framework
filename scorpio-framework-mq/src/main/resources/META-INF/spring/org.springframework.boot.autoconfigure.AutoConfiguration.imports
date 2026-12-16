@@ -1,1 +1,2 @@
+com.lvpb.scorpio.framework.mq.config.MqMicrometerAutoConfiguration
 com.lvpb.scorpio.framework.mq.config.ScorpioMqAutoConfiguration

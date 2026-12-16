@@ -1,2 +1,3 @@
 com.lvpb.scorpio.framework.log.config.Slf4jLogStoreAutoConfiguration
 com.lvpb.scorpio.framework.log.config.ScorpioLogAutoConfiguration
+com.lvpb.scorpio.framework.log.config.LogEventTypeContributorConfiguration

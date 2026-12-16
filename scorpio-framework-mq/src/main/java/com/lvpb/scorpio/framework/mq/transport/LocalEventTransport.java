@@ -7,9 +7,8 @@ import org.springframework.context.ApplicationEventPublisher;
 /**
  * 本实例投递通道（缺省实现——Q7：谁认领谁消费）
  *
- * <p><b>投递语义</b>：恢复上下文 → 发本实例 Spring 事件 → finally 清。
- * 监听器异常原样上抛（调度器计失败走账本退避/死信——全套状态机）。
- * 全实例同构集群的缺省形态（任何实例都能处理任何事件）。</p>
+ * <p>恢复上下文 → 发本实例 Spring 事件 → finally 清。监听器全部成功才返回，
+ * 调度器据此才可以标 DELIVERED。监听器异常原样上抛。</p>
  *
  * @author lvpb
  */
@@ -34,5 +33,10 @@ public class LocalEventTransport implements EventTransport {
         } finally {
             EventContextRestorer.clear();
         }
+    }
+
+    @Override
+    public boolean completesOutboxOnReturn() {
+        return true;
     }
 }

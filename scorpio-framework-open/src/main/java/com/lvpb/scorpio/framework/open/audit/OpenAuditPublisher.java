@@ -5,6 +5,7 @@ import com.lvpb.scorpio.framework.core.context.ExecutionIdentityContext;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.event.EventBus;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
+import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import com.lvpb.scorpio.framework.open.policy.OpenResolved;
 import com.lvpb.scorpio.framework.open.constant.OpenConstants;
 import lombok.extern.slf4j.Slf4j;
@@ -124,6 +125,11 @@ public class OpenAuditPublisher {
                     slot.path, slot.method, latency, LocalDateTime.now());
             event.setClientIp(slot.clientIp);
             eventBus.publishReliable(event);
+        } catch (BusinessException ex) {
+            if (ex.getCode() == CoreExceptionCode.EVENT_RELIABLE_NOT_SUPPORTED.code()) {
+                return;
+            }
+            log.warn("[scorpio][open-audit] 审计事件发布失败降级日志轨: {}", ex.getMessage());
         } catch (Exception e) {
             log.warn("[scorpio][open-audit] 审计事件发布失败降级日志轨: {}", e.getMessage());
         }

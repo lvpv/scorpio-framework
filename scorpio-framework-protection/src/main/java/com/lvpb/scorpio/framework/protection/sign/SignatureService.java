@@ -7,6 +7,7 @@ import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.protection.config.ScorpioProtectionProperties;
 import com.lvpb.scorpio.framework.protection.constant.ProtectionConstants;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import com.lvpb.scorpio.framework.core.util.Digests;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
@@ -148,12 +149,6 @@ public class SignatureService {
      * @return sha256 hex 摘要
      */
     public static String bodyDigest(@Nullable byte[] body) {
-        try {
-            byte[] raw = ObjectUtil.isNull(body) ? new byte[0] : body;
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(raw));
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 摘要算法不可用", e);
-        }
+        return Digests.sha256(body);
     }
 }

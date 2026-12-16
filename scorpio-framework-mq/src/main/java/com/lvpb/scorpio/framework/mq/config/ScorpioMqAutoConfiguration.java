@@ -9,10 +9,12 @@ import com.lvpb.scorpio.framework.core.event.EventBus;
 import com.lvpb.scorpio.framework.mq.broadcast.EventBroadcaster;
 import com.lvpb.scorpio.framework.mq.constant.MqConstants;
 import com.lvpb.scorpio.framework.mq.exception.MqReason;
+import com.lvpb.scorpio.framework.mq.metrics.MqMetrics;
 import com.lvpb.scorpio.framework.mq.outbox.OutboxDispatcher;
 import com.lvpb.scorpio.framework.mq.outbox.OutboxStore;
 import com.lvpb.scorpio.framework.mq.publish.SpringEventBus;
 import com.lvpb.scorpio.framework.mq.registry.EventPayloadCodec;
+import com.lvpb.scorpio.framework.mq.registry.EventTypeContributor;
 import com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry;
 import com.lvpb.scorpio.framework.mq.transport.EventTransport;
 import com.lvpb.scorpio.framework.mq.transport.LocalEventTransport;
@@ -27,15 +29,20 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import java.lang.reflect.Modifier;
-import java.util.HashMap;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -51,12 +58,9 @@ import java.util.Set;
  *       广播；缺席无 Bean→EventBus 本地降级一发）</li>
  * </ul>
  *
- * <p><b>启动防线</b>（Q1 防线 1 + Transport 可用性）：outbox.enabled=true 且无
- * Store → 启动失败（含修复指引）；声明的 transport 不可用（依赖缺席）→ 启动失败。</p>
- *
- * <p><b>注册表三态扫描</b>（Q7 实现期修正）：event-packages 显式包扫描（全
- * classpath 扫描代价不可控不做缺省）——带类型码注册+查重+序列化预检；无注解
- * 跳过（仅 LOCAL 合法）；重复码启动失败。发布期注册校验早于投递期毒消息暴露。</p>
+ * <p>profile=reliable（或 outbox.enabled=true）必须同时有 Store 和调度器，否则启动失败。
+ * local 不装配调度器。可靠档拒绝 transport 不是 local。event-packages 空则不扫描，
+ * 另收集全部 {@link EventTypeContributor}。</p>
  *
  * <p><b>装配顺序</b>（backlog 清理实证修正）：{@code after = RedissonAutoConfigurationV4}——
  * SB4 注册面是 V4 版本分派装配类（裸类 RedissonAutoConfiguration 仅 SB2 形态注册，
@@ -99,8 +103,12 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
      */
     @Bean
     @ConditionalOnMissingBean
-    public EventTypeRegistry eventTypeRegistry() {
-        return new EventTypeRegistry(scanEventTypes(properties.getEventPackages()));
+    public EventTypeRegistry eventTypeRegistry(ObjectProvider<EventTypeContributor> contributors) {
+        Map<String, Class<? extends DomainEvent>> mapping = new LinkedHashMap<>();
+        contributors.orderedStream().forEach(contributor -> registerTypes(mapping, contributor.contribute()));
+        registerTypes(mapping, scanEventTypes(properties.getEventPackages()));
+        mapping.values().forEach(this::validateSerializable);
+        return new EventTypeRegistry(mapping);
     }
 
     /**
@@ -119,9 +127,11 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
                               ObjectProvider<OutboxStore> storeProvider,
                               ObjectProvider<EventBroadcaster> broadcasterProvider,
                               EventTypeRegistry registry,
-                              ObjectProvider<PlatformTransactionManager> transactionManager) {
+                              ObjectProvider<PlatformTransactionManager> transactionManager,
+                              ObjectProvider<MqMetrics> metricsProvider) {
         return new SpringEventBus(eventPublisher, storeProvider, broadcasterProvider,
-                registry, properties, transactionManager.getIfAvailable());
+                registry, properties, transactionManager.getIfAvailable(),
+                metricsProvider.getIfAvailable(() -> MqMetrics.NOOP));
     }
 
     // ==================== Local Transport（缺省） ====================
@@ -149,17 +159,20 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
      * {@code EVENT_OUTBOX_STORE_REQUIRED} 显式失败；强依赖会在单例实例化期以
      * Spring 原生 NoSuchBeanDefinitionException 先炸，防线语义被绕过。</p>
      *
-     * @param storeProvider 账本 Provider（纯 SPI——能力中心提供，可空）
-     * @param transport     投递通道
-     * @param registry      注册表
+     * @param storeProvider     账本 Provider（纯 SPI——能力中心提供，可空）
+     * @param transportProvider 投递通道（可靠档禁止远端时故意缺席，由启动防线报错）
+     * @param registry          注册表
      * @return 调度器
      */
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
-    @ConditionalOnProperty(prefix = MqConstants.CONFIG_PREFIX + ".outbox", name = "enabled", havingValue = "true")
+    @Conditional(ReliableProfileCondition.class)
     public OutboxDispatcher outboxDispatcher(ObjectProvider<OutboxStore> storeProvider,
-                                              EventTransport transport, EventTypeRegistry registry) {
-        return new OutboxDispatcher(storeProvider.getIfAvailable(), transport, registry, properties);
+                                              ObjectProvider<EventTransport> transportProvider,
+                                              EventTypeRegistry registry,
+                                              ObjectProvider<MqMetrics> metricsProvider) {
+        return new OutboxDispatcher(storeProvider.getIfAvailable(), transportProvider.getIfAvailable(),
+                registry, properties, metricsProvider.getIfAvailable(() -> MqMetrics.NOOP));
     }
 
     // ==================== 启动防线与自知 ====================
@@ -169,28 +182,33 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
      */
     @Override
     public void afterSingletonsInstantiated() {
-        // 防线 1：声明要可靠却无账本（Q1——配置错误启动期暴露）
-        if (properties.getOutbox().isEnabled()) {
-            if (ObjectUtil.isNull(applicationContext.getBeanProvider(OutboxStore.class).getIfAvailable())) {
+        boolean reliable = properties.reliableEnabled();
+        if (reliable && properties.getTransport() != ScorpioMqProperties.TransportMode.LOCAL) {
+            throw new FrameworkException(MqReason.EVENT_RELIABLE_REMOTE_ACK_REQUIRED);
+        }
+        Object transport = applicationContext.getBeanProvider(EventTransport.class).getIfAvailable();
+        if (properties.getTransport() != ScorpioMqProperties.TransportMode.LOCAL && ObjectUtil.isNull(transport)) {
+            throw new FrameworkException(MqReason.EVENT_TRANSPORT_UNAVAILABLE);
+        }
+        Object store = applicationContext.getBeanProvider(OutboxStore.class).getIfAvailable();
+        if (reliable) {
+            if (ObjectUtil.isNull(store)) {
                 throw new FrameworkException(MqReason.EVENT_OUTBOX_STORE_REQUIRED);
             }
-            // transport 有效性（声明的通道必须可用——redis 无 Redisson/queue 无 client）
-            if (ObjectUtil.isNull(applicationContext.getBeanProvider(EventTransport.class).getIfAvailable())) {
+            if (ObjectUtil.isNull(transport)) {
                 throw new FrameworkException(MqReason.EVENT_TRANSPORT_UNAVAILABLE);
             }
             applicationContext.getBean(OutboxDispatcher.class).start();
         }
         EventTypeRegistry registry = applicationContext.getBean(EventTypeRegistry.class);
-        Object transport = applicationContext.getBeanProvider(EventTransport.class).getIfAvailable();
-        Object store = applicationContext.getBeanProvider(OutboxStore.class).getIfAvailable();
         Object broadcaster = applicationContext.getBeanProvider(EventBroadcaster.class).getIfAvailable();
-        log.info("[scorpio] mq 已装配（Transport: {} | Store: {} | 广播: {} | 注册事件: {} 个 | "
-                        + "Outbox: {} | 调度: {}s×{} 批 / 租约 {}s / 重试 {} 次 / 保留 {}）",
+        log.info("[scorpio] mq 已装配（profile: {} | Transport: {} | Store: {} | 广播: {} | 注册事件: {} 个 | "
+                        + "调度: {}s×{} 批 / 租约 {}s / 重试 {} 次 / 保留 {}）",
+                reliable ? "reliable" : "local",
                 ObjectUtil.isNull(transport) ? "不可用" : transport.getClass().getSimpleName(),
-                ObjectUtil.isNull(store) ? "缺席（RELIABLE 拒绝）" : "在场（" + store.getClass().getSimpleName() + "）",
-                ObjectUtil.isNull(broadcaster) ? "降级本地一发" : "RTopic 模式订阅",
+                ObjectUtil.isNull(store) ? "缺席" : store.getClass().getSimpleName(),
+                ObjectUtil.isNull(broadcaster) ? "关闭" : "RTopic",
                 registry.size(),
-                properties.getOutbox().isEnabled() ? "启用" : "关闭（未声明 opt-out）",
                 properties.getOutbox().getDispatchInterval().toSeconds(),
                 properties.getOutbox().getBatchSize(),
                 properties.getOutbox().getLeaseDuration().toSeconds(),
@@ -198,23 +216,17 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
                 properties.getOutbox().getRetention());
     }
 
-    // ==================== 三态扫描（Q7 实现期修正——自扫不复用 core scan） ====================
-
     /**
-     * 事件类型三态扫描。
+     * 空包不扫描。无类型码的类留给 LOCAL，不进入注册表。
      *
-     * <p>mq 自扫：无 {@code @DomainEventType} 合法跳过（仅 LOCAL）；core 已去掉 scan。
-     * event-packages 未配置=注册表空。</p>
-     *
-     * @param packages 扫描包列表
-     * @return 类型码 → 事件类
+     * @param packages 显式包
+     * @return 具体事件类
      */
-    private Map<String, Class<? extends DomainEvent>> scanEventTypes(java.util.List<String> packages) {
+    private Collection<Class<? extends DomainEvent>> scanEventTypes(List<String> packages) {
         if (ObjectUtil.isEmpty(packages)) {
-            return Map.of();
+            return List.of();
         }
-        Map<String, Class<? extends DomainEvent>> mapping = new LinkedHashMap<>();
-        Map<String, String> classNames = new HashMap<>();
+        List<Class<? extends DomainEvent>> found = new ArrayList<>();
         for (String packageName : packages) {
             Set<Class<?>> classes = ClassScanner.scanPackage(packageName,
                     type -> DomainEvent.class.isAssignableFrom(type)
@@ -223,63 +235,80 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
             for (Class<?> type : classes) {
                 @SuppressWarnings("unchecked")
                 Class<? extends DomainEvent> eventType = (Class<? extends DomainEvent>) type;
-                DomainEventType annotation = eventType.getAnnotation(DomainEventType.class);
-                if (ObjectUtil.isNull(annotation) || StrUtil.isBlank(annotation.value())) {
-                    // 三态②：无类型码合法跳过（仅 LOCAL——发布 RELIABLE/BROADCAST 时运行期拒）
-                    log.info("[scorpio][mq] 事件类无 @DomainEventType 跳过注册（仅 LOCAL 可用）: {}",
-                            eventType.getName());
-                    continue;
-                }
-                String previous = classNames.put(annotation.value(), eventType.getName());
-                if (ObjectUtil.isNotNull(previous) && !StrUtil.equals(previous, eventType.getName())) {
-                    // 三态③：重复码 fail-fast（反序列化必错乱）
-                    throw new FrameworkException(MqReason.EVENT_TYPE_DUPLICATE);
-                }
-                // 三态①：序列化性预检（反序列化契约启动期暴露——无参构造）
-                validateSerializable(eventType);
-                mapping.put(annotation.value(), eventType);
+                found.add(eventType);
             }
         }
-        return mapping;
+        return found;
+    }
+
+    private void registerTypes(Map<String, Class<? extends DomainEvent>> mapping,
+                               Collection<Class<? extends DomainEvent>> types) {
+        if (ObjectUtil.isEmpty(types)) {
+            return;
+        }
+        for (Class<? extends DomainEvent> eventType : types) {
+            DomainEventType annotation = eventType.getAnnotation(DomainEventType.class);
+            if (ObjectUtil.isNull(annotation) || StrUtil.isBlank(annotation.value())) {
+                log.info("[scorpio][mq] 事件类无 @DomainEventType 跳过注册（仅 LOCAL 可用）: {}",
+                        eventType.getName());
+                continue;
+            }
+            Class<? extends DomainEvent> previous = mapping.putIfAbsent(annotation.value(), eventType);
+            if (ObjectUtil.isNotNull(previous) && previous != eventType) {
+                throw new FrameworkException(MqReason.EVENT_TYPE_DUPLICATE);
+            }
+        }
     }
 
     /**
-     * 序列化性预检（Q7 三选一裁决——完整评审 P2 修正：原实现只认无参构造，
-     * 对 @JsonCreator/record 形态事件类启动误杀）。
-     *
-     * <p>探测顺序：①无参构造直接实例化序列化（最常见契约）；②缺失时转
-     * Jackson 实际试解路径——构造含框架核心字段的探针 payload 走真实反序列化，
-     * @JsonCreator/record 形态以运行时真实验证替代构造器形态假设。</p>
+     * 启动预检比较身份字段，而不只是不抛异常。
      */
     private void validateSerializable(Class<? extends DomainEvent> eventType) {
         try {
-            EventPayloadCodec.serialize(instantiate(eventType));
-        } catch (ReflectiveOperationException e) {
-            // 无参构造缺失（@JsonCreator/record 形态）——转真实试解路径
+            DomainEvent original = instantiate(eventType);
+            DomainEvent restored = EventPayloadCodec.deserialize(EventPayloadCodec.serialize(original), eventType);
+            assertSameIdentity(original, restored, eventType.getName());
+        } catch (ReflectiveOperationException ex) {
             tryDeserializeProbe(eventType);
-        } catch (Exception e) {
-            throw new IllegalStateException("事件类序列化预检失败（启动 fail-fast——投递期毒消息提前暴露）: "
-                    + eventType.getName() + " -> " + e.getMessage(), e);
+        } catch (RuntimeException ex) {
+            throw new IllegalStateException("事件类序列化预检失败: " + eventType.getName()
+                    + " -> " + ex.getMessage(), ex);
         }
     }
 
-    /**
-     * Jackson 实际试解（探针 payload 含框架核心字段——DomainEvent 抽象层的
-     * eventId/timestamp 契约字段 + null 业务字段）。
-     */
     private void tryDeserializeProbe(Class<? extends DomainEvent> eventType) {
-        String probe = "{\"eventType\":\"probe\",\"eventId\":\"probe\",\"eventVersion\":1,"
-                + "\"timestamp\":\"2026-01-01T00:00:00\"}";
+        String probe = "{\"eventId\":\"probe-id\",\"tenantId\":null,\"userId\":9,\"traceId\":\"probe-trace\","
+                + "\"timestamp\":\"2026-01-01T00:00:00\",\"eventType\":\"probe\",\"eventVersion\":1}";
         try {
-            DomainEvent probeEvent = EventPayloadCodec.deserialize(probe, eventType);
-            EventPayloadCodec.serialize(probeEvent);
-        } catch (Exception e) {
-            throw new IllegalStateException("事件类反序列化预检失败（启动 fail-fast——无参构造与 Jackson "
-                    + "重建契约均不满足，Q7 三选一探测全失败）: " + eventType.getName() + " -> " + e.getMessage(), e);
+            DomainEvent restored = EventPayloadCodec.deserialize(probe, eventType);
+            if (!"probe-id".equals(restored.getEventId())
+                    || restored.getTenantId() != null
+                    || !Long.valueOf(9L).equals(restored.getUserId())
+                    || !"probe-trace".equals(restored.getTraceId())
+                    || !LocalDateTime.parse("2026-01-01T00:00:00").equals(restored.getTimestamp())
+                    || !"probe".equals(restored.getEventType())
+                    || !Integer.valueOf(1).equals(restored.getEventVersion())) {
+                throw new IllegalStateException("探针身份与反序列化结果不一致");
+            }
+        } catch (RuntimeException ex) {
+            throw new IllegalStateException("事件类反序列化预检失败: " + eventType.getName()
+                    + " -> " + ex.getMessage(), ex);
         }
     }
 
-    private DomainEvent instantiate(Class<? extends DomainEvent> eventType) throws Exception {
+    private void assertSameIdentity(DomainEvent expected, DomainEvent actual, String name) {
+        if (!Objects.equals(expected.getEventId(), actual.getEventId())
+                || !Objects.equals(expected.getTenantId(), actual.getTenantId())
+                || !Objects.equals(expected.getUserId(), actual.getUserId())
+                || !Objects.equals(expected.getTraceId(), actual.getTraceId())
+                || !Objects.equals(expected.getTimestamp(), actual.getTimestamp())
+                || !Objects.equals(expected.getEventType(), actual.getEventType())
+                || !Objects.equals(expected.getEventVersion(), actual.getEventVersion())) {
+            throw new IllegalStateException("事件身份往返不一致: " + name);
+        }
+    }
+
+    private DomainEvent instantiate(Class<? extends DomainEvent> eventType) throws ReflectiveOperationException {
         return eventType.getDeclaredConstructor().newInstance();
     }
 
@@ -294,7 +323,7 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
     static class RedissonWiringConfiguration {
 
         /**
-         * RTopic 广播器（broadcast.enabled 缺省 true）。
+         * RTopic 广播器。broadcast.enabled 缺省 false，未打开不装配。
          *
          * @param redissonProvider Redisson Provider（可空——Bean 缺席时广播降级）
          * @param eventPublisher   Spring 事件发布器
@@ -305,7 +334,7 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
         @ConditionalOnMissingBean(EventBroadcaster.class)
         @ConditionalOnBean(RedissonClient.class)
         @ConditionalOnProperty(prefix = MqConstants.CONFIG_PREFIX + ".broadcast", name = "enabled",
-                havingValue = "true", matchIfMissing = true)
+                havingValue = "true")
         public EventBroadcaster redisEventBroadcaster(
                 RedissonClient redisson,
                 org.springframework.context.ApplicationEventPublisher eventPublisher,
@@ -324,6 +353,7 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
          */
         @Bean(destroyMethod = "close")
         @ConditionalOnMissingBean(EventTransport.class)
+        @Conditional(RemoteTransportPermittedCondition.class)
         @ConditionalOnBean(RedissonClient.class)
         @ConditionalOnProperty(prefix = MqConstants.CONFIG_PREFIX, name = "transport", havingValue = "redis")
         public EventTransport redisStreamTransport(
@@ -358,6 +388,7 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
          */
         @Bean(destroyMethod = "close")
         @ConditionalOnMissingBean(EventTransport.class)
+        @Conditional(RemoteTransportPermittedCondition.class)
         @ConditionalOnProperty(prefix = MqConstants.CONFIG_PREFIX, name = "transport", havingValue = "queue")
         @ConditionalOnProperty(prefix = MqConstants.CONFIG_PREFIX + ".queue", name = "type",
                 havingValue = "rocketmq", matchIfMissing = true)

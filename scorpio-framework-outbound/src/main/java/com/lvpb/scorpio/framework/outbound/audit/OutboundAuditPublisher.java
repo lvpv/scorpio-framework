@@ -3,6 +3,8 @@ package com.lvpb.scorpio.framework.outbound.audit;
 import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.event.EventBus;
+import com.lvpb.scorpio.framework.core.exception.BusinessException;
+import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.outbound.constant.OutboundConstants;
 import com.lvpb.scorpio.framework.outbound.security.OutboundUrlNormalizer;
@@ -116,6 +118,11 @@ public class OutboundAuditPublisher {
             eventBus.publishReliable(new OutboundAuditEvent(scene, method, scheme, host,
                     port, path, statusCode, result, failureReason, duration, tenantId,
                     LocalDateTime.now()));
+        } catch (BusinessException ex) {
+            if (ex.getCode() == CoreExceptionCode.EVENT_RELIABLE_NOT_SUPPORTED.code()) {
+                return;
+            }
+            log.warn("[scorpio][outbound-audit] 审计事件发布失败降级日志轨: {}", ex.getMessage());
         } catch (Exception e) {
             log.warn("[scorpio][outbound-audit] 审计事件发布失败降级日志轨: {}", e.getMessage());
         }

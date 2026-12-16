@@ -1,11 +1,9 @@
 package com.lvpb.scorpio.framework.open.idempotency;
 
+import com.lvpb.scorpio.framework.core.util.Digests;
 import com.lvpb.scorpio.framework.open.constant.OpenConstants;
 import org.jspecify.annotations.Nullable;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.HexFormat;
 import java.util.Locale;
 
 /**
@@ -62,11 +60,6 @@ public final class IdempotencyKeys {
     }
 
     private static String sha256(String rawKey) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(rawKey.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception ex) {
-            throw new IllegalStateException("SHA-256 摘要算法不可用", ex);
-        }
+        return Digests.sha256(rawKey);
     }
 }

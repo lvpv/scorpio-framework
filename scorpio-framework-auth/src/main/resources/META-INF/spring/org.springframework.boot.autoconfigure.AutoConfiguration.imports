@@ -1,3 +1,4 @@
 com.lvpb.scorpio.framework.auth.config.ScorpioAuthAutoConfiguration
 com.lvpb.scorpio.framework.auth.config.AuthRedissonDaoConfiguration
 com.lvpb.scorpio.framework.auth.config.SaTokenWebsocketBridgeConfiguration
+com.lvpb.scorpio.framework.auth.config.AuthEventTypeContributorConfiguration

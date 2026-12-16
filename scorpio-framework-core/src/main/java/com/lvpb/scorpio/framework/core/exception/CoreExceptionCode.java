@@ -81,8 +81,8 @@ public enum CoreExceptionCode implements ExceptionCode {
     /** 未知错误 */
     UNKNOWN_ERROR(10000004999L, "未知错误"),
 
-    /** 可靠事件投递需要 mq 模块 */
-    EVENT_RELIABLE_NOT_SUPPORTED(10000005001L, "可靠事件投递需要引入 scorpio-framework-mq 模块"),
+    /** 可靠事件未开，或没有 OutboxStore */
+    EVENT_RELIABLE_NOT_SUPPORTED(10000005001L, "可靠投递未启用或未提供 OutboxStore"),
     /** 租户上下文缺失 */
     TENANT_REQUIRED(10000005002L, "租户上下文缺失"),
     /** 中间件服务不可用；HTTP 503 */

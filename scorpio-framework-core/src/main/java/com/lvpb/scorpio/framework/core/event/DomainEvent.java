@@ -5,6 +5,7 @@ import com.lvpb.scorpio.framework.core.context.TraceContext;
 import com.lvpb.scorpio.framework.core.context.UserContext;
 import lombok.Getter;
 import lombok.Setter;
+import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDateTime;
 
@@ -98,5 +99,32 @@ public abstract class DomainEvent {
         this.traceId = TraceContext.getTraceId();
         this.eventType = DomainEventRegistry.resolveEventType(getClass());
         this.eventVersion = DomainEventRegistry.resolveEventVersion(getClass());
+    }
+
+    /**
+     * 用已持久化身份覆盖构造期默认值。
+     *
+     * <p>无参构造会 {@link #fillDefaults()} 重新签发。协议反序列化之后必须调用本方法，
+     * 且不得再次 {@code fillDefaults()}。{@code tenantId} 允许 null。</p>
+     *
+     * @param eventId      已持久化事件 ID
+     * @param tenantId     已持久化租户，允许 null
+     * @param userId       已持久化用户
+     * @param traceId      已持久化链路 ID
+     * @param timestamp    已持久化事件时间
+     * @param eventType    已持久化类型码
+     * @param eventVersion 已持久化结构版本
+     */
+    public final void rehydrateIdentity(@Nullable String eventId, @Nullable Long tenantId,
+                                        @Nullable Long userId, @Nullable String traceId,
+                                        @Nullable LocalDateTime timestamp, @Nullable String eventType,
+                                        @Nullable Integer eventVersion) {
+        this.eventId = eventId;
+        this.tenantId = tenantId;
+        this.userId = userId;
+        this.traceId = traceId;
+        this.timestamp = timestamp;
+        this.eventType = eventType;
+        this.eventVersion = eventVersion;
     }
 }

@@ -29,10 +29,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Redis Stream 投递通道（追加裁决——任意实例消费者拉取，消费者与认领者分离）
  *
- * <p><b>投递语义</b>：deliver=写入 Stream 成功（送达可靠，账本即 DELIVERED）；
- * <b>消费端尽力而为</b>——处理失败 XACK+ERROR 丢弃（Q-追加裁决冻结的诚实梯度：
- * 送达保证+消费分流，消费处理不承诺——要消费端全套可靠语义请用 local 账本
- * 状态机或 rocketmq broker 重试+DLQ）。</p>
+ * <p>XADD 成功不算 Outbox DELIVERED。监听器异常不 XACK，消息留在 PEL。
+ * 未知类型或反序列化失败写入 {@code {stream}:dead} 后再 XACK 原消息，避免 PEL 被毒消息堵住。</p>
  *
  * <p><b>消费组形态</b>：组 {@code scorpio-mq-relay} 常驻，每实例一个消费者名
  * （组语义=一条消息组内一个消费者收——工作队列）；单守护线程轮询 readGroup
@@ -97,7 +95,7 @@ public class RedisStreamTransport implements EventTransport, AutoCloseable {
     }
 
     /**
-     * 投递=写 Stream（成功即送达——账本 DELIVERED）。
+     * 写入 Stream。成功不等于 Outbox 已送达。
      */
     @Override
     public void deliver(DomainEvent event) {
@@ -106,6 +104,11 @@ public class RedisStreamTransport implements EventTransport, AutoCloseable {
         // 原实现只 ACK 不裁剪，长期运行 Stream 膨胀）
         stream().add(StreamAddArgs.entry(ENTRY_KEY, EventPayloadCodec.serialize(event))
                 .trimNonStrict().maxLen(streamMaxLen).noLimit());
+    }
+
+    @Override
+    public boolean completesOutboxOnReturn() {
+        return false;
     }
 
     private RStream<String, String> stream() {
@@ -137,24 +140,20 @@ public class RedisStreamTransport implements EventTransport, AutoCloseable {
     }
 
     /**
-     * 单条消费（尽力而为：反序列化/处理失败一律 XACK+ERROR 丢弃）。
+     * 单条消费。监听器异常不确认；未知类型和反序列化失败进死信流后再确认原消息。
      */
     private void consumeOne(StreamMessageId id, Map<String, String> entry) {
+        String payload = entry.get(ENTRY_KEY);
+        DomainEvent event;
         try {
-            String payload = entry.get(ENTRY_KEY);
-            if (ObjectUtil.isNull(payload)) {
-                stream().ack(MqConstants.STREAM_GROUP, id);
-                return;
-            }
-            // payload 内含 eventType——先按裸 JSON 取类型码再反序列化
-            String eventType = EventPayloadCodec.extractEventType(payload);
-            Class<? extends DomainEvent> type = registry.resolve(eventType);
-            if (ObjectUtil.isNull(type)) {
-                log.error("[scorpio][mq] Stream 事件类型未注册丢弃（eventType: {}）", eventType);
-                stream().ack(MqConstants.STREAM_GROUP, id);
-                return;
-            }
-            DomainEvent event = EventPayloadCodec.deserialize(payload, type);
+            event = readEvent(payload);
+        } catch (RuntimeException ex) {
+            log.error("[scorpio][mq] Stream 毒消息写入死信流（{}）: {}", MqConstants.STREAM_DEAD_CHANNEL, ex.getMessage());
+            deadLetter(payload);
+            stream().ack(MqConstants.STREAM_GROUP, id);
+            return;
+        }
+        try {
             EventContextRestorer.restore(event);
             try {
                 eventPublisher.publishEvent(event);
@@ -162,14 +161,34 @@ public class RedisStreamTransport implements EventTransport, AutoCloseable {
                 EventContextRestorer.clear();
             }
             stream().ack(MqConstants.STREAM_GROUP, id);
-        } catch (Exception e) {
-            log.error("[scorpio][mq] Stream 消费失败丢弃（尽力而为语义——XACK+ERROR）: {}", e.getMessage());
-            try {
-                stream().ack(MqConstants.STREAM_GROUP, id);
-            } catch (Exception suppressed) {
-                // 退队失败由 MAXLEN 裁剪兜
-            }
+        } catch (Exception ex) {
+            // 留在 PEL，不 XACK。消费组文档：处理失败不要确认。
+            log.error("[scorpio][mq] Stream 监听器失败，消息留在 PEL（不 XACK）: {}", ex.getMessage());
         }
+    }
+
+    private DomainEvent readEvent(@Nullable String payload) {
+        if (ObjectUtil.isNull(payload)) {
+            throw new IllegalStateException("空载荷");
+        }
+        String eventType = EventPayloadCodec.extractEventType(payload);
+        Class<? extends DomainEvent> type = registry.resolve(eventType);
+        if (ObjectUtil.isNull(type)) {
+            throw new IllegalStateException("未知事件类型: " + eventType);
+        }
+        try {
+            return EventPayloadCodec.deserialize(payload, type);
+        } catch (RuntimeException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("反序列化失败", ex);
+        }
+    }
+
+    private void deadLetter(@Nullable String payload) {
+        String body = payload == null ? "" : payload;
+        redisson.<String, String>getStream(MqConstants.STREAM_DEAD_CHANNEL, StringCodec.INSTANCE)
+                .add(StreamAddArgs.entry(ENTRY_KEY, body).trimNonStrict().maxLen(streamMaxLen).noLimit());
     }
 
     private void sleepQuietly() {

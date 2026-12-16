@@ -73,7 +73,8 @@ public class LogDeliveryRouter {
         }
         long count = degradedCount.incrementAndGet();
         if (count == 1 || count % 100 == 0) {
-            log.warn("[scorpio][log] 投递模式 {} 无可用实现（mq 缺席？），降级 ASYNC——累计降级 {} 次",
+            log.warn("[scorpio][log] 投递模式 {} 未启用，降级 ASYNC——累计 {} 次。"
+                            + "要落 Outbox 请设 scorpio.mq.profile=reliable，并提供 OutboxStore",
                     resolved, count);
         }
         return LogDeliveryContract.selectFallback(deliveries);
