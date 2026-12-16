@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.datasource.driver;
 
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.datasource.exception.DataSourceReason;
 import java.util.Collections;
@@ -95,7 +94,7 @@ public class DriverWhitelistRegistry {
         if (isEmpty()) {
             return;
         }
-        String normalizedUrl = StrUtil.nullToEmpty(url).toLowerCase(Locale.ROOT);
+        String normalizedUrl = (url == null ? "" : url).toLowerCase(Locale.ROOT);
         boolean hit = entries.values().stream()
                 .anyMatch(entry -> normalizedUrl.startsWith(entry.urlPrefix())
                         && entry.driverClass().equals(driverClass));
@@ -129,7 +128,7 @@ public class DriverWhitelistRegistry {
      * @return 命中条目列表
      */
     public List<Entry> matchByUrl(@Nullable String url) {
-        if (StrUtil.isBlank(url)) {
+        if ((url == null || url.isBlank())) {
             return Collections.emptyList();
         }
         String normalizedUrl = url.toLowerCase(Locale.ROOT);

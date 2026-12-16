@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.datasource.database;
 
-import cn.hutool.core.util.StrUtil;
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.DbType;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
@@ -74,7 +72,7 @@ public final class DatabaseRegistry {
      */
     public static AbstractDatabase get(DbType dbType) {
         AbstractDatabase db = CUSTOM_DBS.get(dbType);
-        if (ObjectUtil.isNotNull(db)) {
+        if (db != null) {
             return db;
         }
         return BUILTIN_DBS.get(dbType);
@@ -106,7 +104,7 @@ public final class DatabaseRegistry {
      * @throws FrameworkException 无法识别数据库类型时抛出
      */
     public static AbstractDatabase detect(String url) {
-        if (StrUtil.isBlank(url)) {
+        if ((url == null || url.isBlank())) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
         }
         // 优先匹配自定义实现
