@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.policy.resolve;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.policy.constant.PolicyConstants;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
@@ -38,14 +36,14 @@ public final class PolicyOverrideValidator {
      * @throws BusinessException POLICY_OVERRIDE_FORBIDDEN（红线）或 POLICY_OVERRIDE_INVALID（格式/null）
      */
     public static void validate(PolicyOverride override) {
-        if (ObjectUtil.isNull(override)) {
+        if (override == null) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
         }
-        if (StrUtil.isBlank(override.path()) || !override.path().startsWith("/")) {
+        if ((override.path() == null || override.path().isBlank()) || !override.path().startsWith("/")) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
         }
-        String method = StrUtil.isNotBlank(override.method()) ? override.method().toUpperCase() : null;
-        if (ObjectUtil.isNotNull(method) && !PolicyConstants.METHOD_ALL.equals(method) && !isValidHttpMethod(method)) {
+        String method = (override.method() != null && !override.method().isBlank()) ? override.method().toUpperCase() : null;
+        if (method != null && !PolicyConstants.METHOD_ALL.equals(method) && !isValidHttpMethod(method)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
         }
         if (isWildcardRoot(override.path()) && override.auth() == PolicyState.DISABLE) {

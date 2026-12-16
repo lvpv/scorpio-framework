@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.policy.model;
 
-import cn.hutool.core.util.ObjectUtil;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -50,7 +49,7 @@ public enum PolicyState {
      * @return 三态枚举
      */
     public static PolicyState fromCode(@Nullable Integer code) {
-        if (ObjectUtil.isNull(code)) {
+        if (code == null) {
             return INHERIT;
         }
         for (PolicyState state : values()) {

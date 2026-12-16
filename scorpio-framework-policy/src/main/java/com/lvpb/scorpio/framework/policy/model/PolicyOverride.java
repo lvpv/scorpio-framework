@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.policy.model;
 
-import cn.hutool.core.util.ObjectUtil;
+import java.util.Objects;
+
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -41,11 +42,11 @@ public record PolicyOverride(
      * 解析层 switch(null) NPE 经 Filter fail-open 静默吞掉整行策略）。
      */
     public PolicyOverride {
-        auth = ObjectUtil.defaultIfNull(auth, PolicyState.INHERIT);
-        tenant = ObjectUtil.defaultIfNull(tenant, PolicyState.INHERIT);
-        rateLimit = ObjectUtil.defaultIfNull(rateLimit, PolicyState.INHERIT);
-        encrypt = ObjectUtil.defaultIfNull(encrypt, PolicyState.INHERIT);
-        log = ObjectUtil.defaultIfNull(log, PolicyState.INHERIT);
+        auth = Objects.requireNonNullElse(auth, PolicyState.INHERIT);
+        tenant = Objects.requireNonNullElse(tenant, PolicyState.INHERIT);
+        rateLimit = Objects.requireNonNullElse(rateLimit, PolicyState.INHERIT);
+        encrypt = Objects.requireNonNullElse(encrypt, PolicyState.INHERIT);
+        log = Objects.requireNonNullElse(log, PolicyState.INHERIT);
     }
 
     /**

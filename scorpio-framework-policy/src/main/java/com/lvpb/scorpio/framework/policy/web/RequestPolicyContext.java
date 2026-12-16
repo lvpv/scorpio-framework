@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.policy.web;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.annotation.FrameworkInternal;
 import lombok.AccessLevel;
 import com.lvpb.scorpio.framework.policy.model.ResolvedPolicy;
@@ -48,7 +47,7 @@ public final class RequestPolicyContext {
      */
     @FrameworkInternal("仅 policy 的 PolicyFilter 请求入口调用，业务代码禁止写入")
     public static void setPolicy(@Nullable ResolvedPolicy policy) {
-        if (ObjectUtil.isNull(policy)) {
+        if (policy == null) {
             clear();
             return;
         }

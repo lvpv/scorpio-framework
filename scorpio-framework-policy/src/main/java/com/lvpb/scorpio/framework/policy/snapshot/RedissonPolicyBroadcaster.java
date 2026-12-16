@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.policy.snapshot;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.policy.constant.PolicyConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -91,11 +89,11 @@ public class RedissonPolicyBroadcaster implements PolicyRefreshBroadcaster {
     @Override
     public void broadcast(@Nullable String description) {
         RTopic current = topic;
-        if (ObjectUtil.isNull(current)) {
+        if (current == null) {
             return;
         }
         try {
-            current.publish(sourceId + "|" + StrUtil.nullToEmpty(description));
+            current.publish(sourceId + "|" + (description == null ? "" : description));
         } catch (Exception e) {
             log.warn("[scorpio][policy] 刷新广播失败（本实例已重载——他实例最坏延迟至定时校准）: {}", e.getMessage());
         }
@@ -106,14 +104,14 @@ public class RedissonPolicyBroadcaster implements PolicyRefreshBroadcaster {
      */
     public void close() {
         RTopic current = topic;
-        if (ObjectUtil.isNull(current)) {
+        if (current == null) {
             return;
         }
         try {
-            if (ObjectUtil.isNotNull(messageListenerId)) {
+            if (messageListenerId != null) {
                 current.removeListener(messageListenerId);
             }
-            if (ObjectUtil.isNotNull(statusListenerId)) {
+            if (statusListenerId != null) {
                 current.removeListener(statusListenerId);
             }
         } catch (Exception e) {
@@ -122,10 +120,12 @@ public class RedissonPolicyBroadcaster implements PolicyRefreshBroadcaster {
     }
 
     private void onMessage(String message) {
-        String sender = StrUtil.subBefore(message, "|", false);
+        int sep = message.indexOf('|');
+        String sender = sep < 0 ? message : message.substring(0, sep);
         if (sourceId.equals(sender)) {
             return;
         }
-        snapshot.reloadQuietly("广播: " + StrUtil.subAfter(message, "|", false));
+        String reason = sep < 0 ? "" : message.substring(sep + 1);
+        snapshot.reloadQuietly("广播: " + reason);
     }
 }

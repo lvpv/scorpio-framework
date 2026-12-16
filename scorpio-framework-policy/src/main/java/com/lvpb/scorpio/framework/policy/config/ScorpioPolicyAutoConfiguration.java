@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.policy.config;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.policy.web.PolicyFilter;
 import com.lvpb.scorpio.framework.policy.snapshot.PolicyRefreshBroadcaster;
 import com.lvpb.scorpio.framework.policy.resolve.PolicyResolver;
@@ -131,10 +130,10 @@ public class ScorpioPolicyAutoConfiguration implements SmartInitializingSingleto
         PolicyStore store = applicationContext.getBeanProvider(PolicyStore.class).getIfAvailable();
         PolicyRefreshBroadcaster broadcaster =
                 applicationContext.getBeanProvider(PolicyRefreshBroadcaster.class).getIfAvailable();
-        boolean broadcastOn = ObjectUtil.isNotNull(broadcaster) && broadcaster != PolicyRefreshBroadcaster.NO_OP;
+        boolean broadcastOn = broadcaster != null && broadcaster != PolicyRefreshBroadcaster.NO_OP;
         log.info("[scorpio] policy 已装配（Store: {} | 广播: {} | 覆盖行: {} 条 | 定时校准: {} | "
                         + "默认五维: auth={} tenant={} rateLimit={} encrypt={} log={}）",
-                ObjectUtil.isNotNull(store)
+                store != null
                         ? "在场（SPI: " + store.getClass().getSimpleName() + "）"
                         : "缺席（零覆盖行——全接口走默认策略）",
                 broadcastOn
@@ -174,7 +173,7 @@ public class ScorpioPolicyAutoConfiguration implements SmartInitializingSingleto
         public PolicyRefreshBroadcaster policyRefreshBroadcaster(
                 ObjectProvider<RedissonClient> redissonProvider, PolicySnapshot snapshot) {
             RedissonClient redisson = redissonProvider.getIfAvailable();
-            if (ObjectUtil.isNull(redisson)) {
+            if (redisson == null) {
                 log.warn("[scorpio][policy] Redisson Bean 缺席——策略刷新广播降级单实例"
                         + "（本实例 refresh 照常，跨实例经定时校准兜底）");
                 return PolicyRefreshBroadcaster.NO_OP;
