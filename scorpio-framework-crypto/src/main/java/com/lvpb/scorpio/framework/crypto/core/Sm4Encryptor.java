@@ -1,7 +1,9 @@
 package com.lvpb.scorpio.framework.crypto.core;
 
-import cn.hutool.core.codec.Base64;
-import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
+
+import java.util.Base64;
+
 import com.lvpb.scorpio.framework.crypto.enums.SymmetricAlgorithm;
 import com.lvpb.scorpio.framework.crypto.spi.SymmetricEncryptor;
 import org.jspecify.annotations.Nullable;
@@ -56,7 +58,7 @@ public class Sm4Encryptor implements SymmetricEncryptor {
             byte[] out = new byte[IV_LENGTH + cipher.length];
             System.arraycopy(iv, 0, out, 0, IV_LENGTH);
             System.arraycopy(cipher, 0, out, IV_LENGTH, cipher.length);
-            return Base64.encode(out);
+            return Base64.getEncoder().encodeToString(out);
         } catch (cn.hutool.crypto.CryptoException e) {
             throw new IllegalStateException("SM4 加密失败", e);
         }
@@ -71,7 +73,7 @@ public class Sm4Encryptor implements SymmetricEncryptor {
     @Override
     public String decrypt(String cipherText, @Nullable String base64Key) {
         byte[] key = requireKey(base64Key);
-        byte[] all = Base64.decode(cipherText);
+        byte[] all = Base64.getDecoder().decode(cipherText);
         if (all.length <= IV_LENGTH) {
             throw new IllegalStateException("SM4 密文长度非法");
         }
@@ -95,10 +97,10 @@ public class Sm4Encryptor implements SymmetricEncryptor {
      * @return 密钥字节
      */
     private byte[] requireKey(@Nullable String base64Key) {
-        if (StrUtil.isBlank(base64Key)) {
+        if (CryptoStrings.isBlank(base64Key)) {
             throw new IllegalStateException("SM4 密钥未解析（解析链失效——检查配置/SPI）");
         }
-        byte[] key = Base64.decode(base64Key);
+        byte[] key = Base64.getDecoder().decode(base64Key);
         if (key.length != 16) {
             throw new IllegalArgumentException("SM4 密钥必须 16 字节");
         }

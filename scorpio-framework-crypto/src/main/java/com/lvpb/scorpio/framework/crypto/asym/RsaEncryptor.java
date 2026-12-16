@@ -1,7 +1,9 @@
 package com.lvpb.scorpio.framework.crypto.asym;
 
-import cn.hutool.core.codec.Base64;
-import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
+
+import java.util.Base64;
+
 import cn.hutool.crypto.asymmetric.RSA;
 import com.lvpb.scorpio.framework.crypto.enums.AsymmetricAlgorithm;
 import com.lvpb.scorpio.framework.crypto.spi.AsymmetricEncryptor;
@@ -31,10 +33,10 @@ public class RsaEncryptor implements AsymmetricEncryptor {
      */
     @Override
     public String encryptByPublicKey(String plainText, String base64PublicKey) {
-        if (StrUtil.isBlank(base64PublicKey)) {
+        if (CryptoStrings.isBlank(base64PublicKey)) {
             throw new IllegalArgumentException("RSA 公钥未配置");
         }
-        RSA rsa = new RSA(null, Base64.decode(base64PublicKey));
+        RSA rsa = new RSA(null, Base64.getDecoder().decode(base64PublicKey));
         return rsa.encryptBase64(plainText, cn.hutool.crypto.asymmetric.KeyType.PublicKey);
     }
 
@@ -46,10 +48,10 @@ public class RsaEncryptor implements AsymmetricEncryptor {
      */
     @Override
     public String decryptByPrivateKey(String cipherText, @Nullable String base64PrivateKey) {
-        if (StrUtil.isBlank(base64PrivateKey)) {
+        if (CryptoStrings.isBlank(base64PrivateKey)) {
             throw new IllegalArgumentException("RSA 私钥未配置");
         }
-        RSA rsa = new RSA(Base64.decode(base64PrivateKey), null);
+        RSA rsa = new RSA(Base64.getDecoder().decode(base64PrivateKey), null);
         return rsa.decryptStr(cipherText, cn.hutool.crypto.asymmetric.KeyType.PrivateKey);
     }
 }

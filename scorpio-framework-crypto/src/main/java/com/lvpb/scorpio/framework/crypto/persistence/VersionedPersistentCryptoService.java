@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.crypto.persistence;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
+
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.crypto.config.ScorpioCryptoProperties;
 import com.lvpb.scorpio.framework.crypto.constant.CryptoConstants;
@@ -77,7 +77,7 @@ public class VersionedPersistentCryptoService {
      * @return FPC1:{ALGO}:{keyId}:{payload}
      */
     public @Nullable String encrypt(@Nullable String plainText) {
-        if (StrUtil.isBlank(plainText)) {
+        if (CryptoStrings.isBlank(plainText)) {
             return plainText;
         }
         ResolvedKey key = chain.resolve();
@@ -96,7 +96,7 @@ public class VersionedPersistentCryptoService {
      * @return 明文
      */
     public @Nullable String decrypt(@Nullable String value) {
-        if (StrUtil.isBlank(value)) {
+        if (CryptoStrings.isBlank(value)) {
             return value;
         }
         ResolvedKey key = chain.resolve();
@@ -108,7 +108,7 @@ public class VersionedPersistentCryptoService {
             case STALE_KEY -> throw failure(CryptoReason.PERSISTENT_KEY_MISMATCH, parsed,
                     "密文 keyId=" + parsed.keyId() + " 与当前密钥不匹配");
             case UNKNOWN -> throw failure(CryptoReason.PERSISTENT_FORMAT_INVALID, parsed,
-                    StrUtil.blankToDefault(parsed.failureReason(), "FPC1 格式非法"));
+                    CryptoStrings.blankToDefault(parsed.failureReason(), "FPC1 格式非法"));
         };
     }
 
@@ -120,7 +120,7 @@ public class VersionedPersistentCryptoService {
      * @return 当前密钥版本密文（无需变更时原样返回）
      */
     public @Nullable String reencrypt(@Nullable String value) {
-        if (StrUtil.isBlank(value)) {
+        if (CryptoStrings.isBlank(value)) {
             return value;
         }
         ResolvedKey key = chain.resolve();
@@ -131,7 +131,7 @@ public class VersionedPersistentCryptoService {
             case STALE_KEY -> throw failure(CryptoReason.PERSISTENT_KEY_MISMATCH, parsed,
                     "密文 keyId=" + parsed.keyId() + " 与当前密钥不匹配——迁移前请先解密回明文");
             case UNKNOWN -> throw failure(CryptoReason.PERSISTENT_FORMAT_INVALID, parsed,
-                    StrUtil.blankToDefault(parsed.failureReason(), "FPC1 格式非法"));
+                    CryptoStrings.blankToDefault(parsed.failureReason(), "FPC1 格式非法"));
         };
     }
 
@@ -142,7 +142,7 @@ public class VersionedPersistentCryptoService {
      * @return 分类结果（空值归 EMPTY——短路不触发链解析）
      */
     public PersistentCiphertext inspect(@Nullable String value) {
-        if (StrUtil.isBlank(value)) {
+        if (CryptoStrings.isBlank(value)) {
             return new PersistentCiphertext(PersistentCiphertext.Format.EMPTY, null, null, null, null);
         }
         return PersistentCiphertext.inspect(value, currentKeyId());
@@ -190,7 +190,7 @@ public class VersionedPersistentCryptoService {
      * @return 算法
      */
     private SymmetricAlgorithm effectiveAlgorithm(ResolvedKey key) {
-        return ObjectUtil.isNotNull(key.symmetricAlgorithm())
+        return key.symmetricAlgorithm() != null
                 ? key.symmetricAlgorithm()
                 : factory.defaultSymmetricAlgorithm();
     }
@@ -204,7 +204,7 @@ public class VersionedPersistentCryptoService {
      */
     private FrameworkException failure(CryptoReason code, PersistentCiphertext parsed, String message) {
         return new FrameworkException(code,
-                message + "（值前缀: " + StrUtil.maxLength("FPC1:" + parsed.algorithm() + ":" + parsed.keyId(), 48) + "）",
+                message + "（值前缀: " + CryptoStrings.maxLength("FPC1:" + parsed.algorithm() + ":" + parsed.keyId(), 48) + "）",
                 null);
     }
 }

@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.crypto.desensitize;
 
-import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
+
 
 /**
  * 密码（全掩码：******）脱敏策略（23 号 Q8——内置八策略之一，注册制收集，算法对齐 forge 生产语义）。
@@ -28,6 +29,6 @@ public class PasswordDesensitizeStrategy implements DesensitizeStrategy {
     @Override
     public String desensitize(String value) {
 
-        return StrUtil.repeat('*', value.length());
+        return CryptoStrings.repeat('*', value.length());
     }
 }

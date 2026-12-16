@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.crypto.key;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.crypto.exception.CryptoReason;
 import com.lvpb.scorpio.framework.crypto.spi.KeySource;
@@ -43,7 +42,7 @@ public record KeyResolutionChain(List<KeySource> sources) {
     public KeySource.ResolvedKey resolve() {
         for (KeySource source : sources) {
             KeySource.ResolvedKey key = source.resolve();
-            if (ObjectUtil.isNotNull(key)) {
+            if (key != null) {
                 return key;
             }
         }

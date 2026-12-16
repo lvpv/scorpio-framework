@@ -1,8 +1,9 @@
 package com.lvpb.scorpio.framework.crypto.spi;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.codec.Base64;
-import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
+
+import java.util.Base64;
+
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.crypto.core.AesGcmEncryptor;
 import com.lvpb.scorpio.framework.crypto.exception.CryptoReason;
@@ -53,8 +54,8 @@ public class CryptoKeyEnvelope {
      * @param base64MasterKey 主密钥 Base64（16/24/32 字节 AES 密钥；空则信封不可用）
      */
     public CryptoKeyEnvelope(String base64MasterKey) {
-        if (StrUtil.isNotBlank(base64MasterKey)) {
-            byte[] decoded = Base64.decode(base64MasterKey);
+        if (!CryptoStrings.isBlank(base64MasterKey)) {
+            byte[] decoded = Base64.getDecoder().decode(base64MasterKey);
             if (Arrays.stream(MASTER_KEY_LENGTHS).noneMatch(length -> decoded.length == length)) {
                 throw new IllegalArgumentException(
                         "信封主密钥必须 16/24/32 字节 AES 密钥（当前 " + decoded.length + " 字节）");
@@ -73,7 +74,7 @@ public class CryptoKeyEnvelope {
      * @return true 就绪；false=租户密钥隔离不可用（未配置主密钥）
      */
     public boolean isReady() {
-        return ObjectUtil.isNotNull(masterKey);
+        return masterKey != null;
     }
 
     /**
@@ -107,7 +108,7 @@ public class CryptoKeyEnvelope {
      * 就绪校验（未配置主密钥 fail-fast——不静默降级）
      */
     private void requireReady() {
-        if (ObjectUtil.isNull(masterKey)) {
+        if (masterKey == null) {
             throw new FrameworkException(CryptoReason.MASTER_KEY_REQUIRED);
         }
     }

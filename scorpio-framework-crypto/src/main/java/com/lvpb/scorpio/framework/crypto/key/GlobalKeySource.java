@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.crypto.key;
 
-import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
+
 import com.lvpb.scorpio.framework.crypto.config.ScorpioCryptoProperties;
 import com.lvpb.scorpio.framework.crypto.spi.KeySource;
 import com.lvpb.scorpio.framework.crypto.spi.KeySource.ResolvedKey;
@@ -33,7 +34,7 @@ public class GlobalKeySource implements KeySource {
 
     @Override
     public @Nullable ResolvedKey resolve() {
-        if (StrUtil.isBlank(properties.getGlobalKey())) {
+        if (CryptoStrings.isBlank(properties.getGlobalKey())) {
             return null;
         }
         return new ResolvedKey(properties.getGlobalKeyId(), properties.getGlobalKey(), null);

@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.crypto.persistence;
 
-import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
+
 import com.lvpb.scorpio.framework.crypto.constant.CryptoConstants;
 import com.lvpb.scorpio.framework.crypto.enums.SymmetricAlgorithm;
 import org.jspecify.annotations.Nullable;
@@ -45,7 +46,7 @@ public record PersistentCiphertext(
      * @return 分类结果
      */
     public static PersistentCiphertext inspect(@Nullable String value, @Nullable String currentKeyId) {
-        if (StrUtil.isBlank(value)) {
+        if (CryptoStrings.isBlank(value)) {
             return new PersistentCiphertext(Format.EMPTY, null, null, null, null);
         }
         String prefix = CryptoConstants.PERSISTENT_FORMAT_VERSION + ":";
@@ -67,7 +68,7 @@ public record PersistentCiphertext(
         if (!CryptoConstants.KEY_ID_PATTERN.matcher(keyId).matches()) {
             return new PersistentCiphertext(Format.UNKNOWN, algorithm, keyId, payload, "非法 keyId: " + keyId);
         }
-        if (StrUtil.isBlank(payload)) {
+        if (CryptoStrings.isBlank(payload)) {
             return new PersistentCiphertext(Format.UNKNOWN, algorithm, keyId, payload, "密文载荷为空");
         }
         if (keyId.equals(currentKeyId)) {

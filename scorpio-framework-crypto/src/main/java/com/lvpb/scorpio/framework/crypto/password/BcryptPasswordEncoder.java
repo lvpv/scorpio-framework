@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.crypto.password;
 
-import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
+
 import cn.hutool.crypto.digest.BCrypt;
 import com.lvpb.scorpio.framework.core.contract.PasswordEncoder;
 import org.jspecify.annotations.Nullable;
@@ -40,7 +41,7 @@ public class BcryptPasswordEncoder implements PasswordEncoder {
      */
     @Override
     public String encode(@Nullable String rawPassword) {
-        if (StrUtil.isBlank(rawPassword)) {
+        if (CryptoStrings.isBlank(rawPassword)) {
             throw new IllegalArgumentException("密码不可为空");
         }
         return BCrypt.hashpw(rawPassword);
@@ -54,7 +55,7 @@ public class BcryptPasswordEncoder implements PasswordEncoder {
      */
     @Override
     public boolean matches(@Nullable String rawPassword, @Nullable String encodedHash) {
-        if (StrUtil.isBlank(rawPassword) || StrUtil.isBlank(encodedHash)) {
+        if (CryptoStrings.isBlank(rawPassword) || CryptoStrings.isBlank(encodedHash)) {
             return false;
         }
         return BCrypt.checkpw(rawPassword, encodedHash);

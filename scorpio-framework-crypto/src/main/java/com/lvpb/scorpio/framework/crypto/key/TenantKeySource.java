@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.crypto.key;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
+import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
+
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.crypto.enums.SymmetricAlgorithm;
@@ -66,15 +66,15 @@ public class TenantKeySource implements KeySource {
     @Override
     public @Nullable ResolvedKey resolve() {
         Long tenantId = TenantContext.getTenantId();
-        if (ObjectUtil.isNull(tenantId) || ObjectUtil.isNull(provider)) {
+        if (tenantId == null || provider == null) {
             return null;
         }
         CryptoKeyMaterial material = provider.findByTenant(tenantId);
-        if (ObjectUtil.isNull(material)) {
+        if (material == null) {
             return null;
         }
         String plainKey = unsealedCache.computeIfAbsent(material.encryptedKey(), envelope::unseal);
-        String keyId = StrUtil.isNotBlank(material.keyId())
+        String keyId = !CryptoStrings.isBlank(material.keyId())
                 ? material.keyId()
                 : KEY_ID_PREFIX + tenantId;
         return new ResolvedKey(keyId, plainKey, parseAlgorithm(material.algorithm(), tenantId));
@@ -90,7 +90,7 @@ public class TenantKeySource implements KeySource {
     }
 
     private @Nullable SymmetricAlgorithm parseAlgorithm(@Nullable String code, Long tenantId) {
-        if (StrUtil.isBlank(code)) {
+        if (CryptoStrings.isBlank(code)) {
             return null;
         }
         try {

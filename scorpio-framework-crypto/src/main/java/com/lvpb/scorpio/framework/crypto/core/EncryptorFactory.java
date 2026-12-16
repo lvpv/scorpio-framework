@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.crypto.core;
 
-import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import java.util.Objects;
+
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.crypto.config.ScorpioCryptoProperties;
 import com.lvpb.scorpio.framework.crypto.enums.AsymmetricAlgorithm;
@@ -169,13 +169,13 @@ public class EncryptorFactory {
      */
     private <A, E> Map<A, E> indexBy(Collection<E> implementations, Function<E, A> keyGetter, String category) {
         Map<A, E> index = new LinkedHashMap<>();
-        if (CollUtil.isEmpty(implementations)) {
+        if ((implementations == null || implementations.isEmpty())) {
             return index;
         }
         for (E implementation : implementations) {
             A algorithm = keyGetter.apply(implementation);
             E previous = index.putIfAbsent(algorithm, implementation);
-            if (ObjectUtil.isNotNull(previous)) {
+            if (previous != null) {
                 throw new FrameworkException(CryptoReason.ALGORITHM_DUPLICATE,
                         category + "算法 " + algorithm + " 注册了多个实现: "
                                 + previous.getClass().getName() + " / " + implementation.getClass().getName(),
@@ -193,7 +193,7 @@ public class EncryptorFactory {
      * @return 实现
      */
     private <E> E requireRegistered(E implementation, String category, Object algorithm) {
-        if (ObjectUtil.isNull(implementation)) {
+        if (implementation == null) {
             throw new FrameworkException(CryptoReason.ALGORITHM_NOT_REGISTERED,
                     category + "算法 " + algorithm + " 的实现未注册——请检查对应 SPI Bean", null);
         }
@@ -207,7 +207,7 @@ public class EncryptorFactory {
      */
     private SymmetricAlgorithm parseSymmetric(String code) {
         try {
-            return ObjectUtil.defaultIfNull(SymmetricAlgorithm.fromCode(code), SymmetricAlgorithm.SM4);
+            return Objects.requireNonNullElse(SymmetricAlgorithm.fromCode(code), SymmetricAlgorithm.SM4);
         } catch (IllegalArgumentException e) {
             throw invalidAlgorithm("对称", code, e);
         }
@@ -220,7 +220,7 @@ public class EncryptorFactory {
      */
     private AsymmetricAlgorithm parseAsymmetric(String code) {
         try {
-            return ObjectUtil.defaultIfNull(AsymmetricAlgorithm.fromCode(code), AsymmetricAlgorithm.SM2);
+            return Objects.requireNonNullElse(AsymmetricAlgorithm.fromCode(code), AsymmetricAlgorithm.SM2);
         } catch (IllegalArgumentException e) {
             throw invalidAlgorithm("非对称", code, e);
         }
@@ -233,7 +233,7 @@ public class EncryptorFactory {
      */
     private HashAlgorithm parseHash(String code) {
         try {
-            return ObjectUtil.defaultIfNull(HashAlgorithm.fromCode(code), HashAlgorithm.SM3);
+            return Objects.requireNonNullElse(HashAlgorithm.fromCode(code), HashAlgorithm.SM3);
         } catch (IllegalArgumentException e) {
             throw invalidAlgorithm("散列", code, e);
         }

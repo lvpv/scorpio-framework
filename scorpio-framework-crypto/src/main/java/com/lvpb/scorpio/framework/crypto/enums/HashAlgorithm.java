@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.crypto.enums;
 
-import cn.hutool.core.util.ObjectUtil;
 
 /**
  * 散列算法枚举（23 号 Q1）
@@ -43,7 +42,7 @@ public enum HashAlgorithm {
      * @return 算法；null=未配置
      */
     public static HashAlgorithm fromCode(String code) {
-        if (ObjectUtil.isNull(code) || code.isBlank()) {
+        if (code == null || code.isBlank()) {
             return null;
         }
         for (HashAlgorithm algorithm : values()) {

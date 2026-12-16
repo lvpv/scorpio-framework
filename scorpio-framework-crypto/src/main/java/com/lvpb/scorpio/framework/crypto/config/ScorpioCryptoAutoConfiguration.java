@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.crypto.config;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.contract.TextEncryptor;
 import com.lvpb.scorpio.framework.crypto.asym.RsaEncryptor;
 import com.lvpb.scorpio.framework.crypto.asym.Sm2Encryptor;
@@ -414,6 +413,17 @@ public class ScorpioCryptoAutoConfiguration implements SmartInitializingSingleto
      */
     @Override
     public void afterSingletonsInstantiated() {
+        if (properties.isBootstrapEnabled()) {
+            java.util.List<String> profiles = java.util.Arrays.asList(
+                    applicationContext.getEnvironment().getActiveProfiles());
+            boolean prodish = profiles.stream().anyMatch(p ->
+                    "prod".equalsIgnoreCase(p) || "production".equalsIgnoreCase(p));
+            if (prodish) {
+                log.warn("[scorpio][crypto] bootstrapEnabled=true 且 activeProfile 含 prod/production："
+                        + "多实例自举密钥可能不一致，生产请关闭自举并注入 CryptoKeyProvider");
+            }
+        }
+
         EncryptorFactory factory = applicationContext.getBean(EncryptorFactory.class);
         CryptoKeyEnvelope envelope = applicationContext.getBean(CryptoKeyEnvelope.class);
         KeyResolutionChain chain = applicationContext.getBean(KeyResolutionChain.class);
@@ -434,7 +444,7 @@ public class ScorpioCryptoAutoConfiguration implements SmartInitializingSingleto
                 registered,
                 envelope.isReady() ? "已配置" : "未配置（租户密钥隔离不可用）",
                 chainDescription,
-                ObjectUtil.isNull(keyProviders.getIfAvailable()) ? "OFF" : "ON",
+                keyProviders.getIfAvailable() == null ? "OFF" : "ON",
                 properties.isLegacyReadEnabled() ? "ON（迁移窗口）" : "OFF（fail-closed）",
                 desensitizeFactory.registeredCount());
     }
