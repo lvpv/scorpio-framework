@@ -7,11 +7,8 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 方法级翻译注解（33 号 Q2——AOP 切返回值）。
- *
- * <p><b>三分派</b>（直接 instanceof 不反射猜——免疫 forge 问题 6）：
- * 单对象 / Iterable（List 等）/ {@code PageResult}（core 既有分页模型，
- * 取 {@code getList()}）。翻译失败 fail-open 不炸主查询（Q7）。</p>
+ * 方法返回值翻译。先拆 {@code ActionResult.data}，再翻 {@code PageResult}、
+ * {@code Iterable} 和带 {@link Translate} 的对象。拆完仍不认识则 warn。
  *
  * @author lvpb
  */
@@ -21,9 +18,7 @@ import java.lang.annotation.Target;
 public @interface TranslateResult {
 
     /**
-     * 是否启用当前方法返回值的翻译。
-     *
-     * @return true 启用
+     * @return false 时不翻译该返回值
      */
     boolean enabled() default true;
 }

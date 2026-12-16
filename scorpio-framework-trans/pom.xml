@@ -13,64 +13,63 @@
     <artifactId>scorpio-framework-trans</artifactId>
     <packaging>jar</packaging>
     <name>Scorpio Framework Trans</name>
-    <description>展示值翻译编排器（017 段——注解声明/对象图扫描/批量任务收集/三类 Provider SPI/缓存/治理协作/字典官方两表）</description>
+    <description>展示值翻译（字典标签与姓名批量回填，零字典表）</description>
 
     <dependencies>
-        <!-- core 硬（上下文/异常/PageResult——翻译编排基座） -->
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
-        <!-- cache 硬依赖：AutoConfiguration 编译期引用 CacheClient，optional 会 CNFE -->
+        <!-- cache 缺席走进程内 Map；桥按类名条件装配，主类不链接 CacheClient -->
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-cache</artifactId>
+            <optional>true</optional>
         </dependency>
 
-        <!-- crypto 硬依赖：TranslationService 编译期引用 DesensitizeService，optional 会 CNFE -->
+        <!-- crypto 缺席时 maskType 失败，不回落明文；桥按类名反射，主类不链接 DesensitizeService -->
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-crypto</artifactId>
+            <optional>true</optional>
         </dependency>
 
-        <!-- excel optional（Q9-Ext——G4 桥接 TransDictProviderAdapter 编译可见；
-             业务不同时引 excel 时不传递；mybatis 模块先例第三次） -->
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-excel</artifactId>
             <optional>true</optional>
         </dependency>
 
-        <!-- AspectJ（@TranslateResult 切面——SB 4.1.2 无 starter-aop，
-             直依 aspectjweaver 同 protection/datapermission 实证姿势） -->
+        <!-- spring-aspects = spring-aop + aspectjweaver。不引 cache 时 @TranslateResult 仍织入 -->
         <dependency>
-            <groupId>org.aspectj</groupId>
-            <artifactId>aspectjweaver</artifactId>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-aspects</artifactId>
         </dependency>
-        <!-- TransactionalEventListener（字典变更 AFTER_COMMIT 清缓存） -->
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-tx</artifactId>
         </dependency>
 
-        <!-- Spring Boot 基础 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
 
-        <!-- Lombok（编译期注解处理器——模块级决策必须显式声明） -->
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
         </dependency>
-        <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>
