@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.protection.lock;
 
-import cn.hutool.core.util.ObjectUtil;
 import org.jspecify.annotations.Nullable;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
@@ -38,12 +37,12 @@ public class DefaultLockManager implements LockManager {
 
     @Override
     public boolean tryLock(String key, Duration waitTime) {
-        if (ObjectUtil.isNull(redisson)) {
+        if (redisson == null) {
             // 41 号遗留⑥（三B-P2）：本地降级忽略 waitTime——原 tryLock() 无参
             // 即时返回，与 Redisson 分支的 tryLock(waitTime) 语义不一致
             // （配置了等待时间的调用在本地形态被静默砍成零等待）。补齐同语义
             // 有界等待（超时 false）。
-            if (ObjectUtil.isNull(waitTime) || waitTime.isNegative() || waitTime.isZero()) {
+            if (waitTime == null || waitTime.isNegative() || waitTime.isZero()) {
                 return localLock(key).tryLock();
             }
             try {
@@ -65,9 +64,9 @@ public class DefaultLockManager implements LockManager {
 
     @Override
     public void unlock(String key) {
-        if (ObjectUtil.isNull(redisson)) {
+        if (redisson == null) {
             ReentrantLock local = localLocks.get(key);
-            if (ObjectUtil.isNotNull(local) && local.isHeldByCurrentThread()) {
+            if (local != null && local.isHeldByCurrentThread()) {
                 local.unlock();
                 // 41 号遗留⑥（三B-P2）：键空间无界——业务键（订单号等）一次性
                 // 使用后 ReentrantLock 永驻 map（长运行进程内存缓慢泄漏）。

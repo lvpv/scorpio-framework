@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.protection.config;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.protection.constant.ProtectionConstants;
 import com.lvpb.scorpio.framework.protection.idempotent.IdempotentAspect;
 import com.lvpb.scorpio.framework.protection.idempotent.IdempotentStrategyHandlerFactory;
@@ -287,12 +285,18 @@ public class ScorpioProtectionAutoConfiguration implements SmartInitializingSing
     public void afterSingletonsInstantiated() {
         RedissonClient redisson = applicationContext.getBeanProvider(RedissonClient.class).getIfAvailable();
         int preRegistered = preRegisterAnnotations();
-        boolean policyWired = ObjectUtil.isNotNull(
-                applicationContext.getBeanProvider(
-                        com.lvpb.scorpio.framework.protection.ratelimit.PolicyRateLimitSource.class).getIfAvailable());
-        log.info("[scorpio] protection 已装配（Redis 底座: {} | 签名域路径: {} 条{} | "
+        boolean policyWired = applicationContext.getBeanProvider(
+                        com.lvpb.scorpio.framework.protection.ratelimit.PolicyRateLimitSource.class).getIfAvailable() != null;
+                if (redisson == null) {
+            log.warn("[scorpio][protection] RedissonClient 缺席——分布式锁降级本地，多实例下锁无效；签名/限流缺 Redis 将 fail-closed");
+        }
+        if (!properties.getSign().getPaths().isEmpty()
+                && (properties.getSign().getApps() == null || properties.getSign().getApps().isEmpty())) {
+            log.warn("[scorpio][protection] 签名 paths 非空但 apps 为空——验签将运行期 401，请配置 scorpio.protection.sign.apps 或提供 SignAppProvider");
+        }
+log.info("[scorpio] protection 已装配（Redis 底座: {} | 签名域路径: {} 条{} | "
                         + "幂等锁等待: {} | 预注册防护方法: {} 个 | policy 接线: {}）",
-                ObjectUtil.isNotNull(redisson)
+                redisson != null
                         ? "在场（经 cache）" : "缺席（锁降级本地，签名/限流 fail-closed 拒绝）",
                 properties.getSign().getPaths().size(),
                 properties.getSign().getPaths().isEmpty() ? "（默认不启用——opt-in）" : "",
@@ -316,7 +320,7 @@ public class ScorpioProtectionAutoConfiguration implements SmartInitializingSing
         int count = 0;
         for (String beanName : applicationContext.getBeanDefinitionNames()) {
             Class<?> type = safeBeanType(beanName);
-            if (ObjectUtil.isNull(type)) {
+            if (type == null) {
                 continue;
             }
             for (java.lang.reflect.Method method : type.getMethods()) {
@@ -330,18 +334,18 @@ public class ScorpioProtectionAutoConfiguration implements SmartInitializingSing
                         org.springframework.core.annotation.AnnotatedElementUtils.findMergedAnnotation(
                                 method, com.lvpb.scorpio.framework.protection.annotation.Lock.class);
                 try {
-                    if (ObjectUtil.isNotNull(idempotent)) {
+                    if (idempotent != null) {
                         resolver.resolveIdempotent(idempotent.scope(), method,
                                 new Object[0], idempotent.key());
                         count++;
                     }
-                    if (ObjectUtil.isNotNull(rateLimit)) {
-                        if (StrUtil.isNotBlank(rateLimit.key())) {
+                    if (rateLimit != null) {
+                        if ((rateLimit.key() != null && !rateLimit.key().isBlank())) {
                             resolver.evaluateSpel(rateLimit.key(), method, new Object[0]);
                         }
                         count++;
                     }
-                    if (ObjectUtil.isNotNull(lock) && StrUtil.isNotBlank(lock.key())) {
+                    if (lock != null && (lock.key() != null && !lock.key().isBlank())) {
                         resolver.evaluateSpel(lock.key(), method, new Object[0]);
                         count++;
                     }

@@ -1,8 +1,7 @@
 package com.lvpb.scorpio.framework.protection.idempotent;
 
-import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
+import java.util.UUID;
+
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.protection.constant.ProtectionConstants;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
@@ -52,13 +51,13 @@ public class IdempotentTokenService {
      */
     public String generate() {
         requireRedisson();
-        String token = IdUtil.fastSimpleUUID();
+        String token = UUID.randomUUID().toString().replace("-", "");
         long expireMillis = properties.getIdempotent().getToken().getExpire().toMillis();
         Long success = script().eval(RScript.Mode.READ_WRITE, IdempotentTokenScripts.GENERATE,
                 RScript.ReturnType.VALUE,
                 java.util.Collections.singletonList((Object) tokenKey(token)),
                 String.valueOf(expireMillis), String.valueOf(System.currentTimeMillis()));
-        if (ObjectUtil.isNotNull(success) && success == 1L) {
+        if (success != null && success == 1L) {
             return token;
         }
         // 32 位 UUID 碰撞率天文数字级——理论不可达，防御性 fail-fast
@@ -79,7 +78,7 @@ public class IdempotentTokenService {
                 String.valueOf(properties.getIdempotent().getToken()
                         .getConsumedRetention().toMillis()),
                 String.valueOf(System.currentTimeMillis()));
-        if (ObjectUtil.isNull(success) || success != 1L) {
+        if (success == null || success != 1L) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
         }
     }
@@ -99,7 +98,7 @@ public class IdempotentTokenService {
         Long success = script().eval(RScript.Mode.READ_ONLY, IdempotentTokenScripts.VALIDATE,
                 RScript.ReturnType.VALUE,
                 java.util.Collections.singletonList((Object) tokenKey(token)), String.valueOf(System.currentTimeMillis()));
-        return ObjectUtil.isNotNull(success) && success == 1L;
+        return success != null && success == 1L;
     }
 
     private String tokenKey(String token) {
@@ -114,7 +113,7 @@ public class IdempotentTokenService {
     }
 
     private boolean isValidFormat(@Nullable String token) {
-        return StrUtil.isNotBlank(token)
+        return (token != null && !token.isBlank())
                 && ProtectionConstants.SAFE_TOKEN_PATTERN.matcher(token).matches();
     }
 
@@ -124,7 +123,7 @@ public class IdempotentTokenService {
     }
 
     private void requireRedisson() {
-        if (ObjectUtil.isNull(redisson)) {
+        if (redisson == null) {
             throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
         }
     }

@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.protection.key;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.core.context.RequestContext;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.context.UserContext;
@@ -86,7 +84,7 @@ public class ProtectionKeyResolver {
     public Optional<String> resolveIdempotent(ProtectionScope scope, Method method,
                                               Object[] args, @Nullable String keySpel) {
         String identitySegment = identitySegment(scope);
-        if (ObjectUtil.isNull(identitySegment)) {
+        if (identitySegment == null) {
             // 身份缺失穿透（fail-safe：降级共享=跨租户串台拦截，穿透仅此请求失防护）
             return Optional.empty();
         }
@@ -102,7 +100,7 @@ public class ProtectionKeyResolver {
      * @return 求值结果（可为 null——SpEL 表达式自身语义）
      */
     public Object evaluateSpel(String keySpel, Method method, Object[] args) {
-        Object[] safeArgs = ObjectUtil.isNull(args) ? new Object[0] : args;
+        Object[] safeArgs = args == null ? new Object[0] : args;
         MethodBasedEvaluationContext context = new MethodBasedEvaluationContext(
                 null, method, safeArgs, parameterNameDiscoverer);
         // 预置变量三件套（限流 #ip/#userId/#tenantId 的数据源——锁同款可选）
@@ -116,20 +114,20 @@ public class ProtectionKeyResolver {
     private @Nullable String identitySegment(ProtectionScope scope) {
         return switch (scope) {
             case GLOBAL -> "global";
-            case TENANT -> ObjectUtil.isNull(TenantContext.getTenantId())
+            case TENANT -> TenantContext.getTenantId() == null
                     ? null
                     : "t:" + TenantContext.getTenantId();
-            case TENANT_USER -> ObjectUtil.isNull(TenantContext.getTenantId())
-                    || ObjectUtil.isNull(UserContext.getUserId())
+            case TENANT_USER -> TenantContext.getTenantId() == null
+                    || UserContext.getUserId() == null
                     ? null
                     : "t:" + TenantContext.getTenantId() + ":u:" + UserContext.getUserId();
         };
     }
 
     private String material(Method method, Object[] args, @Nullable String keySpel) {
-        if (StrUtil.isBlank(keySpel)) {
+        if ((keySpel == null || keySpel.isBlank())) {
             // 默认材料：方法签名 + 参数规范化 JSON（PROTECTION_MAPPER 双排序——序列化即规范化）
-            Object[] safeArgs = ObjectUtil.isNull(args) ? new Object[0] : args;
+            Object[] safeArgs = args == null ? new Object[0] : args;
             return method.toGenericString() + "|" + PROTECTION_MAPPER.writeValueAsString(
                     java.util.Arrays.asList(safeArgs));
         }
@@ -147,7 +145,7 @@ public class ProtectionKeyResolver {
             org.aspectj.lang.ProceedingJoinPoint joinPoint) {
         java.lang.reflect.Method declared =
                 ((org.aspectj.lang.reflect.MethodSignature) joinPoint.getSignature()).getMethod();
-        Class<?> target = ObjectUtil.isNotNull(joinPoint.getTarget())
+        Class<?> target = joinPoint.getTarget() != null
                 ? joinPoint.getTarget().getClass()
                 : declared.getDeclaringClass();
         return org.springframework.aop.support.AopUtils.getMostSpecificMethod(declared, target);

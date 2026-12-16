@@ -1,7 +1,5 @@
 package com.lvpb.scorpio.framework.protection.sign;
 
-import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.StrUtil;
 import com.lvpb.scorpio.framework.protection.config.ScorpioProtectionProperties;
 import org.jspecify.annotations.Nullable;
 
@@ -31,13 +29,13 @@ public class ConfigSignAppProvider implements SignAppProvider {
     @Override
     public @Nullable SignAppCredentials findByAppId(String appId) {
         ScorpioProtectionProperties.Sign.AppCredential credential = apps.get(appId);
-        if (ObjectUtil.isNull(credential) || StrUtil.isBlank(credential.getSecretKey())) {
+        if (credential == null || (credential.getSecretKey() == null || credential.getSecretKey().isBlank())) {
             return null;
         }
         return new SignAppCredentials(
                 appId,
                 credential.getSecretKey(),
-                StrUtil.isNotBlank(credential.getPreviousKey())
+                (credential.getPreviousKey() != null && !credential.getPreviousKey().isBlank())
                         ? credential.getPreviousKey() : null,
                 credential.getTenantId(),
                 credential.getServiceUserId(),

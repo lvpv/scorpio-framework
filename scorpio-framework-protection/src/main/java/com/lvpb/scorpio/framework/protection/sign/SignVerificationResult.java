@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.protection.sign;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import org.jspecify.annotations.Nullable;
 
@@ -45,6 +44,6 @@ public record SignVerificationResult(
      */
     public static SignVerificationResult success(SignAppCredentials credentials) {
         return new SignVerificationResult(credentials,
-                ObjectUtil.isNotNull(TenantContext.getTenantId()));
+                TenantContext.getTenantId() != null);
     }
 }
