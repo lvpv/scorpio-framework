@@ -36,5 +36,32 @@ class QuerySpecTest {
                 .contains("\"d\" BETWEEN ? AND ?");
         assertThat(compiled.params()).containsExactly(1, 9, "a", "z");
     }
+
+    @Test
+    void curatedProjectionsAndOrLike() {
+        QuerySpec.Compiled compiled = QuerySpec.from("user_form")
+                .mysql()
+                .selectCastAsChar("id", "id")
+                .selectAs("data_json", "dataJson")
+                .selectDateFormat("create_time", "createTime")
+                .orLikeAny(List.of("title", "remark"), "%x%")
+                .orderBy("id", false)
+                .limit(10)
+                .offset(0)
+                .compile();
+        assertThat(compiled.sql()).isEqualTo(
+                "SELECT CAST(`id` AS CHAR) AS `id`, `data_json` AS `dataJson`, "
+                        + "DATE_FORMAT(`create_time`, '%Y-%m-%d %H:%i:%s') AS `createTime` "
+                        + "FROM `user_form` WHERE (`title` LIKE ? OR `remark` LIKE ?) "
+                        + "ORDER BY `id` DESC LIMIT ? OFFSET ?");
+        assertThat(compiled.params()).containsExactly("%x%", "%x%", 10, 0);
+    }
+
+    @Test
+    void selectCount() {
+        QuerySpec.Compiled compiled = QuerySpec.from("t").mysql().selectCount().like("data_json", "%a%").compile();
+        assertThat(compiled.sql()).isEqualTo("SELECT COUNT(1) FROM `t` WHERE `data_json` LIKE ?");
+        assertThat(compiled.params()).containsExactly("%a%");
+    }
 }
 

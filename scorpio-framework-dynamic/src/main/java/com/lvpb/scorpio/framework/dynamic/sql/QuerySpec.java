@@ -14,15 +14,20 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>禁止原始 SQL 片段；过滤值一律 {@code ?} 占位。租户 / 数据权限 / 逻辑删除谓词
  * 由 {@link IsolationPredicates} 或 {@link #andRawPredicate(String, Object...)} 注入。
- * 缺省 ANSI 双引号；{@link #mysql()} 切反引号。</p>
+ * 缺省 ANSI 双引号；{@link #mysql()} 切反引号。
+ * 函数投影仅白名单：{@link #selectCount()} / {@link #selectCastAsChar} /
+ * {@link #selectDateFormat}（固定 {@code %Y-%m-%d %H:%i:%s}）。</p>
  *
  * @author lvpb
  */
 public final class QuerySpec {
 
+    /** MySQL DATE_FORMAT 固定样式（禁止调用方传入格式串）。 */
+    public static final String MYSQL_DATETIME_PATTERN = "%Y-%m-%d %H:%i:%s";
+
     private final @NonNull SafeIdentifier table;
     private char quote = '"';
-    private final @NonNull List<SafeIdentifier> columns = new ArrayList<>();
+    private final @NonNull List<Projection> projections = new ArrayList<>();
     private final @NonNull WhereBuilder where = new WhereBuilder();
     private final @NonNull List<OrderPart> orderParts = new ArrayList<>();
     private @Nullable Integer limit;
@@ -57,8 +62,40 @@ public final class QuerySpec {
             throw new FrameworkException(DynamicReason.QUERY_EMPTY_PROJECTION);
         }
         for (String columnName : columnNames) {
-            columns.add(SafeIdentifier.of(columnName));
+            projections.add(Projection.column(SafeIdentifier.of(columnName)));
         }
+        return this;
+    }
+
+    /**
+     * {@code COUNT(1)} 投影（可与其它投影互斥——单独使用）。
+     */
+    public @NonNull QuerySpec selectCount() {
+        projections.add(Projection.count());
+        return this;
+    }
+
+    /**
+     * {@code CAST(col AS CHAR) AS alias}。
+     */
+    public @NonNull QuerySpec selectCastAsChar(@NonNull String column, @NonNull String alias) {
+        projections.add(Projection.castAsChar(SafeIdentifier.of(column), SafeIdentifier.of(alias)));
+        return this;
+    }
+
+    /**
+     * MySQL {@code DATE_FORMAT(col, '%Y-%m-%d %H:%i:%s') AS alias}。
+     */
+    public @NonNull QuerySpec selectDateFormat(@NonNull String column, @NonNull String alias) {
+        projections.add(Projection.dateFormat(SafeIdentifier.of(column), SafeIdentifier.of(alias)));
+        return this;
+    }
+
+    /**
+     * {@code col AS alias}。
+     */
+    public @NonNull QuerySpec selectAs(@NonNull String column, @NonNull String alias) {
+        projections.add(Projection.aliased(SafeIdentifier.of(column), SafeIdentifier.of(alias)));
         return this;
     }
 
@@ -74,6 +111,14 @@ public final class QuerySpec {
 
     public @NonNull QuerySpec like(@NonNull String column, @NonNull String pattern) {
         where.like(column, pattern);
+        return this;
+    }
+
+    /**
+     * {@code (c1 LIKE ? OR c2 LIKE ? …)}，同一 pattern 绑定多次。
+     */
+    public @NonNull QuerySpec orLikeAny(@NonNull Collection<String> columns, @NonNull String pattern) {
+        where.orLikeAny(columns, pattern);
         return this;
     }
 
@@ -130,16 +175,16 @@ public final class QuerySpec {
      * 编译为参数化 SQL。
      */
     public @NonNull Compiled compile() {
-        if (columns.isEmpty()) {
+        if (projections.isEmpty()) {
             throw new FrameworkException(DynamicReason.QUERY_EMPTY_PROJECTION);
         }
         List<Object> bound = new ArrayList<>();
         StringBuilder sql = new StringBuilder("SELECT ");
-        for (int i = 0; i < columns.size(); i++) {
+        for (int i = 0; i < projections.size(); i++) {
             if (i > 0) {
                 sql.append(", ");
             }
-            sql.append(columns.get(i).quoted(quote));
+            projections.get(i).append(sql, quote);
         }
         sql.append(" FROM ").append(table.quoted(quote));
         where.appendTo(sql, bound, quote);
@@ -174,5 +219,41 @@ public final class QuerySpec {
     }
 
     private record OrderPart(@NonNull SafeIdentifier column, boolean ascending) {
+    }
+
+    @FunctionalInterface
+    private interface Projection {
+
+        void append(@NonNull StringBuilder sql, char quote);
+
+        static Projection column(SafeIdentifier column) {
+            return (sql, quote) -> sql.append(column.quoted(quote));
+        }
+
+        static Projection count() {
+            return (sql, quote) -> sql.append("COUNT(1)");
+        }
+
+        static Projection castAsChar(SafeIdentifier column, SafeIdentifier alias) {
+            return (sql, quote) -> sql.append("CAST(")
+                    .append(column.quoted(quote))
+                    .append(" AS CHAR) AS ")
+                    .append(alias.quoted(quote));
+        }
+
+        static Projection dateFormat(SafeIdentifier column, SafeIdentifier alias) {
+            return (sql, quote) -> sql.append("DATE_FORMAT(")
+                    .append(column.quoted(quote))
+                    .append(", '")
+                    .append(MYSQL_DATETIME_PATTERN)
+                    .append("') AS ")
+                    .append(alias.quoted(quote));
+        }
+
+        static Projection aliased(SafeIdentifier column, SafeIdentifier alias) {
+            return (sql, quote) -> sql.append(column.quoted(quote))
+                    .append(" AS ")
+                    .append(alias.quoted(quote));
+        }
     }
 }
