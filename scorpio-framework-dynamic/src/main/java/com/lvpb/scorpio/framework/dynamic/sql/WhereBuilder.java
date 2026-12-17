@@ -32,6 +32,16 @@ final class WhereBuilder {
         return this;
     }
 
+    WhereBuilder orLikeAny(@NonNull Collection<String> columns, @NonNull String pattern) {
+        Objects.requireNonNull(columns, "columns");
+        Objects.requireNonNull(pattern, "pattern");
+        if (columns.isEmpty()) {
+            throw new FrameworkException(DynamicReason.QUERY_UNSUPPORTED, "orLikeAny 列为空");
+        }
+        parts.add(Part.orLikeAny(List.copyOf(columns), pattern));
+        return this;
+    }
+
     WhereBuilder isNull(@NonNull String column) {
         parts.add(Part.isNull(column));
         return this;
@@ -112,6 +122,20 @@ final class WhereBuilder {
             return (sql, bound, quote) -> {
                 sql.append(SafeIdentifier.of(column).quoted(quote)).append(" LIKE ?");
                 bound.add(pattern);
+            };
+        }
+
+        static Part orLikeAny(List<String> columns, String pattern) {
+            return (sql, bound, quote) -> {
+                sql.append('(');
+                for (int i = 0; i < columns.size(); i++) {
+                    if (i > 0) {
+                        sql.append(" OR ");
+                    }
+                    sql.append(SafeIdentifier.of(columns.get(i)).quoted(quote)).append(" LIKE ?");
+                    bound.add(pattern);
+                }
+                sql.append(')');
             };
         }
 
