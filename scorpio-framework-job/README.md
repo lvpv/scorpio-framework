@@ -1,3 +1,5 @@
+> 完整说明见文档站：[Mechanism Atlas · job](https://lvpv.github.io/scorpio-framework-docs/modules/job/)
+
 # scorpio-framework-job
 
 L1 调度薄壳：消费 Spring Boot Quartz `Scheduler`，**不**注册 `@Primary SchedulerFactoryBean`。

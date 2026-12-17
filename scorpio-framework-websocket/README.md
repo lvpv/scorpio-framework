@@ -1,3 +1,5 @@
+> 完整说明见文档站：[Mechanism Atlas · websocket](https://lvpv.github.io/scorpio-framework-docs/modules/websocket/)
+
 # scorpio-framework-websocket
 
 Netty 实时通道。`scorpio.websocket.enabled` 缺省 `false`。打开后：

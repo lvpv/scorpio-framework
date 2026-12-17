@@ -1,3 +1,5 @@
+> 完整说明见文档站：[Mechanism Atlas · social](https://lvpv.github.io/scorpio-framework-docs/modules/social/)
+
 # scorpio-framework-social
 
 外部 IdP 社交登录机制（**不是**本系统 OAuth2 Server）。无 JustAuth；HTTP 用 JDK `HttpClient`，JSON 用 core `JsonUtils`。

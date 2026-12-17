@@ -1,3 +1,5 @@
+> 完整说明见文档站：[Mechanism Atlas · crypto](https://lvpv.github.io/scorpio-framework-docs/modules/crypto/)
+
 # scorpio-framework-crypto
 
 算法双栈 + FPC1 持久化密文 + 租户信封 + 脱敏。

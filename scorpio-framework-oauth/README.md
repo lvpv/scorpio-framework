@@ -1,3 +1,5 @@
+> 完整说明见文档站：[Mechanism Atlas · oauth](https://lvpv.github.io/scorpio-framework-docs/modules/oauth/)
+
 # scorpio-framework-oauth
 
 ```

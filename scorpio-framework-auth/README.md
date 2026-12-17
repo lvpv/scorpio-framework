@@ -1,3 +1,5 @@
+> 完整说明见文档站：[Mechanism Atlas · auth](https://lvpv.github.io/scorpio-framework-docs/modules/auth/)
+
 # scorpio-framework-auth
 
 Sa-Token 会话薄壳：建会话 / 鉴权 / ApiKey / IP / Policy / 动态配置。  

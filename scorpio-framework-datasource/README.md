@@ -1,3 +1,5 @@
+> 完整说明见文档站：[Mechanism Atlas · datasource](https://lvpv.github.io/scorpio-framework-docs/modules/datasource/)
+
 # scorpio-framework-datasource
 
 多源治理（dynamic-ds）+ 驱动白名单 + 方言 + 多库 Flyway 编排。
