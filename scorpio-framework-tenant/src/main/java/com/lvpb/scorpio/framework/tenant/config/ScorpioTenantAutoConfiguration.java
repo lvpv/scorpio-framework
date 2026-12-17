@@ -28,16 +28,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * tenant 模块自动装配（16 号规格）
- *
- * <p><b>装配分层</b>：基础层（行级/事件/门面——不依赖 servlet/datasource）+
- * Web 层（@ConditionalOnClass(servlet)——纯 job 进程自动跳过）+
- * DATABASE 分支（datasource optional 运行期探测，缺失报 10020050103）。</p>
- *
- * <p><b>启动校验</b>（SmartInitializingSingleton）：
- * 全局 isolation-mode=DATABASE 时校验 datasource 在场 + TenantProvider Bean 存在
- * （10020050104）；租户级运行时覆盖的 DATABASE 由 Resolver 判定后
- * Provision/Filter 惰性校验。</p>
+ * 多租户隔离与解析自动装配。
  *
  * @author lvpb
  */

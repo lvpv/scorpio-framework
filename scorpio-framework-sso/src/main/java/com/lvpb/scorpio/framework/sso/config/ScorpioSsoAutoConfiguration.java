@@ -30,19 +30,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 
 /**
- * sso 模块自动装配（四组件分开关）。
- *
- * <p><b>两层开关</b>：{@code scorpio.sso.enabled} 总开关 +
- * {@code scorpio.sso.server.enabled} / {@code scorpio.sso.client.enabled}
- * 角色子开关（联邦形态可同开）。</p>
- *
- * <p><b>启动校验</b>（afterSingletonsInstantiated——晚于官方 SaSsoBeanInject）：</p>
- * <ul>
- *   <li>注册表双路线：SPI 和/或官方 yml clients；双空 → 启动失败；</li>
- *   <li>防循环接入：server+client 同开且 server-url 指向自身 → 失败；</li>
- *   <li>客户端三模式契约：模式三须 secret-key；模式二禁止纯内存 Dao（见 {@link SsoClientContract}）。</li>
- *   <li>可选 {@link SsoMessageHandler} → {@link SsoMessageHandlerRegistrar}。</li>
- * </ul>
+ * SSO 服务端/客户端协议自动装配。
  *
  * @author lvpb
  */

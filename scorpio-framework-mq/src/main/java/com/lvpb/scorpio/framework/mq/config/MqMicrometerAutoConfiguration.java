@@ -11,7 +11,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 /**
- * 与 websocket 相同：Micrometer 在类路径且容器有 {@link MeterRegistry} 时才计数。
+ * MQ 模块 Micrometer 指标装配。
  *
  * @author lvpb
  */

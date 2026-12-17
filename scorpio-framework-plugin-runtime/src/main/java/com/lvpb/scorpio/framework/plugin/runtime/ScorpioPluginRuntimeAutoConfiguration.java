@@ -17,7 +17,9 @@ import org.springframework.context.annotation.Configuration;
 import java.nio.file.Path;
 
 /**
- * 宿主装配。协议总开关和 {@code host-enabled} 都必须为 true。
+ * 插件运行时宿主自动装配。
+ *
+ * @author lvpb
  */
 @Slf4j
 @AutoConfiguration(after = ScorpioPluginAutoConfiguration.class)

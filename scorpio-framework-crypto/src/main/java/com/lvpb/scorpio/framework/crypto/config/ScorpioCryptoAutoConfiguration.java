@@ -48,24 +48,7 @@ import org.springframework.context.annotation.Bean;
 import java.util.stream.Collectors;
 
 /**
- * crypto 模块自动装配（23 号规格——Q1~Q9 九项裁决落码）
- *
- * <p><b>SPI 归属声明</b>（CONVENTIONS 5.2 纪律）：</p>
- * <ul>
- *   <li>{@code SymmetricEncryptor/AsymmetricEncryptor/Digester} —— <b>S-Default</b>：
- *       六内置实现（Sm4/AesGcm/Rsa/Sm2/Sm3/Sha256），业务以同码 Bean 覆盖即换实现</li>
- *   <li>{@code CryptoKeyProvider} —— <b>S-Optional</b>：租户密钥 SPI（单 Bean 语义）；
- *       未注册走全局兜底属正常业务态，注册后经信封解包（主密钥须配置——fail-fast）</li>
- *   <li>{@code KeySource} —— <b>S-Optional 扩展点</b>：密钥解析链源；将来密钥协商
- *       三件套以 ORDER_SESSION(100) 注册即插链头（Q5 留位——零改造）</li>
- * </ul>
- *
- * <p><b>密码散列</b>：本模块注册默认 {@code PasswordEncoder}（BCrypt）；auth 侧
- * {@code ConditionalOnMissingBean} 兜底，并在启动期把实现灌入 PasswordHasher holder。</p>
- *
- * <p><b>密钥约定</b>：不自举。使用方须显式配置 {@code scorpio.crypto.master-key} /
- * {@code global-key}（环境变量、KMS 或 {@code spring.config.import}）；缺键时信封/
- * 解析链按既有 fail-closed 语义降级或拒用。</p>
+ * 加解密、信封密钥、脱敏与 FPC1 持久化密文自动装配。
  *
  * @author lvpb
  */

@@ -12,7 +12,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 /**
- * Micrometer 在类路径且容器有 MeterRegistry 时，绑定 websocket 分项计数。
+ * WebSocket Micrometer 指标装配。
  *
  * @author lvpb
  */

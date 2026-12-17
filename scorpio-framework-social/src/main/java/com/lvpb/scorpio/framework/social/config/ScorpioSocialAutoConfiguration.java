@@ -24,11 +24,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 
 /**
- * 社交模块装配（缺省关）。
- *
- * <p>必需：{@link SocialAccountStore}、{@link AuthSession}。
- * 配置：yml {@code scorpio.social.platforms.*} 和/或业务 {@link SocialPlatformConfigSource}
- *（业务 SPI 优先于 yml，先命中完整配置先用、不合并）。</p>
+ * 社交登录接入自动装配。
  *
  * @author lvpb
  * @since 2026-12-10

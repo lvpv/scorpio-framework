@@ -35,10 +35,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * websocket 自动装配。{@code scorpio.websocket.enabled=true} 才创建 Bean。
- *
- * <p>没有 {@link RealtimeAuthenticator} 时不启动 Netty。推送 Bean 仍会暴露，
- * 调用立即失败。路由档位见 {@link WebsocketRouterMode}。</p>
+ * WebSocket 实时通道自动装配。
  *
  * @author lvpb
  */

@@ -11,7 +11,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 /**
- * 在没有任何 {@link LogStore} 时提供结构化日志降级，使 {@code @OperationLog} 仍然生效。
+ * 无业务 Store 时降级为 Slf4j 日志存储。
  *
  * @author lvpb
  * @since 2026-12-02

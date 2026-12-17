@@ -35,15 +35,9 @@ import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 数据源模块唯一配置类
- *
- * <p>条件加载规则：scorpio.datasource.enabled=true（默认开启）时加载。
- *
- * <p>仅注册纯数据源管理能力（创建器/驱动加载器/生命周期管理器），
- * 租户路由相关逻辑在 framework-tenant 模块。</p>
+ * 动态数据源、驱动白名单与多库迁移编排装配。
  *
  * @author lvpb
- * @date 2026-09-08
  */
 @Slf4j
 @AutoConfiguration

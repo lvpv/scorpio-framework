@@ -23,26 +23,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 
 /**
- * mybatis 模块自动装配（14 号规格，能力模块标准形态）
- *
- * <p><b>装配内容：</b></p>
- * <ul>
- *   <li>{@link AuditMetaObjectHandler}——审计填充（业务自定义 MetaObjectHandler 时让位，
- *       正确扩展姿势=继承重写，见其 Javadoc）；</li>
- *   <li>{@link MybatisPlusInterceptor}——拦截器编排序（本类自行装配而非依赖 MP 原生
- *       自动收集——<b>顺序是设计契约</b>，自动收集的 Bean 顺序不可控）；</li>
- *   <li>数据源 fail-fast——引入且 enabled 但容器无 DataSource 时启动期报错
- *       （弃选 MP 原生静默跳过：基座埋雷不可接受）。</li>
- * </ul>
- *
- * <p><b>拦截器编排序（Q-M07 裁决，顺序即契约）：</b></p>
- * <ol>
- *   <li>租户行改写（F3 预留位——行级改写必须先于分页，否则 count 的是全租户数）</li>
- *   <li>数据权限改写（F4 预留位，同理）</li>
- *   <li>分页 CountOne（兼容性补丁）</li>
- *   <li>墓碑审计补写（逻辑删除 UPDATE 的 SET 补写）</li>
- *   <li>乐观锁（@Version 字段显式生效）</li>
- * </ol>
+ * MyBatis-Plus 拦截器与审计字段自动装配。
  *
  * @author lvpb
  */

@@ -30,19 +30,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * cache 模块自动装配（24 号规格——Q1 三层一体的装配形态）
- *
- * <p><b>装配内容</b>（全 @ConditionalOnMissingBean 可让渡）：身份 SPI 默认实现 →
- * key 解析器 → 注册表枢纽 → 击穿互斥 → 切面 → 门面。Mapper 独立构建
- * （受管通道序列化与 core JsonUtils 语义解耦——缓存 JSON 稳定性不随业务 mapper
- * 演进漂移；Q7 声明类型契约的载体）。</p>
- *
- * <p><b>启动自知</b>：Redisson 拓扑模式（单机/哨兵/集群三布尔公开面）+ 注册缓存
- * 数 + 底座缺席降级形态（LOCAL 可用/REDIS 穿透）——异常态在此暴露而非运行期盲查。</p>
- *
- * <p><b>底座缺席</b>（无 Redis 部署）：ObjectProvider 可空——受管 LOCAL 正常、
- * REDIS/MULTI 按 fail-open 语义降级（装配不炸启动——06 号缓存类 fail-open 宪法）；
- * KV 直通通道在缺席时明确拒绝（{@code DefaultCacheClient} 内语义）。</p>
+ * 缓存（受管注解 + 编程门面 + Redisson/本地）自动装配。
  *
  * @author lvpb
  */

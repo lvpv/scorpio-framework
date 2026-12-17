@@ -20,7 +20,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
 
 /**
- * web 自动装配：Trace → 异常转译 → 安全头 → 请求体限制 + 全局异常 + Jackson。
+ * Web 异常翻译、安全头与限体自动装配。
  *
  * @author lvpb
  * @since 2026-11-27

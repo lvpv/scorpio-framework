@@ -44,10 +44,7 @@ import org.springframework.core.env.Environment;
 import java.util.List;
 
 /**
- * file 模块自动装配（契约 24）。
- *
- * <p>零 {@code @RestController}。path 档无台账；library/ops 才要 Store（缺省 InMemory 仅当显式 profile=library）。
- * path 档可选 embedded 静态映射（非 Controller）。</p>
+ * 文件存储、校验与台账自动装配。
  *
  * @author lvpb
  */

@@ -18,7 +18,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 
 /**
- * auth 自动装配入口：导入分片配置 + 启动期校验/安装。
+ * 认证会话与 Sa-Token 相关自动装配。
  *
  * @author lvpb
  * @since 2026-12-04

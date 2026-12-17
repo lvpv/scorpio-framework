@@ -20,18 +20,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 
 /**
- * id 模块自动装配（37 号修订版——适配与治理层收口）。
- *
- * <p><b>装配链</b>：scorpio.id.enabled 缺省 true → CosIdRuntime（cosid.*
- * 原生配置驱动——CosId 自己的 autoconfigure 装配，本类只做 ObjectProvider
- * 消费）→ DynamicSegmentRegistry（RangeStore 可达时装配——需 cosid-store-jdbc
- * 的 DataSource 配置就绪）→ ScorpioIdService 门面（引擎缺席 S-Degrade
- * 进程内兜底）→ MP 桥（mybatis 在场 + mybatis-bridge-enabled 时接管
- * ASSIGN_ID）→ 自知。</p>
- *
- * <p><b>配置分工</b>（D4 修正）：引擎配置（stores/machine/generators）归
- * cosid.* 原生前缀；本类只治理 scorpio 特有项（桥开关/注册表容量/格式化
- * 缺省）。</p>
+ * 发号（雪花/号段）自动装配。
  *
  * @author lvpb
  */

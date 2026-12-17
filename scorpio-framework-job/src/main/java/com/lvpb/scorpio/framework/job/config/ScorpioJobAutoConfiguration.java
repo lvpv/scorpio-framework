@@ -36,7 +36,7 @@ import org.springframework.context.annotation.Configuration;
 import java.util.Map;
 
 /**
- * job 自动装配。默认 memory；jdbc 显式。不注册 @Primary SchedulerFactoryBean。
+ * 任务调度（Quartz 薄壳）自动装配。
  *
  * @author lvpb
  */

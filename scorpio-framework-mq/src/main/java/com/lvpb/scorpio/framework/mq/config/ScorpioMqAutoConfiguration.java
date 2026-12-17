@@ -43,30 +43,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * mq 模块自动装配（27 号规格——批 5 装配收口）
- *
- * <p><b>对外 SPI 清单</b>（§5.2 归属声明）：</p>
- * <ul>
- *   <li>{@code OutboxStore}（<b>纯 SPI</b>——B-5 删除官方 mybatis 实现，能力中心提供
- *       官方实现；业务可 Bean 覆盖换存储）</li>
- *   <li>{@code EventTransport}（<b>S-Default</b>——local 缺省/redis/rocketmq
- *       三实现按配置路由；业务 Bean 覆盖最高优先——rabbitmq/kafka 扩展姿势）</li>
- *   <li>{@code EventBroadcaster}（<b>S-Default</b>——Redisson 在场注册 RTopic
- *       广播；缺席无 Bean→EventBus 本地降级一发）</li>
- * </ul>
- *
- * <p>profile=reliable 必须同时有 Store 和调度器，否则启动失败。
- * local 不装配调度器。可靠档拒绝 transport 不是 local。event-packages 空则不扫描，
- * 另收集全部 {@link EventTypeContributor}。</p>
- *
- * <p><b>装配顺序</b>（backlog 清理实证修正）：{@code after = RedissonAutoConfigurationV4}——
- * SB4 注册面是 V4 版本分派装配类（裸类 RedissonAutoConfiguration 仅 SB2 形态注册，
- * 指向它=空靶无效）；嵌套配置的方法级 {@code @ConditionalOnBean(RedissonClient)} 依赖
- * V4 先处理完。after 的类字面量以字符串入注解字节码，cache/redisson 缺席部署安全
- * 跳过（官方 optional 模式）。</p>
- *
- * <p><b>外层类零 rocketmq 类字面量</b>（tenant 实测教训免疫）：三方实现全
- * 嵌套条件装配隔离（redisson 仅 after 声明与嵌套类引用——外层类体零调用）。</p>
+ * 消息总线与可靠投递（Outbox）自动装配。
  *
  * @author lvpb
  */

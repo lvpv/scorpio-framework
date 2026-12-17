@@ -26,18 +26,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * expression 模块自动装配（35 号 Q5/Q6 装配收口）。
- *
- * <p><b>装配链</b>：enabled 缺省 true → 基础面（引擎/校验器/缓存/
- * 组装器/执行器/单表达式入口）无条件 → 函数注册表（内置 ~25 显式 +
- * SPI Bean 收集，<b>装配期锁定运行期禁改</b>——函数注册变化=重启级
- * 事件）→ 自知日志（沙箱形态/函数三层计数/LRU 容量）。<b>无 S3 防线
- * 场景</b>（零表零依赖——沙箱配置错误启动期 fail-fast 即防线）。</p>
- *
- * <p><b>SPI 函数转 Aviator 注册</b>（Q5 三层之第三层）：业务
- * FormulaFunctionProvider 的 definitions 经 AbstractFunction 桥注册到
- * 沙箱实例（namespace.function 调用名）；同 code 撞车启动期
- * fail-fast。</p>
+ * 沙箱表达式引擎与公式执行自动装配。
  *
  * @author lvpb
  */

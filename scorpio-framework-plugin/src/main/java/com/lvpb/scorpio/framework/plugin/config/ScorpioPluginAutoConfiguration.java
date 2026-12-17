@@ -21,7 +21,9 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * 协议层装配。{@code enabled} 不为 true 时本配置不生效。宿主在 plugin-runtime，且 {@code host-enabled} 缺省 false。
+ * 插件协议（描述符/签名/特性门）自动装配。
+ *
+ * @author lvpb
  */
 @Slf4j
 @AutoConfiguration

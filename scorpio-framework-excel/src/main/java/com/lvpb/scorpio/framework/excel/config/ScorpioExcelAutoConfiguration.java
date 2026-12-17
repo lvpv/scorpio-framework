@@ -33,8 +33,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * excel 自动装配。缺省 profile=sync：门面、模板、校验，无线程池、无轮询、无 TaskStore。
- * profile=task 追加任务链，并要求 TaskStore 与可写产物的文件通道。
+ * Excel 同步/任务档导入导出自动装配。
  *
  * @author lvpb
  */

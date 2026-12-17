@@ -31,25 +31,7 @@ import org.springframework.context.annotation.Configuration;
 import java.util.List;
 
 /**
- * log 模块自动装配（39 号 Q7——Store 缺席防线+三段条件装配+自知五维）。
- *
- * <p><b>模块总开关</b>（P0-2 修复补齐）：类级 scorpio.log.enabled 缺省 true
- * ——与三段子开关（operation/login/security）形成两层结构，模块级 opt-out
- * 可达（能力按独立开关分档宪法）。</p>
- *
- * <p><b>Store 缺席防线</b>（S-Degrade / FD-1）：核心件仍
- * {@code @ConditionalOnBean(LogStore)}；无业务 Store 时由
- * {@link Slf4jLogStoreAutoConfiguration} 先装 {@code Slf4jLogStore}
- * （结构化日志降级 + WARN，不落库、不炸启动）。业务/system 官方
- * MyBatis Store 用 {@code @ConditionalOnMissingBean} 覆盖降级实现。</p>
- *
- * <p><b>三段条件装配</b>：切面随 operation.enabled / 监听器随 login.enabled
- * + auth 在场（@ConditionalOnClass）/ LogService 随 security.enabled——
- * 开关是启动期装配决策（改配置需重启），缺省全开零负担起步。</p>
- *
- * <p><b>RELIABLE 装配</b>：只有 mq 可靠档打开（{@code scorpio.mq.profile=reliable}）
- * 才登记 ReliableDelivery。mq 缺省 local 时，日志 RELIABLE 降级 ASYNC，
- * 避免每次操作日志把业务请求打成 10000005001。</p>
+ * 操作/登录/安全日志采集与投递自动装配。
  *
  * @author lvpb
  */

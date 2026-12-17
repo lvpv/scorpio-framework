@@ -28,16 +28,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * open 模块自动装配（28 号规格——批 5 装配收口）
- *
- * <p><b>对外 SPI 清单</b>（§5.2 归属声明）：{@code OpenApiPolicyStore}
- * （S-Degrade——业务开放平台实现=动态治理全开，缺失=纯静态形态渐进式）。</p>
- *
- * <p><b>启动防线</b>：登记的开放路由里只要有验签、限流或幂等，Redis 缺席即
- * {@code OPEN_REDIS_REQUIRED}。全部为 sign=false 且 rateLimit=false 且 idempotent=false
- * 时允许无 Redis。mq 缺席时审计降级日志；策略行非法 fail-fast。</p>
- *
- * <p><b>零端点纪律</b>（第三次执行）：两管理门面归 open，REST 归 system 封装。</p>
+ * 开放 API 签名校验与编排自动装配。
  *
  * @author lvpb
  */

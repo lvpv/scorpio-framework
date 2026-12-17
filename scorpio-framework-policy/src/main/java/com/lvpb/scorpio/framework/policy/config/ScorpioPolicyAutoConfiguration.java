@@ -21,31 +21,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 
 /**
- * policy 模块自动装配（26 号规格——批 4 装配收口）
- *
- * <p><b>本模块对外 SPI 清单</b>（§5.2 归属声明）：</p>
- * <ul>
- *   <li>{@code PolicyStore}（<b>S-Degrade</b>——策略覆盖行数据源 SPI，表结构归
- *       业务 system 模块实现；无默认实现、无 DB 部署不注册——缺失=DB 零覆盖行
- *       合法态全接口默认，常态非故障不 WARN）</li>
- * </ul>
- * <p>其余公开面为 API 非 SPI：{@code RequestPolicyContext.getPolicy}（五模块消费方
- * 共读入口——null-tolerant）/ {@code PolicySnapshot.refresh}（管理端变更接线）/
- * {@code PolicyOverrideValidator.validate}（Store 实现写入端校验）/
- * {@code PolicyOverride}（Store 实现行映射载体，紧凑构造器 null 编码归一）。
- * 全部 Bean 可让渡（@ConditionalOnMissingBean）。</p>
- *
- * <p><b>装配内容</b>：解析器 → 快照 → 刷新广播（条件装配）→ PolicyFilter
- * （web 环境）。</p>
- *
- * <p><b>底座纪律</b>（外层类零 Redisson 类字面量——tenant 实测教训"缺类场景
- * .class 引用直接 TypeNotPresentException 炸启动"免疫）：广播实现经嵌套
- * {@link BroadcastConfiguration} 条件装配（Redisson 类在场才加载）；Redisson
- * Bean 缺席（类在场但未装配）降级 {@link PolicyRefreshBroadcaster#NO_OP}
- * 单实例模式——装配不炸启动。</p>
- *
- * <p><b>启动自知</b>：严格初始加载（非法覆盖行 fail-fast 拒启动）→ 定时校准
- * 启动 → Store/广播/校准/默认五维全量明示。</p>
+ * 接口策略解析与快照自动装配。
  *
  * @author lvpb
  */

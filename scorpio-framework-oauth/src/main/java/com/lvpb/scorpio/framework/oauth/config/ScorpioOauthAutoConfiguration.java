@@ -45,10 +45,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 
 /**
- * OAuth 装配。客户端由业务 {@code SaOAuth2DataLoader} 提供。
- *
- * <p>password / sms_code / qr_code / social / refresh_token / device（RFC URN）注册为 GrantTypeHandler，
- * 统一 {@code /oauth2/token}。OIDC / PKCE / introspect / discovery / JWKS / private_key_jwt 由本模块增强。</p>
+ * OAuth2/OIDC 授权服务器自动装配。
  *
  * @author lvpb
  * @since 2026-12-07

@@ -26,19 +26,7 @@ import org.springframework.context.annotation.Bean;
 import java.util.List;
 
 /**
- * datapermission 模块自动装配（19 号规格）
- *
- * <p><b>装配形态</b>：模块提供 MP 官方 {@code DataPermissionInterceptor} Bean
- * （{@code @ConditionalOnMissingBean} 业务可定制）——由 mybatis 编排的预留位经
- * ObjectProvider 收集挂载（19 号 Q7 裁决序：tenant → datapermission → 分页）。
- * 依赖 mybatis（编译）而非 mybatis 依赖本模块——单向边界。</p>
- *
- * <p><b>S-Fail 红线</b>（启动校验）：模块启用但四必需 SPI 任一缺失 → 启动失败
- * （DatapermissionReason.SPI_PROVIDER_REQUIRED——06 号三策略之 S-Fail）。
- * 自定义码 Provider（100+）为可选集合——空集合合法（无自定义码业务零成本）。</p>
- *
- * <p><b>Q3-B 通道</b>：@IgnoreDataScope 切面装配（aspectjweaver 在场才生效——
- * 无 AOP 环境注解退化为无害标记，与 tenant @IgnoreTenant 同哲学）。</p>
+ * 行级数据权限拦截与范围装配。
  *
  * @author lvpb
  */

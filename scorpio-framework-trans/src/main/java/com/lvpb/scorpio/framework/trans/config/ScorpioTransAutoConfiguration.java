@@ -32,7 +32,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import java.util.List;
 
 /**
- * trans 自动装配。cache、crypto、excel 都是可选桥，主类不引用它们的类型。
+ * 只读展示翻译自动装配。
  *
  * @author lvpb
  */

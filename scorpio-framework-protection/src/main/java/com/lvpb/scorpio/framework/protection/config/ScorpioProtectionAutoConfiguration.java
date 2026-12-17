@@ -18,21 +18,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 
 /**
- * protection 模块自动装配（25 号规格——批 1 骨架形态）
- *
- * <p><b>批 1 职责</b>：Properties 绑定 + key 共享内核 + Redisson 底座在场
- * 校验 + 启动自知雏形。五域 Bean（幂等三策略/限流/锁/签名）随批 2~5 逐批入册，
- * 本类只增不改。</p>
- *
- * <p><b>底座纪律</b>：Redisson 经 cache 在场（ObjectProvider 可空）——缺席时
- * 各域按 25 号 Q8 fail 矩阵执行（签名/限流 fail-closed 拒绝、锁降级本地、
- * Token 层拒绝）；无 cache 部署（06 号"无并发防护且无验签需求可不引"）装配
- * 不炸启动。</p>
- *
- * <p><b>鉴权语义注记</b>（22 号分界）：Token 端点需登录用户（globalCheck 全局
- * 模式下自然被 sa-token 拦截——登录用户才能取 Token 是正确语义）；匿名场景
- * 的开放接口幂等归 openapi(010) 将来的 Idempotency-Key 语义——两套幂等面向
- * 不同受众。</p>
+ * 幂等/限流/签名/互斥等防护自动装配。
  *
  * @author lvpb
  */

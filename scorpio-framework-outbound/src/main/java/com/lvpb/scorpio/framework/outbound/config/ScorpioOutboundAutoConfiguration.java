@@ -43,11 +43,7 @@ import java.util.HashSet;
 import java.util.List;
 
 /**
- * outbound 自动装配。
- *
- * <p>profile=strict（缺省）或 platform 时，yml rules 或 {@link OutboundWhitelistStore}
- * 至少要有一个，否则 {@link #afterSingletonsInstantiated()} 失败。profile=public
- * 不需要策略源。熔断管理器缺席时护栏按本地放行。FPC1 解密失败不再按明文放行。</p>
+ * 出站 HTTP 安全策略与调用自动装配。
  *
  * @author lvpb
  */
