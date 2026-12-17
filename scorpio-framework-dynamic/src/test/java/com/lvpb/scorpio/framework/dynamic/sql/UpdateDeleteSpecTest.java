@@ -37,4 +37,17 @@ class UpdateDeleteSpecTest {
         assertThat(compiled.sql()).isEqualTo("DELETE FROM \"user_form\" WHERE \"id\" = ?");
         assertThat(compiled.params()).containsExactly(9L);
     }
+
+    @Test
+    void mysqlBackticks() {
+        UpdateSpec.Compiled update = UpdateSpec.table("user_form")
+                .mysql()
+                .set("title", "n")
+                .eq("id", 1L)
+                .compile();
+        assertThat(update.sql()).isEqualTo("UPDATE `user_form` SET `title` = ? WHERE `id` = ?");
+
+        DeleteSpec.Compiled delete = DeleteSpec.from("user_form").mysql().eq("id", 9L).compile();
+        assertThat(delete.sql()).isEqualTo("DELETE FROM `user_form` WHERE `id` = ?");
+    }
 }

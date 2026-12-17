@@ -11,13 +11,14 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 参数化 INSERT（动态表写路径首刀——禁止原始列名/SQL 片段）。
+ * 参数化 INSERT（动态表写路径——禁止原始列名/SQL 片段）。
  *
  * @author lvpb
  */
 public final class InsertSpec {
 
     private final @NonNull SafeIdentifier table;
+    private char quote = '"';
     private final @NonNull Map<SafeIdentifier, Object> values = new LinkedHashMap<>();
 
     private InsertSpec(@NonNull SafeIdentifier table) {
@@ -30,6 +31,15 @@ public final class InsertSpec {
 
     public static @NonNull InsertSpec into(@NonNull String table) {
         return into(SafeIdentifier.of(table));
+    }
+
+    public @NonNull InsertSpec mysql() {
+        return quote('`');
+    }
+
+    public @NonNull InsertSpec quote(char quoteChar) {
+        this.quote = quoteChar;
+        return this;
     }
 
     public @NonNull InsertSpec set(@NonNull String column, @Nullable Object value) {
@@ -45,11 +55,11 @@ public final class InsertSpec {
         List<String> placeholders = new ArrayList<>(values.size());
         List<Object> params = new ArrayList<>(values.size());
         for (Map.Entry<SafeIdentifier, Object> entry : values.entrySet()) {
-            cols.add(entry.getKey().quoted());
+            cols.add(entry.getKey().quoted(quote));
             placeholders.add("?");
             params.add(entry.getValue());
         }
-        String sql = "INSERT INTO " + table.quoted()
+        String sql = "INSERT INTO " + table.quoted(quote)
                 + " (" + String.join(", ", cols) + ") VALUES ("
                 + String.join(", ", placeholders) + ")";
         return new Compiled(sql, List.copyOf(params));

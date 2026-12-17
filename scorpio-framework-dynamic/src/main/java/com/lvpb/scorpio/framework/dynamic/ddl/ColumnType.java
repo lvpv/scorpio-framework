@@ -10,5 +10,8 @@ public enum ColumnType {
     TEXT,
     DECIMAL,
     BOOLEAN,
-    TIMESTAMP
+    /** ANSI TIMESTAMP；MySQL 映射为 DATETIME(3)。 */
+    TIMESTAMP,
+    /** 显式日期时间；MySQL 为 DATETIME(3)，ANSI 为 TIMESTAMP。 */
+    DATETIME
 }

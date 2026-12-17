@@ -13,16 +13,18 @@ import org.jspecify.annotations.Nullable;
  * 参数化查询规格（19 §4.1：SELECT + WHERE + ORDER + LIMIT）。
  *
  * <p>禁止原始 SQL 片段；过滤值一律 {@code ?} 占位。租户 / 数据权限 / 逻辑删除谓词
- * 由 {@link IsolationPredicates} 或 {@link #andRawPredicate(String, Object...)} 注入。</p>
+ * 由 {@link IsolationPredicates} 或 {@link #andRawPredicate(String, Object...)} 注入。
+ * 缺省 ANSI 双引号；{@link #mysql()} 切反引号。</p>
  *
  * @author lvpb
  */
 public final class QuerySpec {
 
     private final @NonNull SafeIdentifier table;
+    private char quote = '"';
     private final @NonNull List<SafeIdentifier> columns = new ArrayList<>();
     private final @NonNull WhereBuilder where = new WhereBuilder();
-    private final @NonNull List<String> orderParts = new ArrayList<>();
+    private final @NonNull List<OrderPart> orderParts = new ArrayList<>();
     private @Nullable Integer limit;
     private @Nullable Integer offset;
 
@@ -36,6 +38,18 @@ public final class QuerySpec {
 
     public static @NonNull QuerySpec from(@NonNull String table) {
         return from(SafeIdentifier.of(table));
+    }
+
+    /**
+     * MySQL 反引号。
+     */
+    public @NonNull QuerySpec mysql() {
+        return quote('`');
+    }
+
+    public @NonNull QuerySpec quote(char quoteChar) {
+        this.quote = quoteChar;
+        return this;
     }
 
     public @NonNull QuerySpec select(@NonNull String... columnNames) {
@@ -92,7 +106,7 @@ public final class QuerySpec {
     }
 
     public @NonNull QuerySpec orderBy(@NonNull String column, boolean ascending) {
-        orderParts.add(SafeIdentifier.of(column).quoted() + (ascending ? " ASC" : " DESC"));
+        orderParts.add(new OrderPart(SafeIdentifier.of(column), ascending));
         return this;
     }
 
@@ -125,12 +139,19 @@ public final class QuerySpec {
             if (i > 0) {
                 sql.append(", ");
             }
-            sql.append(columns.get(i).quoted());
+            sql.append(columns.get(i).quoted(quote));
         }
-        sql.append(" FROM ").append(table.quoted());
-        where.appendTo(sql, bound);
+        sql.append(" FROM ").append(table.quoted(quote));
+        where.appendTo(sql, bound, quote);
         if (!orderParts.isEmpty()) {
-            sql.append(" ORDER BY ").append(String.join(", ", orderParts));
+            sql.append(" ORDER BY ");
+            for (int i = 0; i < orderParts.size(); i++) {
+                if (i > 0) {
+                    sql.append(", ");
+                }
+                OrderPart part = orderParts.get(i);
+                sql.append(part.column().quoted(quote)).append(part.ascending() ? " ASC" : " DESC");
+            }
         }
         if (limit != null) {
             sql.append(" LIMIT ?");
@@ -150,5 +171,8 @@ public final class QuerySpec {
      * @param params 按序参数
      */
     public record Compiled(@NonNull String sql, @NonNull List<Object> params) {
+    }
+
+    private record OrderPart(@NonNull SafeIdentifier column, boolean ascending) {
     }
 }
