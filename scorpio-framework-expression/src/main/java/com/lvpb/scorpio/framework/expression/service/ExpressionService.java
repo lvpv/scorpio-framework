@@ -11,15 +11,17 @@ import com.lvpb.scorpio.framework.expression.engine.SandboxedAviatorEngine;
 
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 
 /**
- * 单表达式求值入口（35 号 Q8 四件套之④——临时公式/无依赖场景不经 FormulaSet）。
+ * 单表达式求值入口（临时公式/无依赖场景不经 FormulaSet）。
  *
- * <p><b>双入口同校验</b>（Q2）：文本与 AST 走同一编译产物链+同一三重
+ * <p><b>双入口同校验</b>：文本与 AST 走同一编译产物链+同一三重
  * 校验——不因入口不同而双标。AST 入口先经 {@link AstToAviatorCompiler}
  * 翻译为文本后与文本入口合流。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class ExpressionService {
 
@@ -88,7 +90,7 @@ public class ExpressionService {
         String cacheKey = CompileCache.keyOf(text, functionSetVersion,
                 scope.fingerprint(), configFingerprint());
         Expression cached = compileCache.get(cacheKey);
-        if ((cached) != null) {
+        if (Objects.nonNull(cached)) {
             return cached;
         }
         Expression expression = engine.compile(text);

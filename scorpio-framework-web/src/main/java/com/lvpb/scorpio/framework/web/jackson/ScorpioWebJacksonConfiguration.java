@@ -18,21 +18,16 @@ import tools.jackson.databind.ext.javatime.ser.LocalDateTimeSerializer;
 import tools.jackson.databind.module.SimpleModule;
 
 /**
- * HTTP 通道序列化行为配置（Q-W05；Long 阈值仅本通道，2026-12-04 与 JsonUtils 分治）。
+ * HTTP 消息转换器的 Jackson 行为。Long 超出 JS 安全整数时转字符串，只作用于本通道。
  *
- * <p>SB 4 / Jackson 3：扩展点为 {@link JsonMapperBuilderCustomizer}。</p>
+ * <p>Long、long、BigInteger 走 {@link BigNumberSerializer}；LocalDateTime 使用
+ * {@link CommonConstants#DATE_TIME_PATTERN}；BigDecimal 使用 {@code toPlainString}。
+ * 过滤器里手写响应体若要同一规则，使用本通道的 ObjectMapper，不要用 core {@code JsonUtils}。</p>
  *
- * <ul>
- *   <li>Long/long/BigInteger → {@link BigNumberSerializer}（JS 安全域）</li>
- *   <li>LocalDateTime → {@code yyyy-MM-dd HH:mm:ss}（{@link CommonConstants#DATE_TIME_PATTERN}）</li>
- *   <li>BigDecimal → String（toPlainString）</li>
- * </ul>
- *
- * <p>Filter 手写响应体若需同策略，应使用本通道 ObjectMapper，勿依赖 core JsonUtils。</p>
- *
- * <p>由 {@code ScorpioWebAutoConfiguration} {@code @Import}；随 {@code scorpio.web.enabled} 启停。</p>
+ * <p>由 {@code ScorpioWebAutoConfiguration} 导入，随 {@code scorpio.web.enabled} 启停。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Configuration
 public class ScorpioWebJacksonConfiguration {
@@ -73,6 +68,13 @@ public class ScorpioWebJacksonConfiguration {
         /** 无状态单例 */
         static final BigDecimalToStringSerializer INSTANCE = new BigDecimalToStringSerializer();
 
+        /**
+         * 用 {@code toPlainString} 写出，避免科学计数法。
+         *
+         * @param value     数值
+         * @param generator JSON 写出器
+         * @param context   序列化上下文
+         */
         @Override
         public void serialize(@NonNull BigDecimal value, @NonNull JsonGenerator generator,
                 @NonNull SerializationContext context) {

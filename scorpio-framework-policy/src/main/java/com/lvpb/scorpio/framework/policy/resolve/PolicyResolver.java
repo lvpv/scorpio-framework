@@ -8,30 +8,32 @@ import com.lvpb.scorpio.framework.policy.model.ResolvedPolicy;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.util.AntPathMatcher;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
- * 策略解析器（26 号 Q3——核心解析：默认值 → Ant 匹配 → 字段级 INHERIT 合并 → 溯源）
+ * 策略解析器（核心解析：默认值 → Ant 匹配 → 字段级 INHERIT 合并 → 溯源）
  *
- * <p><b>匹配策略</b>（Q4——简化，不建 forge O(段²) 打分坑⑭）：单趟 O(n) 四档
+ * <p><b>匹配策略</b>：单趟 O(n) 四档
  * 确定性排序——精确路径+精确方法 &gt; 精确路径+ALL &gt; 通配路径+精确方法 &gt;
  * 通配路径+ALL（同档按 Store 返回序首行胜）。方法匹配特判 {@code ALL}
- * （修 forge 坑①——字面 equalsIgnoreCase 的 "ALL" 永不匹配）；档位排序消除
+ * （字面 equalsIgnoreCase 的 "ALL" 永不匹配）；档位排序消除
  * "同路径多行时结果随 Store 返回序漂移"的隐性歧义（实现期评审修正）。</p>
  *
- * <p><b>字段级 INHERIT 合并</b>（Q2——修 forge 缓存策略"改一个 TTL 全填 8 字段"
- * 坑）：覆盖行存在但某维度 INHERIT → 该维度走默认（DataAuditPolicyService
- * 三段式合并样板——forge 唯一做对的域）。</p>
+ * <p><b>字段级 INHERIT 合并</b>：覆盖行存在但某维度 INHERIT → 该维度走默认（DataAuditPolicyService
+ * 三段式合并样板）。</p>
  *
  * <p><b>溯源</b>（LoginCaptchaPolicy 可解释性精华）：每维度携带
  * DEFAULT/OVERRIDE 来源——管理端可回答"这个接口为什么匿名"。</p>
  *
- * <p><b>QPS 语义</b>（Q5——表值优先于注解）：QPS 仅随覆盖行生效（rateLimit=ENABLE
+ * <p><b>QPS 语义</b>（表值优先于注解）：QPS 仅随覆盖行生效（rateLimit=ENABLE
  * 行携带的值）；维度走默认时 QPS 为 null——protection 消费方回落自有注解默认。
- * 桶键不含 QPS（forge 坑⑨——改 QPS 即重置桶免疫）。</p>
+ * 桶键不含 QPS（改 QPS 即重置桶免疫）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class PolicyResolver {
 
@@ -87,7 +89,7 @@ public class PolicyResolver {
     public ResolvedPolicy resolve(String normalizedUri, String method,
                                   List<PolicyOverride> overrides) {
         PolicyOverride matched = findBestMatch(normalizedUri, method, overrides);
-        if (matched == null) {
+        if (Objects.isNull(matched)) {
             return defaultPolicy(normalizedUri);
         }
         return mergePolicy(normalizedUri, matched);
@@ -98,7 +100,7 @@ public class PolicyResolver {
         PolicyOverride best = null;
         int bestRank = RANK_NO_MATCH;
         for (PolicyOverride override : overrides) {
-            if (override == null) {
+            if (Objects.isNull(override)) {
                 // 防御 Store 返回集含 null 元素（fail-safe 跳过——启动校验外的兜底）
                 continue;
             }
@@ -131,7 +133,7 @@ public class PolicyResolver {
     }
 
     private boolean isAllMethod(@Nullable String overrideMethod) {
-        if ((overrideMethod == null || overrideMethod.isBlank())) {
+        if (!StringUtils.hasText(overrideMethod)) {
             return true;
         }
         return PolicyConstants.METHOD_ALL.equalsIgnoreCase(overrideMethod);
@@ -159,7 +161,7 @@ public class PolicyResolver {
         boolean tenant = resolveDimension(matched.tenant(), defaults.isTenant());
         boolean rateLimit = resolveDimension(matched.rateLimit(), defaults.isRateLimit());
         // QPS 仅随覆盖行来源生效：rateLimit=ENABLE 的行携带 QPS；INHERIT 走默认时
-        // 置 null——protection 消费方回落自有默认（Q5 表值优先、坑⑨桶键不含 QPS）
+        // 置 null——protection 消费方回落自有默认
         Integer qps = matched.rateLimit() == PolicyState.ENABLE ? matched.rateLimitQps() : null;
         Integer burst = matched.rateLimit() == PolicyState.ENABLE ? matched.rateLimitBurst() : null;
         return new ResolvedPolicy(

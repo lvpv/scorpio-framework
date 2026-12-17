@@ -29,6 +29,7 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -36,6 +37,7 @@ import java.util.concurrent.Executors;
  * Excel 同步/任务档导入导出自动装配。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 @AutoConfiguration(afterName = {
@@ -108,6 +110,9 @@ public class ScorpioExcelAutoConfiguration implements SmartInitializingSingleton
                 new ExcelTemplateGenerator(dict));
     }
 
+    /**
+     * 全部单例就绪后执行启动检查。
+     */
     @Override
     public void afterSingletonsInstantiated() {
         if (ExcelProfileSupport.isTask(properties.getProfile())) {
@@ -142,36 +147,47 @@ public class ScorpioExcelAutoConfiguration implements SmartInitializingSingleton
         poller.start();
     }
 
+    /**
+     * 按生命周期停止。
+     */
     @Override
     public void stop() {
         Thread poller = this.pollerThread;
-        if (poller != null) {
+        if (Objects.nonNull(poller)) {
             poller.interrupt();
             this.pollerThread = null;
             log.info("[scorpio][excel] 任务轮询线程已中断");
         }
     }
 
+    /**
+     * 按生命周期启动。
+     */
     @Override
     public void start() {
         // 轮询在单例就绪后启动
     }
 
+    /**
+     * 当前是否处于运行中。
+     *
+     * @return 是否满足
+     */
     @Override
     public boolean isRunning() {
-        return this.pollerThread != null;
+        return Objects.nonNull(this.pollerThread);
     }
 
     private void logSelfAwareness() {
         ExcelTaskStore store = applicationContext.getBeanProvider(ExcelTaskStore.class).getIfAvailable();
         ExcelFileChannel channel = applicationContext.getBeanProvider(ExcelFileChannel.class).getIfAvailable();
         ExcelSpiRegistry registry = applicationContext.getBean(ExcelSpiRegistry.class);
-        boolean dict = applicationContext.getBeanProvider(ExcelDictProvider.class).getIfAvailable() != null;
-        boolean masker = applicationContext.getBeanProvider(ExcelMasker.class).getIfAvailable() != null;
+        boolean dict = Objects.nonNull(applicationContext.getBeanProvider(ExcelDictProvider.class).getIfAvailable());
+        boolean masker = Objects.nonNull(applicationContext.getBeanProvider(ExcelMasker.class).getIfAvailable());
         log.info("[scorpio] excel 已装配（profile={} | taskStore={} | channel={} | 数据源={} | 处理器={} | 字典={} | 脱敏={}）",
                 ExcelProfileSupport.normalizeProfile(properties.getProfile()),
-                store == null ? "无" : store.getClass().getSimpleName(),
-                channel != null && channel.supportsTaskArtifacts()
+                Objects.isNull(store) ? "无" : store.getClass().getSimpleName(),
+                Objects.nonNull(channel) && channel.supportsTaskArtifacts()
                         ? channel.getClass().getSimpleName() : "sync-only",
                 registry.dataSourceCount(), registry.handlerCount(),
                 dict ? "已注册" : "无",
@@ -180,6 +196,9 @@ public class ScorpioExcelAutoConfiguration implements SmartInitializingSingleton
 
     /**
      * task 档才装配的线程池、内存 Store、执行器与轮询配套服务。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Slf4j
     @Configuration(proxyBeanMethods = false)

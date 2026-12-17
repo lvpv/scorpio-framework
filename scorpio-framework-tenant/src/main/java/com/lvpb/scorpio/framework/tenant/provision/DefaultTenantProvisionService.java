@@ -25,15 +25,15 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 
 /**
- * 租户开通门面默认实现（16 号规格 Q-T05④/Q-T07）
+ * {@link TenantProvisionService} 的默认实现。
  *
- * <p><b>开通链四步内置编排</b>（DATABASE 分支——datasource optional 的
- * ObjectProvider 懒取，缺失时 10020050103 指引补引）：建库 SQL（方言域）→
- * Registrar 注册（白名单同一闸）→ 显式迁移（Q-D06 注册≠迁移）→ 事件发布。</p>
+ * <p>DATABASE 模式依次建库、注册数据源、显式迁移、发布事件。
+ * 注册数据源不会自动执行迁移。未引入 datasource 时开通失败并提示补齐依赖。</p>
  *
- * <p><b>不自动删库</b>（Q-T07②）：delete 只发事件，归档/清理由订阅者决定。</p>
+ * <p>删除只发布事件，不删除数据库。归档和清理由订阅者决定。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class DefaultTenantProvisionService implements TenantProvisionService {
 
@@ -87,6 +87,8 @@ public class DefaultTenantProvisionService implements TenantProvisionService {
 
     /**
      * 开通：按模式分支（DATABASE→建库/注册/迁移；FIELD→零操作）→ 发事件。
+     *
+     * @param tenantInfo 租户信息
      */
     @Override
     public void provision(@NonNull TenantInfo tenantInfo) {
@@ -99,7 +101,9 @@ public class DefaultTenantProvisionService implements TenantProvisionService {
     }
 
     /**
-     * 禁用：发事件（status 持久化归业务——模式变更 SOP 第①步的原子窗口）。
+     * 禁用：发布事件。状态由业务持久化；Filter 读到禁用后拒绝访问。
+     *
+     * @param tenantId 租户标识
      */
     @Override
     public void disable(@NonNull Long tenantId) {
@@ -107,7 +111,9 @@ public class DefaultTenantProvisionService implements TenantProvisionService {
     }
 
     /**
-     * 启用：发事件（SOP 第⑥步——窗口关闭）。
+     * 启用：发布事件，结束禁用窗口。
+     *
+     * @param tenantId 租户标识
      */
     @Override
     public void enable(@NonNull Long tenantId) {
@@ -115,7 +121,9 @@ public class DefaultTenantProvisionService implements TenantProvisionService {
     }
 
     /**
-     * 删除：发事件——不删库（Q-T07② fail-safe）。
+     * 删除：发布事件，不删除数据库。
+     *
+     * @param tenantId 租户标识
      */
     @Override
     public void delete(@NonNull Long tenantId) {
@@ -123,24 +131,24 @@ public class DefaultTenantProvisionService implements TenantProvisionService {
     }
 
     /**
-     * DATABASE 分支内置编排：建库 → 注册 → 显式迁移（Q-T05④）。
+     * DATABASE 模式：建库、注册数据源，再显式迁移。
      *
      * @param tenantId 租户 ID
      */
     private void provisionDatabase(Long tenantId) {
         DynamicDataSourceManager manager = dataSourceManagerProvider.getIfAvailable();
-        if (manager == null) {
+        if (Objects.isNull(manager)) {
             throw new FrameworkException(TenantReason.DATASOURCE_MODULE_REQUIRED);
         }
-        TenantDatasourceConfig config = tenantProvider == null
+        TenantDatasourceConfig config = Objects.isNull(tenantProvider)
                 ? null : tenantProvider.findDatasourceConfig(tenantId);
-        if (config == null) {
+        if (Objects.isNull(config)) {
             throw new FrameworkException(TenantReason.TENANT_PROVIDER_REQUIRED);
         }
         String dsKey = Objects.requireNonNullElse(config.dsKey(), "tenant_" + tenantId);
         manager.addDataSource(dsKey, config.url(), config.username(), config.password(), config.driverClass());
         MultiDsFlywayOrchestrator orchestrator = orchestratorProvider.getIfAvailable();
-        if (orchestrator == null) {
+        if (Objects.isNull(orchestrator)) {
             log.warn("[scorpio] 租户 {} 数据源 {} 已注册，未装配 MultiDsFlywayOrchestrator（引入 flyway-core 并开启 scorpio.datasource.flyway.enabled）——跳过迁移",
                     tenantId, dsKey);
             return;

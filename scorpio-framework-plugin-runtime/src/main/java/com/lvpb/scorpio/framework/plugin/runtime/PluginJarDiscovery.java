@@ -14,12 +14,16 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.stream.Stream;
 
 /**
  * 只从 {@code *.jar} 读取 {@code META-INF/scorpio-plugin.json}。松散 json 不参与发现。
+ *
+ * @author lvpb
+ * @since 2026-12-15
  */
 @Slf4j
 public final class PluginJarDiscovery {
@@ -39,7 +43,7 @@ public final class PluginJarDiscovery {
      * @return 成功读取的插件；坏包跳过并记日志
      */
     public static List<DiscoveredPlugin> scan(Path directory) {
-        if (directory == null || !Files.isDirectory(directory)) {
+        if (Objects.isNull(directory) || !Files.isDirectory(directory)) {
             return List.of();
         }
         List<DiscoveredPlugin> found = new ArrayList<>();
@@ -66,7 +70,7 @@ public final class PluginJarDiscovery {
     public static java.util.Optional<DiscoveredPlugin> read(Path jar) {
         try (JarFile file = new JarFile(jar.toFile())) {
             JarEntry entry = file.getJarEntry(PluginConstants.DESCRIPTOR_PATH);
-            if (entry == null) {
+            if (Objects.isNull(entry)) {
                 log.warn("[scorpio][plugin] jar 缺少 {}: {}", PluginConstants.DESCRIPTOR_PATH, jar.getFileName());
                 return java.util.Optional.empty();
             }

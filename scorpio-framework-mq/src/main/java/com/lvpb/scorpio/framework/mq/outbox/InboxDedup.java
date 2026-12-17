@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
  * 没有 Bean 时框架不自动去重，也不包 {@code @EventListener}。</p>
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 public interface InboxDedup {
 

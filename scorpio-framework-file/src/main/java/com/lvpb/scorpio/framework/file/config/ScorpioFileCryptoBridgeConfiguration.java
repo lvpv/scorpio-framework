@@ -17,6 +17,7 @@ import org.springframework.util.StringUtils;
  * crypto 在场时注册存储密钥解密桥（类型仅出现在本条件配置内）。
  *
  * @author lvpb
+ * @since 2026-12-18
  */
 @AutoConfiguration(beforeName = "com.lvpb.scorpio.framework.file.config.ScorpioFileAutoConfiguration")
 @ConditionalOnClass(VersionedPersistentCryptoService.class)

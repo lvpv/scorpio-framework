@@ -12,12 +12,13 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDateTime;
 
 /**
- * 开放调用审计事件（28 号 Q6——RELIABLE 发布，审计即证据不丢）
+ * 开放调用审计事件（RELIABLE 发布，审计即证据不丢）
  *
  * <p><b>消费者</b>：业务 system 层 @EventListener 落审计表（建表/索引/查询
- * 全归业务）；<b>红线</b>：只含元数据永不含 payload（CONVENTIONS §7）。</p>
+ * 全归业务）；<b>红线</b>：只含元数据永不含 payload。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @EqualsAndHashCode(callSuper = true)
 @Data
@@ -31,6 +32,17 @@ public class OpenApiAuditEvent extends DomainEvent {
     public OpenApiAuditEvent() {
     }
 
+    /**
+     * 创建实例。
+     *
+     * @param appId 应用标识
+     * @param result 结果
+     * @param reason 原因
+     * @param path 路径
+     * @param method 方法
+     * @param latencyMillis 耗时毫秒
+     * @param occurredAt 发生时间点
+     */
     public OpenApiAuditEvent(@Nullable String appId, String result, @Nullable String reason,
                              @Nullable String path, @Nullable String method, long latencyMillis,
                              LocalDateTime occurredAt) {
@@ -79,7 +91,7 @@ public class OpenApiAuditEvent extends DomainEvent {
     private LocalDateTime occurredAt;
 
     /**
-     * 客户端 IP（Q6 承诺字段——完整评审补位）
+     * 客户端 IP（承诺字段——完整补位）
      */
     private String clientIp;
 }

@@ -1,9 +1,10 @@
 package com.lvpb.scorpio.framework.log.constant;
 
 /**
- * log 模块常量（39 号规格——key 空间与协议契约的单一事实源）。
+ * log 模块常量（key 空间与协议契约的单一事实源）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class LogConstants {
 
@@ -13,12 +14,12 @@ public final class LogConstants {
     public static final String CONFIG_PREFIX = "scorpio.log";
 
     /**
-     * 审计上下文的 request attribute 键（请求级作用域——36 号卡 5.9）
+     * 审计上下文的 request attribute 键（请求级作用域——）
      */
     public static final String AUDIT_CONTEXT_ATTRIBUTE = "scorpio.log.auditContext";
 
     /**
-     * Header 无条件黑名单（CONVENTIONS §7 红线——永不记录，注解显式声明也不可越过）
+     * 永不记录的 Header。注解显式声明也不能越过
      */
     public static final String[] FORBIDDEN_HEADERS = {"Authorization", "Cookie", "Set-Cookie"};
 

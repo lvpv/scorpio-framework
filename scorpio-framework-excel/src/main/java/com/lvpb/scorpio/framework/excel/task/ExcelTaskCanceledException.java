@@ -4,6 +4,7 @@ package com.lvpb.scorpio.framework.excel.task;
  * 任务取消信号（段边界检查命中 cancel_flag——编排方抛出终止执行链）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class ExcelTaskCanceledException extends RuntimeException {
 

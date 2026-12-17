@@ -24,6 +24,7 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -34,6 +35,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -43,9 +45,10 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>方法只允许 GET/HEAD/POST/PUT/PATCH/DELETE。DNS 回调的主机名必须与已裁定
  * 目标一致（忽略大小写），并复用校验过的地址。拒绝审计带上目标 host。
- * 本波<b>不自动重试</b>：{@code retryOnConnectionFailure} 关闭，GET/HEAD 也不循环重放。</p>
+ * <b>不自动重试</b>：{@code retryOnConnectionFailure} 关闭，GET 和 HEAD 也不循环重放。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class OkHttpSecureOutboundClient implements SecureOutboundClient {
 
@@ -70,7 +73,7 @@ public class OkHttpSecureOutboundClient implements SecureOutboundClient {
     /**
      * @param properties      配置
      * @param sceneRegistry   场景
-     * @param policyResolver  裁决
+     * @param policyResolver 放行判断
      * @param resilienceGuard 隔离与熔断
      * @param signers         签名器，可空
      * @param secretProvider  密钥，可空
@@ -87,16 +90,22 @@ public class OkHttpSecureOutboundClient implements SecureOutboundClient {
         this.sceneRegistry = sceneRegistry;
         this.policyResolver = policyResolver;
         this.resilienceGuard = resilienceGuard;
-        this.signers = signers == null ? List.of() : signers;
+        this.signers = Objects.isNull(signers) ? List.of() : signers;
         this.secretProvider = secretProvider;
         this.auditPublisher = auditPublisher;
     }
 
+    /**
+     * 返回执行。
+     *
+     * @param request 请求
+     * @return 结果
+     */
     @Override
     public OutboundResponse execute(OutboundRequest request) {
         long startTime = System.currentTimeMillis();
         String scene = request.scene();
-        String method = request.method() == null ? "" : request.method();
+        String method = Objects.isNull(request.method()) ? "" : request.method();
         OutboundUrlNormalizer.NormalizedTarget target = null;
         try {
             sceneRegistry.assertRegistered(scene);
@@ -168,12 +177,12 @@ public class OkHttpSecureOutboundClient implements SecureOutboundClient {
         OkHttpClient base = clientForScene(scene);
         Request.Builder builder = new Request.Builder().url(buildUrl(target, source));
         headers.forEach(builder::header);
-        RequestBody requestBody = body == null
+        RequestBody requestBody = Objects.isNull(body)
                 ? ("GET".equals(method) || "HEAD".equals(method) ? null : RequestBody.create(new byte[0]))
                 : RequestBody.create(body);
         builder.method(method, requestBody);
         OkHttpClient.Builder variant = base.newBuilder().dns(dns);
-        if (requestTimeout != null) {
+        if (Objects.nonNull(requestTimeout)) {
             long effectiveMillis = Math.min(requestTimeout.toMillis(), properties.getCallTimeout().toMillis());
             variant.callTimeout(effectiveMillis, TimeUnit.MILLISECONDS);
         }
@@ -210,7 +219,7 @@ public class OkHttpSecureOutboundClient implements SecureOutboundClient {
     }
 
     private String buildUrl(OutboundUrlNormalizer.NormalizedTarget target, OutboundRequest request) {
-        String path = (target.path() == null || target.path().isBlank() ? "/" : target.path());
+        String path = (!StringUtils.hasText(target.path()) ? "/" : target.path());
         if (!path.startsWith("/")) {
             path = "/" + path;
         }
@@ -223,7 +232,7 @@ public class OkHttpSecureOutboundClient implements SecureOutboundClient {
     }
 
     private static String canonicalMethod(@Nullable String method) {
-        if ((method == null || method.isBlank())) {
+        if ((!StringUtils.hasText(method))) {
             throw new FrameworkException(OutboundReason.OUTBOUND_METHOD_REJECTED);
         }
         String canonical = method.trim().toUpperCase(Locale.ROOT);
@@ -235,11 +244,11 @@ public class OkHttpSecureOutboundClient implements SecureOutboundClient {
 
     private Map<String, String> filterHeaders(@Nullable Map<String, String> customHeaders) {
         Map<String, String> safe = new LinkedHashMap<>();
-        if (customHeaders == null) {
+        if (Objects.isNull(customHeaders)) {
             return safe;
         }
         customHeaders.forEach((name, value) -> {
-            if ((name == null || name.isBlank()) || (value == null || value.isBlank())) {
+            if ((!StringUtils.hasText(name)) || (!StringUtils.hasText(value))) {
                 return;
             }
             if (FORBIDDEN_HEADERS.stream().anyMatch(name::equalsIgnoreCase)) {
@@ -254,7 +263,7 @@ public class OkHttpSecureOutboundClient implements SecureOutboundClient {
     }
 
     private byte @Nullable [] assertBodyWithinLimit(byte @Nullable [] body) {
-        if (body == null) {
+        if (Objects.isNull(body)) {
             return null;
         }
         if (body.length > properties.getMaxRequestBytes()) {
@@ -265,7 +274,7 @@ public class OkHttpSecureOutboundClient implements SecureOutboundClient {
 
     private byte @Nullable [] readWithinLimit(Response response) throws IOException {
         ResponseBody responseBody = response.body();
-        if (responseBody == null) {
+        if (Objects.isNull(responseBody)) {
             return null;
         }
         byte[] bytes;
@@ -286,7 +295,7 @@ public class OkHttpSecureOutboundClient implements SecureOutboundClient {
         for (OutboundRequestSigner signer : signers) {
             if (signer.supports(scene)) {
                 signer.sign(scene, method, target, headers,
-                        body == null ? new byte[0] : body,
+                        Objects.isNull(body) ? new byte[0] : body,
                         secretProvider);
                 return;
             }

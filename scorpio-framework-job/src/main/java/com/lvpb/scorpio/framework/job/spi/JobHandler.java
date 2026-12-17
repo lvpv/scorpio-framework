@@ -1,13 +1,14 @@
 package com.lvpb.scorpio.framework.job.spi;
 
 /**
- * 任务处理器。业务只实现本接口并注册为 Spring Bean（对齐 yudao）。
+ * 任务处理器。业务实现本接口并注册为 Spring Bean。
  *
  * <p>登记名：{@link JobHandlerAnnotation} 非空值 &gt; {@link #code()} 非空 &gt;
  * Spring Bean 名（默认类名首字母小写）。管理端提交任务时引用这个名字，
  * 由管理端 Service 写入台账并登记 Quartz——业务不要自己调调度 API。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface JobHandler {
 

@@ -9,6 +9,9 @@ import org.aspectj.lang.reflect.MethodSignature;
 
 /**
  * Service 门禁。方法注解优先；类注解不重复包住已标注的方法。
+ *
+ * @author lvpb
+ * @since 2026-12-02
  */
 @Aspect
 public class FeatureGateAspect {

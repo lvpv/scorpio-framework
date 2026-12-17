@@ -1,19 +1,19 @@
 package com.lvpb.scorpio.framework.crypto.desensitize;
 
 /**
- * 脱敏参数载体（双通道归一——Q8-Ext 2026-11-02 用户裁决）
+ * 脱敏参数载体（双通道归一）
  *
  * <p><b>双通道</b>：注解（静态，写码定死）与 {@link DesensitizeService}（编程式，
  * 低代码配置驱动）两入口统一收敛为本参数集——单一掩码路径，语义无分叉。</p>
  *
  * <p><b>参数生效规则</b>：</p>
  * <ul>
- *   <li>type 命中注册策略（内置八具名或业务自定义）→ 只走策略，参数集不参与</li>
- *   <li>type=CUSTOM 无同码策略 → prefixKeep/suffixKeep/replaceChar 参数化掩码</li>
- *   <li>type=HIDE_SUFFIX 无同码策略 → hideLast/replaceChar 从尾部起算掩码</li>
- *   <li>enabled=false 或空白值 → 原样返回（最后一道兜底开关）</li>
- * </ul>
+ * <li>type 命中注册策略（内置八具名或业务自定义）→ 只走策略，参数集不参与</li>
+ * <li>type=CUSTOM 无同码策略 → prefixKeep/suffixKeep/replaceChar 参数化掩码</li>
+ * <li>type=HIDE_SUFFIX 无同码策略 → hideLast/replaceChar 从尾部起算掩码</li>
+ * <li>enabled=false 或空白值 → 原样返回（最后一道兜底开关）</li>
  *
+ * </ul>
  * @param type        类型码（非空——DesensitizeConstants 内置十种或业务自定义常量）
  * @param prefixKeep  前置保留长度（CUSTOM 参数化语义）
  * @param suffixKeep  后置保留长度（同上）
@@ -21,6 +21,7 @@ package com.lvpb.scorpio.framework.crypto.desensitize;
  * @param replaceChar 掩码替换字符
  * @param enabled     是否启用（false=原样返回）
  * @author lvpb
+ * @since 2026-11-27
  */
 public record DesensitizeOption(
         String type,

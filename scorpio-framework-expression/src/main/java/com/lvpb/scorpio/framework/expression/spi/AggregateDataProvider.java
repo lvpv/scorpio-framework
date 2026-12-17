@@ -1,13 +1,14 @@
 package com.lvpb.scorpio.framework.expression.spi;
 
 /**
- * 子表聚合 Provider SPI（35 号 Q5——AGGREGATE 公式的数据通道）。
+ * 子表聚合 Provider SPI（AGGREGATE 公式的数据通道）。
  *
  * <p><b>契约条款</b>：同 {@link LookupDataProvider}——数据权限强制/
  * 返回值脱敏/超时行数框架施加。聚合语义按关系定义（主表+子表——
  * 不允许任意表连接）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public interface AggregateDataProvider {
 

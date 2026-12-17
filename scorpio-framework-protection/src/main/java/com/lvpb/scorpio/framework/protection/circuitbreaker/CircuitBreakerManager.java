@@ -7,19 +7,20 @@ import org.redisson.api.RSemaphore;
 import org.redisson.api.RedissonClient;
 
 import java.time.Duration;
+import java.util.Objects;
 
 /**
- * 熔断管理器（29 号 outbound Q9——25 号"五能力"熔断位的补课实现）
+ * 熔断管理器。
  *
  * <p><b>状态机</b>：CLOSED →（连续失败 N 次）→ OPEN →（冷却 T 后）→ HALF_OPEN
  * →（探测成功）→ CLOSED /（再失败）→ OPEN。<b>跨实例态</b>：计数与状态存
- * Redis——多实例共享熔断视图（外部系统挂了所有实例一起开——修 forge 单机
- * 态"各熔各的"问题 4）；Redis 缺席降级本地态（保护自身线程池的底线仍有效）。</p>
+ * Redis——多实例共享熔断视图（外部系统挂了所有实例一起开）；Redis 缺席降级本地态（保护自身线程池的底线仍有效）。</p>
  *
- * <p><b>计数语义</b>（29 号 Q9）：熔断/超时/连接失败计失败；4xx 业务性拒绝不计
+ * <p><b>计数语义</b>：熔断/超时/连接失败计失败；4xx 业务性拒绝不计
  * ——由调用方按结果类型调 record。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 public class CircuitBreakerManager {
@@ -62,14 +63,14 @@ public class CircuitBreakerManager {
      * @return true 放行；false 熔断中
      */
     public boolean tryAcquire(String key) {
-        if (redisson == null) {
+        if (Objects.isNull(redisson)) {
             return localTryAcquire(key);
         }
         String state = redisson.<String>getBucket(STATE_KEY_PREFIX + key).get();
         if (!STATE_OPEN.equals(state)) {
             return true;
         }
-        // P1-33 修复：OPEN 态半开探测——trySetPermits 幂等初始化单许可
+        // 半开探测只放一个许可，重复初始化保持幂等。
         // （首个调用设置成功，探测者 acquire 走后许可归零；后续请求 trySetPermits
         // 返回 false 不动存量 → tryAcquire false 拒绝——半开限流语义成立）。
         // 此前信号量从未初始化，tryAcquire 恒 false：OPEN 期间探测分支是死代码，
@@ -85,14 +86,13 @@ public class CircuitBreakerManager {
      * @param key 熔断键
      */
     public void recordSuccess(String key) {
-        if (redisson == null) {
+        if (Objects.isNull(redisson)) {
             LOCAL_OPEN_UNTIL.remove(key);
             return;
         }
         redisson.getBucket(STATE_KEY_PREFIX + key).set(STATE_CLOSED);
         redisson.getAtomicLong(FAIL_COUNT_KEY_PREFIX + key).set(0);
-        // P1-33 修复：探测结束直接删除信号量（不 release——release 对不存在键
-        // 会凭空创建许可，与 expire(0) 两步间存在毫秒级竞态窗口使 OPEN 态请求被放行）
+        // 探测结束删除信号量。对不存在的键调用 release 会创建许可。
         redisson.getSemaphore(PROBE_PERMIT_KEY_PREFIX + key).delete();
     }
 
@@ -102,7 +102,7 @@ public class CircuitBreakerManager {
      * @param key 熔断键
      */
     public void recordFailure(String key) {
-        if (redisson == null) {
+        if (Objects.isNull(redisson)) {
             localRecordFailure(key);
             return;
         }
@@ -123,7 +123,7 @@ public class CircuitBreakerManager {
 
     private boolean localTryAcquire(String key) {
         Long openUntil = LOCAL_OPEN_UNTIL.get(key);
-        return openUntil == null || System.currentTimeMillis() > openUntil;
+        return Objects.isNull(openUntil) || System.currentTimeMillis() > openUntil;
     }
 
     private void localRecordFailure(String key) {

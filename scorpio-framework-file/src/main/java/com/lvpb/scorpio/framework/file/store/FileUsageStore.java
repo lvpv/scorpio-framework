@@ -6,9 +6,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 空间占用 Store SPI（31 号 Q4-Ext——O(1) 增量维护换 O(1) 查询；B-5-3 削面：纯 SPI，实现归能力中心/业务）。
+ * 空间占用 Store SPI（O(1) 增量维护换 O(1) 查询；由使用方实现）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface FileUsageStore {
 
@@ -44,7 +45,7 @@ public interface FileUsageStore {
     List<FileUsage> listByTenantAndType(Long tenantId, String ownerType);
 
     /**
-     * 租户配额上限（Q8 层级第一档——租户级 Store 配置行；空=回落全局缺省）。
+     * 租户配额上限（层级第一档——租户级 Store 配置行；空=回落全局缺省）。
      */
     Optional<String> tenantQuota(Long tenantId);
 }

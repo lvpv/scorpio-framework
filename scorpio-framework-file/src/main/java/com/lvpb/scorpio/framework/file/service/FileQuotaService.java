@@ -5,6 +5,7 @@ import com.lvpb.scorpio.framework.file.config.ScorpioFileProperties;
 import com.lvpb.scorpio.framework.file.exception.FileReason;
 import com.lvpb.scorpio.framework.file.store.FileMetadata;
 import com.lvpb.scorpio.framework.file.store.FileUsageStore;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.springframework.util.unit.DataSize;
 
@@ -12,9 +13,10 @@ import org.springframework.util.unit.DataSize;
  * 配额服务（governance 关闭时跳过；单文件上限仍由校验器执行，与受众无关）。
  *
  * <p>并发微超限接受（治理线非硬墙——偏差=并发数×单文件，上传链⑦同步收敛；
- * 分布式预扣 backlog）。</p>
+ * 不做分布式预扣）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class FileQuotaService {
 
@@ -55,7 +57,7 @@ public class FileQuotaService {
     }
 
     /**
-     * 解析生效配额（Q8 层级：租户级 Store 行 > 全局缺省）。
+     * 解析生效配额（层级：租户级 Store 行 > 全局缺省）。
      */
     private long resolveQuota(Long tenantId) {
         return usageStore.tenantQuota(tenantId)
@@ -66,7 +68,7 @@ public class FileQuotaService {
 
     private long parseSize(String text) {
         try {
-            return text == null ? 0 : DataSize.parse(text).toBytes();
+            return Objects.isNull(text) ? 0 : DataSize.parse(text).toBytes();
         } catch (Exception e) {
             return 0;
         }

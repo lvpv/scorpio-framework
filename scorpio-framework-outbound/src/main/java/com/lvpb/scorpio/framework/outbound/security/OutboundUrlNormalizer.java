@@ -3,6 +3,7 @@ package com.lvpb.scorpio.framework.outbound.security;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.outbound.exception.OutboundReason;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.net.IDN;
 import java.net.InetAddress;
@@ -10,6 +11,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * 出站 URL 规范化。
@@ -19,6 +21,7 @@ import java.util.Locale;
  * 百分号编码 authority、八进制/十六进制/十进制 IP、通配）直接拒绝。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class OutboundUrlNormalizer {
 
@@ -36,7 +39,7 @@ public final class OutboundUrlNormalizer {
      * @return 规范化目标
      */
     public static NormalizedTarget normalize(String rawUrl) {
-        if ((rawUrl == null || rawUrl.isBlank()) || rawUrl.length() > 2048 || hasIllegalMarkup(rawUrl)) {
+        if ((!StringUtils.hasText(rawUrl)) || rawUrl.length() > 2048 || hasIllegalMarkup(rawUrl)) {
             throw url();
         }
         URI source;
@@ -45,17 +48,17 @@ public final class OutboundUrlNormalizer {
         } catch (URISyntaxException ex) {
             throw url();
         }
-        String scheme = (source.getScheme() == null ? "" : source.getScheme()).toLowerCase(Locale.ROOT);
+        String scheme = (Objects.isNull(source.getScheme()) ? "" : source.getScheme()).toLowerCase(Locale.ROOT);
         if (!"http".equals(scheme) && !"https".equals(scheme)) {
             throw url();
         }
-        if (!source.isAbsolute() || source.isOpaque() || (source.getRawAuthority() == null || source.getRawAuthority().isBlank())) {
+        if (!source.isAbsolute() || source.isOpaque() || (!StringUtils.hasText(source.getRawAuthority()))) {
             throw url();
         }
         String rawAuthority = source.getRawAuthority();
         if (rawAuthority.indexOf('@') >= 0 || rawAuthority.indexOf('%') >= 0
-                || rawAuthority.indexOf('\\') >= 0 || (source.getRawUserInfo() != null && !source.getRawUserInfo().isBlank())
-                || (source.getFragment() != null && !source.getFragment().isBlank())) {
+                || rawAuthority.indexOf('\\') >= 0 || (StringUtils.hasText(source.getRawUserInfo()))
+                || (StringUtils.hasText(source.getFragment()))) {
             throw url();
         }
         HostAndPort parsed = parseHostAndPort(source);
@@ -65,7 +68,7 @@ public final class OutboundUrlNormalizer {
             throw url();
         }
         String path = source.getRawPath();
-        return new NormalizedTarget(scheme, host, port, (path == null || path.isEmpty()) ? null : path);
+        return new NormalizedTarget(scheme, host, port, (Objects.isNull(path) || path.isEmpty()) ? null : path);
     }
 
     /**
@@ -75,7 +78,7 @@ public final class OutboundUrlNormalizer {
      * @return 小写 ASCII / IPv6 文本
      */
     public static String canonicalHost(String host) {
-        if ((host == null || host.isBlank())) {
+        if ((!StringUtils.hasText(host))) {
             throw url();
         }
         return canonicalHostLiteral(stripBrackets(host.trim()));
@@ -88,7 +91,7 @@ public final class OutboundUrlNormalizer {
      * @return authority 中的 host
      */
     public static String authorityHost(String host) {
-        if ((host == null || host.isBlank())) {
+        if ((!StringUtils.hasText(host))) {
             throw url();
         }
         if (host.indexOf(':') >= 0) {
@@ -126,7 +129,7 @@ public final class OutboundUrlNormalizer {
      * @return 同一主机
      */
     public static boolean sameHost(@Nullable String lookupHost, @Nullable String targetHost) {
-        if (lookupHost == null || targetHost == null) {
+        if (Objects.isNull(lookupHost) || Objects.isNull(targetHost)) {
             return false;
         }
         String left = stripBrackets(lookupHost.trim());
@@ -147,12 +150,12 @@ public final class OutboundUrlNormalizer {
 
     private static HostAndPort parseHostAndPort(URI source) {
         String rawHost = source.getHost();
-        if ((rawHost != null && !rawHost.isBlank())) {
+        if ((StringUtils.hasText(rawHost))) {
             return new HostAndPort(stripBrackets(rawHost), source.getPort());
         }
         // JDK 对非 ASCII 主机名给出 host=null，authority 仍在。混淆 IP 走同一条再被拒绝。
         String authority = source.getRawAuthority();
-        if ((authority == null || authority.isBlank()) || authority.indexOf('[') >= 0) {
+        if ((!StringUtils.hasText(authority)) || authority.indexOf('[') >= 0) {
             throw url();
         }
         int colon = authority.lastIndexOf(':');
@@ -174,8 +177,8 @@ public final class OutboundUrlNormalizer {
     }
 
     private static String canonicalHostLiteral(String rawHost) {
-        String host = stripBrackets((rawHost == null ? null : rawHost.trim()));
-        if ((host == null || host.isBlank()) || host.indexOf('%') >= 0 || host.indexOf('*') >= 0
+        String host = stripBrackets((Objects.isNull(rawHost) ? null : rawHost.trim()));
+        if ((!StringUtils.hasText(host)) || host.indexOf('%') >= 0 || host.indexOf('*') >= 0
                 || host.indexOf('/') >= 0 || host.indexOf('@') >= 0) {
             throw url();
         }
@@ -189,7 +192,7 @@ public final class OutboundUrlNormalizer {
             throw url();
         }
         ascii = ascii.toLowerCase(Locale.ROOT);
-        if ((ascii == null || ascii.isBlank()) || ascii.length() > MAX_HOST_LENGTH) {
+        if ((!StringUtils.hasText(ascii)) || ascii.length() > MAX_HOST_LENGTH) {
             throw url();
         }
         if (ascii.codePoints().anyMatch(cp -> cp <= 0x20 || cp >= 0x7f)) {
@@ -197,7 +200,7 @@ public final class OutboundUrlNormalizer {
         }
         String[] labels = ascii.split("\\.", -1);
         for (String label : labels) {
-            if ((label == null || label.isBlank()) || label.length() > 63
+            if ((!StringUtils.hasText(label)) || label.length() > 63
                     || label.startsWith("-") || label.endsWith("-")) {
                 throw url();
             }
@@ -271,9 +274,11 @@ public final class OutboundUrlNormalizer {
      * 规范化目标。path 不含 query。
      *
      * @param scheme 小写协议
-     * @param host   规范化 host（IPv6 不带方括号）
+     * @param host 规范化 host（IPv6 不带方括号）
      * @param port   端口
      * @param path   原始 path
+     * @author lvpb
+     * @since 2026-12-02
      */
     public record NormalizedTarget(String scheme, String host, int port, @Nullable String path) {
     }

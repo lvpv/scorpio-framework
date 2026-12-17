@@ -9,26 +9,22 @@ import com.lvpb.scorpio.framework.mybatis.util.PageConvert;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Scorpio 统一 Mapper 基接口（14 号规格 Q-M07）
+ * Scorpio 统一 Mapper 基接口
  *
  * <p>业务 Mapper 继承本接口一次即获得三层能力：</p>
  * <ol>
  *   <li><b>单表 CRUD</b>——{@code BaseMapper}（MP 原生）；</li>
- *   <li><b>连表 + 参数判空</b>——{@code MPJBaseMapper}（selectJoinList/
- *       selectJoinPage 与 xxIfExists 判空系列，Q-M02 引入 MPJ 的红利）；</li>
- *   <li><b>一键分页</b>——{@link #selectPage(PageRequest, Wrapper)}：分页 + 自动
- *       白名单安全排序 + 直出 core 协议层 {@link PageResult}，业务零负担。</li>
+ *   <li><b>连表查询</b>——{@code MPJBaseMapper} 的 selectJoinList、selectJoinPage，以及参数为空时跳过条件的方法；</li>
+ *   <li><b>分页</b>——{@link #selectPage(PageRequest, Wrapper)}：带排序白名单，直接返回 {@link PageResult}。</li>
  * </ol>
  *
- * <p>连表分页走 {@code selectJoinPage}（返回 IPage），业务手转
- * {@link PageConvert#toResult}——薄封装，用得频繁再加便捷方法。</p>
+ * <p>连表分页使用 {@code selectJoinPage}，再经 {@link PageConvert#toResult} 转成 {@link PageResult}。</p>
  *
- * <p>实体 Class 经接口泛型反射解析（{@link ReflectionKit#getSuperClassGenericType}，
- * yudao 同款路径）：解析失败时排序全丢不阻断分页（排序属增强）。14 号校准点④——
- * JDK 动态代理下实测解析正确性。</p>
+ * <p>实体类从接口泛型解析。解析失败时不做排序，分页照常返回。</p>
  *
  * @param <T> 实体类型
  * @author lvpb
+ * @since 2026-11-27
  */
 public interface ScorpioBaseMapper<T> extends MPJBaseMapper<T> {
 

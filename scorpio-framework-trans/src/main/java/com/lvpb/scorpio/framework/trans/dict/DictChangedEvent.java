@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param dictType 变更的字典类型；null 表示全量
  * @author lvpb
+ * @since 2026-12-02
  */
 public record DictChangedEvent(@Nullable String dictType) {
 }

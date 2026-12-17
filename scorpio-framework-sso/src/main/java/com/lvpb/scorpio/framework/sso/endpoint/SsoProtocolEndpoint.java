@@ -10,18 +10,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * SSO 协议端点（21 号规格二.2——STS 标准路径，与 oauth /oauth2/* 同性质的协议端点例外）
+ * SSO 协议端点。{@code /sso/*} 与 OAuth2 协议路径一样，在全局登录校验之外放行。
  *
  * <p><b>职责</b>：把 {@code /sso/*} 全部请求按角色转发给 sa-token 双协议处理器：
  * Server 四端点（auth 授权 / doLogin RestAPI 登录 / signout 单点注销 / pushS
  * 接收推送）经 {@link SaSsoServerProcessor#dister()}；Client 四端点（login /
  * logout / pushC / logoutCall）经 {@link SaSsoClientProcessor#dister()}。</p>
  *
- * <p><b>单端点分发设计</b>（v1.1 实现裁决）：双角色路径集不相交（1.46 ApiName
- * 实证：auth/doLogin/signout/pushS vs login/logout/pushC/logoutCall），但两个
- * Controller 同映射 {@code /sso/*} 在联邦形态（Server+Client 同开——多级认证
- * 中心）下触发 Spring Ambiguous mapping 启动冲突——故单端点内按开关顺序分发，
- * {@code NOT_HANDLE}（官方未路由标记）兜底移交下一角色。</p>
+ * <p>Server 与 Client 的路径互不重叠，但两个 Controller 都映射 {@code /sso/*} 时，
+ * 认证中心兼客户端会在启动时发生映射冲突。因此只注册一个端点，按开关把请求交给对应处理器；
+ * 当前角色不处理时返回 {@code NOT_HANDLE}，交给另一角色。</p>
  *
  * <p><b>分开关语义</b>：全关时端点仍注册但恒返回 NOT_HANDLE（未启用语义）；
  * 角色组件（Strategy 桥/SPI 校验）按各自开关装配——见
@@ -32,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
  * （默认 {@link com.lvpb.scorpio.framework.sso.core.SsoNotLoginViews}）处理。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @SaIgnore
 @RestController

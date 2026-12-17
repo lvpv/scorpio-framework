@@ -1,14 +1,16 @@
 package com.lvpb.scorpio.framework.job.schedule;
 
 import com.lvpb.scorpio.framework.job.constant.JobConstants;
+import java.util.Objects;
 
 /**
- * Quartz JobKey 租户编码器（30 号 Q3——jobGroup="t{tenantId}:{逻辑分组}"）。
+ * Quartz JobKey 租户编码器（jobGroup="t{tenantId}:{逻辑分组}"）。
  *
  * <p>编码进 group 的收益：所有 Quartz 管理操作天然带租户维度 + group 级 API
  * 免费获得"一键暂停某租户全部任务"（欠费停用联动位）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class JobKeyCodec {
 
@@ -33,7 +35,7 @@ public final class JobKeyCodec {
      * @return 租户 ID；非本编码形态 null
      */
     public static Long decodeTenant(String group) {
-        if (group == null || !group.startsWith(JobConstants.GROUP_PREFIX)) {
+        if (Objects.isNull(group) || !group.startsWith(JobConstants.GROUP_PREFIX)) {
             return null;
         }
         int sep = group.indexOf(JobConstants.GROUP_SEPARATOR);

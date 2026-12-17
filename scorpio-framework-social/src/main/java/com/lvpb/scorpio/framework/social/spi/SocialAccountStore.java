@@ -7,7 +7,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 社交账号与本系统用户绑定存储（业务表实现；L1 零表）。
+ * 社交账号与本系统用户的绑定存储。由业务表实现，本模块不建表。
  *
  * @author lvpb
  * @since 2026-12-10

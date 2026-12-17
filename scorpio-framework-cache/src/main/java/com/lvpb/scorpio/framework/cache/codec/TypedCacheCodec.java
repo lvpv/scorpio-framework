@@ -12,22 +12,13 @@ import tools.jackson.databind.ObjectMapper;
 import java.lang.reflect.Type;
 
 /**
- * 受管缓存参数化信封 codec（24 号 Q7——声明类型反序列化，类型信息零落盘）
- *
- * <p><b>与官方 Jackson3Codec 的关系</b>（批 2 实测修正）：官方类仅支持
- * Class/TypeReference 构造，而 TypeReference 只有 protected 无参构造（匿名子类
- * 姿势）——动态参数化信封（CacheEntry&lt;声明值类型&gt;）无法表达；故回归 Q7 原案
- * 自写 BaseCodec 子类，语义不变：序列化/反序列化按<b>参数化信封 JavaType</b>，
- * Redis 中只有 JSON 数据无任何类型标记。</p>
- *
- * <p><b>三面赢</b>（Q7 裁决原文）：攻击面=声明类型白名单（塞恶意类型读不出）；
- * 类名重构不炸旧缓存（Jackson 宽松字段兼容）；泛型全程保真（无需 forge 的
- * 读后 convertValue 二次恢复）。</p>
+ * 受管缓存参数化信封 codec（声明类型反序列化，类型信息零落盘）
  *
  * <p>每缓存定义一个实例（构造时固化信封 JavaType）；线程安全（mapper 与
  * JavaType 不可变，方法无状态）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class TypedCacheCodec extends BaseCodec {
 
@@ -38,7 +29,7 @@ public class TypedCacheCodec extends BaseCodec {
      * 构造参数化信封类型。
      *
      * @param mapper    Jackson 3 mapper（模块内统一构建——时间支持 Jackson 3 已内建）
-     * @param valueType 该缓存的声明值类型（方法签名/注册时给定——Q7 声明类型）
+     * @param valueType 该缓存的声明值类型（方法签名/注册时给定）
      */
     public TypedCacheCodec(ObjectMapper mapper, Type valueType) {
         this.mapper = mapper;

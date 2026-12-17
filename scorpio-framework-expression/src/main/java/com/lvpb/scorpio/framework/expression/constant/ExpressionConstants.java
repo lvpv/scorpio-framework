@@ -1,9 +1,10 @@
 package com.lvpb.scorpio.framework.expression.constant;
 
 /**
- * expression 模块常量（35 号规格——key 空间与协议契约的单一事实源）。
+ * 表达式模块常量。
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public final class ExpressionConstants {
 
@@ -13,18 +14,23 @@ public final class ExpressionConstants {
     public static final String CONFIG_PREFIX = "scorpio.expression";
 
     /**
-     * AST 协议版本（35 号 Q2——schemaVersion 锚：前端编辑器升级不破坏
-     * 存量公式的迁移通道标识）
+     * AST 协议版本，供存量公式识别。
      */
     public static final int AST_SCHEMA_VERSION = 1;
 
-    /**
-     * 函数命名空间：内置（math/string/date/logic/seq 五系）
-     */
+    /** 数学函数命名空间。 */
     public static final String NAMESPACE_MATH = "math";
+
+    /** 字符串函数命名空间。 */
     public static final String NAMESPACE_STRING = "string";
+
+    /** 日期函数命名空间。 */
     public static final String NAMESPACE_DATE = "date";
+
+    /** 逻辑函数命名空间。 */
     public static final String NAMESPACE_LOGIC = "logic";
+
+    /** 序列函数命名空间。 */
     public static final String NAMESPACE_SEQ = "seq";
 
     private ExpressionConstants() {

@@ -10,20 +10,20 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 幂等防重注解（25 号 Q3 定稿——三策略 + 七处 forge 语义修正）
+ * 幂等防重注解
  *
  * <p><b>三策略</b>：</p>
  * <ul>
- *   <li>{@link IdempotentStrategy#STRICT}——短窗防重：执行中互斥（watchdog）+
- *   成功后 window 秒执行标记，窗口内重复直接拒 429（防双击）</li>
- *   <li>{@link IdempotentStrategy#RETURN_CACHE}——结果回放：重复请求回放首次
- *   成功结果（按方法返回类型保真反序列化）；<b>失败不缓存不回放</b>（"失败重试
- *   是新请求"——修 forge 回放旧失败的业务事故源）</li>
- *   <li>{@link IdempotentStrategy#TOKEN_REQUIRED}——Token 前置：前端先取
- *   Token 提交时原子消费，消费失败 400；消费成功委托 RETURN_CACHE</li>
+ * <li>{@link IdempotentStrategy#STRICT}——短窗防重：执行中互斥（watchdog）+
+ * 成功后 window 秒执行标记，窗口内重复直接拒 429（防双击）</li>
+ * <li>{@link IdempotentStrategy#RETURN_CACHE}——结果回放：重复请求回放首次
+ * 成功结果（按方法返回类型保真反序列化）；<b>失败不缓存不回放</b>（"失败重试
+ * 是新请求"）</li>
+ * <li>{@link IdempotentStrategy#TOKEN_REQUIRED}——Token 前置：前端先取
+ * Token 提交时原子消费，消费失败 400；消费成功委托 RETURN_CACHE</li>
  * </ul>
  *
- * <p><b>scope 身份隔离</b>（Q3 增量）：多租户下幂等 key 带身份段——A 租户与
+ * <p><b>scope 身份隔离</b>：多租户下幂等 key 带身份段——A 租户与
  * B 租户同参提交不是重复；防双击语义主体是"这个用户这个操作"故默认
  * TENANT_USER。身份缺失 → <b>穿透</b>（不防护不降级共享——fail-safe）。</p>
  *
@@ -34,6 +34,7 @@ import java.lang.annotation.Target;
  * <p>自调用盲区：同类 this.method() 注解不生效（AOP 天然盲区，无编织无自救）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Documented
 @Target(ElementType.METHOD)
@@ -65,7 +66,6 @@ public @interface Idempotent {
 
     /**
      * STRICT 防重窗口（成功后 N 内重复拒——执行标记 TTL；从成功时刻起算，
-     * 修 forge"锁过期=窗口"的语义模糊）。
      *
      * @return 窗口（DurationStyle：5s/1m）
      */

@@ -6,6 +6,7 @@ import org.jspecify.annotations.Nullable;
  * 翻译缓存。字典与展示名分开清理。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface TransCache {
 

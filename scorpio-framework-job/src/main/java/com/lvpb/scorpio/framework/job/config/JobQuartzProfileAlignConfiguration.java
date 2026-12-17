@@ -16,6 +16,7 @@ import org.springframework.core.env.Environment;
  * 在官方 QuartzAutoConfiguration 之前对齐 job-store-type；禁止盖掉已绑定的官方键。
  *
  * @author lvpb
+ * @since 2026-12-14
  */
 @AutoConfiguration(before = QuartzAutoConfiguration.class)
 @ConditionalOnClass(name = "org.quartz.Scheduler")

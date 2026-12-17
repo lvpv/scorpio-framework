@@ -11,6 +11,7 @@ import java.lang.annotation.Target;
  * {@code Iterable} 和带 {@link Translate} 的对象。拆完仍不认识则 warn。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)

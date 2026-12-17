@@ -3,7 +3,7 @@ package com.lvpb.scorpio.framework.protection.sign;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 签名应用凭据（25 号 Q4——密钥 + 身份链绑定）
+ * 签名应用凭据（密钥 + 身份链绑定）
  *
  * <p><b>双密钥轮换窗</b>：previousKey 非 null 时双密钥并存验——客户端无感
  * 切换（换钥时旧钥仍验得过；比请求头带版本号简单且不泄版本信息）。</p>
@@ -16,9 +16,9 @@ import org.jspecify.annotations.Nullable;
  * @param previousKey   轮换期旧密钥（null=无轮换）
  * @param tenantId      绑定租户（null=调用方不注入 TenantContext）
  * @param serviceUserId 绑定服务身份（null=无绑定——审计主体缺席）
- * @param rateLimitQps  调用方配额 QPS（28 号 open Q5——null=不限兼容无治理；
- *                      0=显式熔断该调用方；open 消费，protection 持有档案面）
+ * @param rateLimitQps  调用方配额。null 表示不限，0 表示拒绝该调用方。
  * @author lvpb
+ * @since 2026-11-27
  */
 public record SignAppCredentials(
         String appId,

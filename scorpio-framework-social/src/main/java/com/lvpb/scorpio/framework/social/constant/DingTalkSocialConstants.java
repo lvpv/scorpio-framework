@@ -32,6 +32,7 @@ public final class DingTalkSocialConstants {
     /** 授权 URL 查询参数（钉钉侧命名）。 */
     public static final class Query {
 
+        /** 固定取值 {@code prompt}。 */
         public static final String PROMPT = "prompt";
 
         private Query() {
@@ -41,9 +42,13 @@ public final class DingTalkSocialConstants {
     /** 换 token JSON 请求体字段（驼峰）。 */
     public static final class TokenBody {
 
+        /** 固定取值 {@code clientId}。 */
         public static final String CLIENT_ID = "clientId";
+        /** 固定取值 {@code clientSecret}。 */
         public static final String CLIENT_SECRET = "clientSecret";
+        /** 固定取值 {@code code}。 */
         public static final String CODE = "code";
+        /** 固定取值 {@code grantType}。 */
         public static final String GRANT_TYPE = "grantType";
 
         private TokenBody() {
@@ -53,7 +58,9 @@ public final class DingTalkSocialConstants {
     /** 用户信息响应字段。 */
     public static final class User {
 
+        /** 固定取值 {@code nick}。 */
         public static final String NICK = "nick";
+        /** 固定取值 {@code avatarUrl}。 */
         public static final String AVATAR_URL = "avatarUrl";
 
         private User() {

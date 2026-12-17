@@ -12,6 +12,7 @@ import java.util.List;
  * 把出站审计事件登记进 mq 注册表。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 @AutoConfiguration
 @ConditionalOnClass(EventTypeContributor.class)

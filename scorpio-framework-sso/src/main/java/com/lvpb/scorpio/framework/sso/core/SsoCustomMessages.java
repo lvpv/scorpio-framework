@@ -6,6 +6,7 @@ import cn.dev33.satoken.sso.template.SaSsoServerTemplate;
 import com.lvpb.scorpio.framework.sso.constant.SsoMessageTypes;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * 业务自定义 SSO 消息构造与中心侧推送助手（样例类型见 {@link SsoMessageTypes}）。
@@ -38,7 +39,7 @@ public final class SsoCustomMessages {
     public static void pushPermRefreshToAll(@NonNull Object loginId, @Nullable String excludeClient) {
         SaSsoServerTemplate tpl = SaSsoServerProcessor.instance.ssoServerTemplate;
         SaSsoMessage message = permRefresh(loginId);
-        if (excludeClient == null || excludeClient.isBlank()) {
+        if (!StringUtils.hasText(excludeClient)) {
             tpl.pushToAllClient(message);
         } else {
             tpl.pushToAllClient(message, excludeClient.trim());

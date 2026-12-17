@@ -7,7 +7,7 @@ import com.lvpb.scorpio.framework.log.model.SecurityLogEntry;
 import com.lvpb.scorpio.framework.log.spi.LogStore;
 
 /**
- * 同步投递器（39 号 Q4——SYNC：业务线程直写 Store）。
+ * 同步投递器（SYNC：业务线程直写 Store）。
  *
  * <p><b>同事务审计语义</b>：调用方事务内直写，Store 失败异常透传
  * （审计失败业务失败——契约明示"失败可阻断业务"，注解显式声明
@@ -15,6 +15,7 @@ import com.lvpb.scorpio.framework.log.spi.LogStore;
  * 归并（不覆盖原始业务异常）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class SyncDelivery implements LogDelivery {
 
@@ -29,21 +30,41 @@ public class SyncDelivery implements LogDelivery {
         this.store = store;
     }
 
+    /**
+     * 返回模式。
+     *
+     * @return 结果
+     */
     @Override
     public LogDeliveryMode mode() {
         return LogDeliveryMode.SYNC;
     }
 
+    /**
+     * 投递一条领域事件或日志。
+     *
+     * @param entry 条目
+     */
     @Override
     public void deliver(OperationLogEntry entry) {
         store.saveOperation(entry);
     }
 
+    /**
+     * 投递一条领域事件或日志。
+     *
+     * @param entry 条目
+     */
     @Override
     public void deliver(LoginLogEntry entry) {
         store.saveLogin(entry);
     }
 
+    /**
+     * 投递一条领域事件或日志。
+     *
+     * @param entry 条目
+     */
     @Override
     public void deliver(SecurityLogEntry entry) {
         store.saveSecurity(entry);

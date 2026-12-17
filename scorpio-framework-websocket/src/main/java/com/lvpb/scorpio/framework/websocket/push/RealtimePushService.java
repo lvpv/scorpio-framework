@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
 
 import java.util.Collection;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -22,6 +23,7 @@ import java.util.concurrent.TimeUnit;
  * 没有认证器时每次投递和踢线立即抛 {@link WebsocketReason#WEBSOCKET_AUTHENTICATOR_REQUIRED}，不计数为送达。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class RealtimePushService implements DisposableBean {
@@ -131,7 +133,7 @@ public class RealtimePushService implements DisposableBean {
      * 停掉推送执行器。
      */
     public void shutdown() {
-        if (pushExecutor == null) {
+        if (Objects.isNull(pushExecutor)) {
             return;
         }
         pushExecutor.shutdown();
@@ -145,6 +147,9 @@ public class RealtimePushService implements DisposableBean {
         }
     }
 
+    /**
+     * destroy。
+     */
     @Override
     public void destroy() {
         shutdown();

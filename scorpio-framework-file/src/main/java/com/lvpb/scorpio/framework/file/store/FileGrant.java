@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
  * @param action      READ / DELETE / PRESIGN
  * @param expiresAt   过期；空=不过期
  * @author lvpb
+ * @since 2026-12-13
  */
 public record FileGrant(
         Long id,
@@ -26,11 +27,29 @@ public record FileGrant(
         @Nullable LocalDateTime expiresAt) {
 
     public static final String SUBJECT_USER = "USER";
+    /**
+     * 主体角色。
+     */
     public static final String SUBJECT_ROLE = "ROLE";
+    /**
+     * 主体DEPT。
+     */
     public static final String SUBJECT_DEPT = "DEPT";
+    /**
+     * 主体权限。
+     */
     public static final String SUBJECT_PERMISSION = "PERMISSION";
 
+    /**
+     * 动作READ。
+     */
     public static final String ACTION_READ = "READ";
+    /**
+     * 动作删除。
+     */
     public static final String ACTION_DELETE = "DELETE";
+    /**
+     * 动作PRESIGN。
+     */
     public static final String ACTION_PRESIGN = "PRESIGN";
 }

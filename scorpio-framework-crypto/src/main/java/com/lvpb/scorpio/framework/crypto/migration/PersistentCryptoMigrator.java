@@ -3,21 +3,19 @@ package com.lvpb.scorpio.framework.crypto.migration;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 持久化密文迁移 SPI（23 号 Q4——inventory/execute 两方法，值级骨架）
+ * 持久化密文迁移 SPI（inventory/execute 两方法，值级骨架）
  *
- * <p><b>职责边界</b>（裁决 B：格式+双读进框架，迁移编排归业务）：</p>
+ * <p><b>职责边界</b>：</p>
  * <ul>
- *   <li><b>框架（本 SPI + 默认实现）</b>：单值的盘点分类与重加密——纯函数式、
- *   无 SQL 无事务</li>
- *   <li><b>业务四件事</b>：扫表范围从 mybatis 的 EncryptedFieldRegistry 枚举、
- *   主键游标分页（{@link MigrationContext#DEFAULT_BATCH_SIZE} 默认 500）每批
- *   一事务断点续跑、报告呈现归业务管理端、权限归业务注解</li>
+ * <li><b>框架（本 SPI + 默认实现）</b>：单值的盘点分类与重加密——纯函数式、
+ * 无 SQL 无事务</li>
+ * <li><b>业务四件事</b>：扫表范围从 mybatis 的 EncryptedFieldRegistry 枚举、
  * </ul>
- *
- * <p><b>S-Default</b>：框架内置 {@code DefaultPersistentCryptoMigrator}，业务可
- * 覆盖 Bean 换编排原语（如包一层带审计的迁移器）。</p>
+ * 主键游标分页（{@link MigrationContext#DEFAULT_BATCH_SIZE} 默认 500）每批
+ * 一事务断点续跑、报告呈现归业务管理端、权限归业务注解</li>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public interface PersistentCryptoMigrator {
 

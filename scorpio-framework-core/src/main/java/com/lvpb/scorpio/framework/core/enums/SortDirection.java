@@ -1,5 +1,6 @@
 package com.lvpb.scorpio.framework.core.enums;
 
+import java.util.Objects;
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
@@ -34,7 +35,7 @@ public enum SortDirection {
      * @return 枚举
      */
     public static SortDirection fromCode(@Nullable String code) {
-        if (code == null || code.isBlank()) {
+        if (Objects.isNull(code) || code.isBlank()) {
             return ASC;
         }
         String trimmed = code.trim();
@@ -53,6 +54,6 @@ public enum SortDirection {
      * @return 匹配返回 true
      */
     public boolean matches(@Nullable String code) {
-        return code != null && this.code.equalsIgnoreCase(code.trim());
+        return Objects.nonNull(code) && this.code.equalsIgnoreCase(code.trim());
     }
 }

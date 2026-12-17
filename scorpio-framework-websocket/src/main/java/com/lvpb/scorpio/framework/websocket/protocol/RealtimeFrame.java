@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Map;
 
 /**
- * 实时帧（36 号 Q3/Q4——轻量 JSON 文本帧的统一模型）。
+ * 实时帧（轻量 JSON 文本帧的统一模型）。
  *
  * <p><b>字段语义</b>：op 十二操作；id 幂等 ID（客户端生成——ERROR 回执
  * 对应）；type 消息类型（MESSAGE 帧——稳定字符串）；channel 频道
@@ -26,11 +26,12 @@ import java.util.Map;
  * @param level     消息级别（info/warning/error/success——可选）
  * @param traceId   链路标识（可选——排障串联）
  * @param timestamp 时间戳（服务端生成帧填写）
- * @param sequence  序号（IM 预留——首期 null）
+ * @param sequence 序号（IM 预留——首期 null）
  * @param needAck   需确认（IM 预留——首期 false）
  * @param errorCode 错误码（ERROR 帧不再使用 11 位码，保持 null）
  * @param errorMessage 错误消息（ERROR 帧的可读说明）
  * @author lvpb
+ * @since 2026-12-02
  */
 public record RealtimeFrame(
         FrameOp op,

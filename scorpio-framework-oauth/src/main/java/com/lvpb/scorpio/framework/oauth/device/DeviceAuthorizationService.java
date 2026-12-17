@@ -8,10 +8,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * RFC 8628 Device Authorization：发码、用户确认、轮询状态。
@@ -21,8 +23,11 @@ import org.jspecify.annotations.Nullable;
  */
 public class DeviceAuthorizationService {
 
+    /** 固定取值 {@code pending}。 */
     public static final String STATUS_PENDING = "pending";
+    /** 固定取值 {@code approved}。 */
     public static final String STATUS_APPROVED = "approved";
+    /** 固定取值 {@code denied}。 */
     public static final String STATUS_DENIED = "denied";
 
     private static final String DEVICE_KEY = "scorpio:oauth:device:";
@@ -31,18 +36,33 @@ public class DeviceAuthorizationService {
     private final ScorpioOauthProperties.Device properties;
     private final Supplier<String> issuerSupplier;
 
+    /**
+     * 创建实例。
+     *
+     * @param properties 配置
+     * @param issuerSupplier 签发者供应器
+     */
     public DeviceAuthorizationService(
             ScorpioOauthProperties.Device properties, Supplier<String> issuerSupplier) {
         this.properties = properties;
         this.issuerSupplier = issuerSupplier;
     }
 
+    /**
+     * 是否打开该能力。
+     *
+     * @return 是否成立
+     */
     public boolean enabled() {
         return properties.isEnabled();
     }
 
     /**
      * 设备端申请 device_code / user_code。
+     *
+     * @param clientId 客户端标识
+     * @param scopes 范围
+     * @return 键值结果
      */
     public Map<String, Object> issue(String clientId, @Nullable List<String> scopes) {
         String deviceCode = UUID.randomUUID().toString().replace("-", "");
@@ -53,7 +73,7 @@ public class DeviceAuthorizationService {
         payload.put("deviceCode", deviceCode);
         payload.put("userCode", userCode);
         payload.put("clientId", clientId);
-        payload.put("scopes", scopes == null ? List.of() : scopes);
+        payload.put("scopes", Objects.isNull(scopes) ? List.of() : scopes);
         payload.put("status", STATUS_PENDING);
         payload.put("loginId", null);
         payload.put("createdAt", now);
@@ -76,15 +96,18 @@ public class DeviceAuthorizationService {
      * 已登录用户确认或拒绝。
      *
      * @param approve true=同意
+     *
+     * @param userCode 用户编码
+     * @param loginId 登录标识
      */
     public void decide(String userCode, Object loginId, boolean approve) {
         String normalized = normalizeUserCode(userCode);
         String deviceCode = SaManager.getSaTokenDao().get(USER_KEY + normalized);
-        if (deviceCode == null || deviceCode.isBlank()) {
+        if (!StringUtils.hasText(deviceCode)) {
             throw new SaOAuth2Exception("无效或过期的 user_code");
         }
         Map<String, Object> payload = loadDevice(deviceCode);
-        if (payload == null) {
+        if (Objects.isNull(payload)) {
             throw new SaOAuth2Exception("无效或过期的 device_code");
         }
         if (!STATUS_PENDING.equals(stringOf(payload.get("status")))) {
@@ -98,10 +121,14 @@ public class DeviceAuthorizationService {
 
     /**
      * 轮询状态；approved 时返回 payload 供签发，并消费掉 device_code。
+     *
+     * @param deviceCode 设备编码
+     * @param clientId 客户端标识
+     * @return 键值结果
      */
     public Map<String, Object> poll(String deviceCode, String clientId) {
         Map<String, Object> payload = loadDevice(deviceCode);
-        if (payload == null) {
+        if (Objects.isNull(payload)) {
             throw new SaOAuth2Exception("expired_token");
         }
         if (!java.util.Objects.equals(clientId, stringOf(payload.get("clientId")))) {
@@ -124,14 +151,14 @@ public class DeviceAuthorizationService {
 
     private void consume(String deviceCode, @Nullable String userCode) {
         SaManager.getSaTokenDao().delete(DEVICE_KEY + deviceCode);
-        if (userCode != null && !userCode.isBlank()) {
+        if (StringUtils.hasText(userCode)) {
             SaManager.getSaTokenDao().delete(USER_KEY + normalizeUserCode(userCode));
         }
     }
 
     private @Nullable Map<String, Object> loadDevice(String deviceCode) {
         String raw = SaManager.getSaTokenDao().get(DEVICE_KEY + deviceCode);
-        if (raw == null || raw.isBlank()) {
+        if (!StringUtils.hasText(raw)) {
             return null;
         }
         return JsonUtils.toMap(raw);
@@ -145,11 +172,11 @@ public class DeviceAuthorizationService {
 
     private String resolveVerificationUri() {
         String configured = properties.getVerificationUri();
-        if (configured != null && !configured.isBlank()) {
+        if (StringUtils.hasText(configured)) {
             return stripTrailingSlash(configured.trim());
         }
         String issuer = issuerSupplier.get();
-        return stripTrailingSlash(issuer == null || issuer.isBlank() ? "" : issuer) + "/oauth2/device";
+        return stripTrailingSlash(!StringUtils.hasText(issuer) ? "" : issuer) + "/oauth2/device";
     }
 
     private static String stripTrailingSlash(String value) {
@@ -173,18 +200,18 @@ public class DeviceAuthorizationService {
     }
 
     private static String normalizeUserCode(String userCode) {
-        return userCode == null ? "" : userCode.trim().toUpperCase(Locale.ROOT);
+        return Objects.isNull(userCode) ? "" : userCode.trim().toUpperCase(Locale.ROOT);
     }
 
     private static @Nullable String stringOf(@Nullable Object value) {
-        return value == null ? null : String.valueOf(value);
+        return Objects.isNull(value) ? null : String.valueOf(value);
     }
 
     private static long longOf(@Nullable Object value, long fallback) {
         if (value instanceof Number number) {
             return number.longValue();
         }
-        if (value != null) {
+        if (Objects.nonNull(value)) {
             try {
                 return Long.parseLong(String.valueOf(value));
             } catch (NumberFormatException ignored) {

@@ -7,9 +7,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 分片上传会话 Store SPI（31 号 Q7——持久化修 forge 内存丢失；B-5-3 削面：纯 SPI，实现归能力中心/业务）。
+ * 分片上传会话 Store SPI（持久化；由使用方实现）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface FileUploadSessionStore {
 
@@ -38,12 +39,12 @@ public interface FileUploadSessionStore {
     void recordPart(String uploadId, int partNumber);
 
     /**
-     * 置 PAUSED（Q7 显式暂停——快照状态+pausedTime）。
+     * 置 PAUSED（显式暂停——快照状态+pausedTime）。
      */
     void markPaused(String uploadId);
 
     /**
-     * 置 ACTIVE（Q7 恢复——30 分钟窗重置）。
+     * 置 ACTIVE（恢复——30 分钟窗重置）。
      */
     void markResumed(String uploadId);
 
@@ -53,7 +54,7 @@ public interface FileUploadSessionStore {
     void deleteByUploadId(String uploadId);
 
     /**
-     * 回收候选（清理任务——Q7 分层：ACTIVE 超 activeTimeout / PAUSED 超 pausedRetention）。
+     * 回收候选（清理任务——分层：ACTIVE 超 activeTimeout / PAUSED 超 pausedRetention）。
      *
      * @param activeDeadline ACTIVE 判过期锚（lastActiveTime 早于此）
      * @param pausedDeadline PAUSED 判过期锚（pausedTime 早于此）

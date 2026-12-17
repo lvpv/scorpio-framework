@@ -16,6 +16,7 @@ import com.lvpb.scorpio.framework.auth.spi.path.LiveExcludePaths;
 import com.lvpb.scorpio.framework.auth.spi.policy.PolicyAuthDecider;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -45,6 +46,12 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @ConditionalOnClass(name = "jakarta.servlet.ServletRequest")
 public class AuthWebConfiguration {
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param ruleSource 规则来源
+     * @return 结果
+     */
     @Bean
     @ConditionalOnMissingBean
     public FilterRegistrationBean<IpAccessFilter> scorpioIpAccessFilter(
@@ -57,13 +64,21 @@ public class AuthWebConfiguration {
         return bean;
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param properties 配置
+     * @param policyDeciderProvider 策略判定器提供方
+     * @param apiKeyProvider 接口键提供方
+     * @return 结果
+     */
     @Bean
     @ConditionalOnMissingBean
     public SaInterceptor scorpioSaInterceptor(
             ScorpioAuthProperties properties,
             ObjectProvider<PolicyAuthDecider> policyDeciderProvider,
             ObjectProvider<ApiKeyProvider> apiKeyProvider) {
-        boolean apiKeyEnabled = (apiKeyProvider.getIfAvailable()) != null;
+        boolean apiKeyEnabled = Objects.nonNull((apiKeyProvider.getIfAvailable()));
         PolicyAuthDecider policyDecider = policyDeciderProvider.getIfAvailable();
         SaInterceptor interceptor = new SaInterceptor();
         if (properties.isGlobalCheck()) {
@@ -75,7 +90,7 @@ public class AuthWebConfiguration {
                         return;
                     }
                 }
-                if (policyDecider != null && policyDecider.skipAuth()) {
+                if (Objects.nonNull(policyDecider) && policyDecider.skipAuth()) {
                     return;
                 }
                 if (apiKeyEnabled) {
@@ -91,6 +106,15 @@ public class AuthWebConfiguration {
         return interceptor.isAnnotation(true);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param saInterceptor Sa-Token拦截器
+     * @param properties 配置
+     * @param contributors 贡献方
+     * @param environment 环境
+     * @return 结果
+     */
     @Bean
     @ConditionalOnClass(name = {
             "cn.dev33.satoken.interceptor.SaInterceptor",
@@ -104,6 +128,13 @@ public class AuthWebConfiguration {
             Environment environment) {
         List<String> excludes = AuthExcludeList.build(properties, contributors, environment);
         return new WebMvcConfigurer() {
+            /**
+             * 注册拦截器。
+             *
+             * {@inheritDoc}
+             *
+             * @param registry 注册表
+             */
             @Override
             public void addInterceptors(@NonNull InterceptorRegistry registry) {
                 registry.addInterceptor(saInterceptor)
@@ -113,6 +144,11 @@ public class AuthWebConfiguration {
         };
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @return 结果
+     */
     @Bean
     @ConditionalOnClass(name = "org.springframework.web.bind.annotation.RestControllerAdvice")
     @ConditionalOnMissingBean
@@ -120,6 +156,11 @@ public class AuthWebConfiguration {
         return new SaTokenExceptionAdvice();
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @return 结果
+     */
     @Bean
     @ConditionalOnClass(name = "jakarta.servlet.Filter")
     @ConditionalOnMissingBean

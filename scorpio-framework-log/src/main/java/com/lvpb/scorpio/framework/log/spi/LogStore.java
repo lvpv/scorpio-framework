@@ -7,17 +7,18 @@ import com.lvpb.scorpio.framework.log.model.SecurityLogEntry;
 import java.util.List;
 
 /**
- * 日志存储 SPI（39 号 Q6——Store SPI 模式第十一次应用）。
+ * 日志存储 SPI（Store SPI 模式第十一次应用）。
  *
  * <p><b>职责边界</b>：框架只定义写面窄口，官方 mybatis 实现随
  * system 层交付，业务自建 Bean 恒优先（装配层 {@code @ConditionalOnMissingBean}）。
- * 三表 append-only（无 del_flag 无 update——36 号决策⑨防篡改第一道），
+ * 三表 append-only（无 del_flag 无 update——防篡改第一道），
  * 表结构归 system 层。</p>
  *
  * <p><b>缺席防线</b>：没有业务实现时装配 {@code Slf4jLogStore}，
  * 审计打结构化日志并 WARN，不落库、不阻止启动。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface LogStore {
 

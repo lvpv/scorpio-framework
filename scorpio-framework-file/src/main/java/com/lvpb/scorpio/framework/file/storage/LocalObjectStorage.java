@@ -1,5 +1,6 @@
 package com.lvpb.scorpio.framework.file.storage;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import com.lvpb.scorpio.framework.file.constant.FileConstants;
@@ -19,15 +20,17 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import org.springframework.util.StringUtils;
 
 /**
- * 本地文件存储（31 号 Q2/Q7——分片目录+临时原子移动+会话持久化）。
+ * 本地文件存储（分片目录+临时原子移动+会话持久化）。
  *
  * <p><b>路径安全</b>：objectKey 系统生成（{@code {basePath}/{yyyyMM}/{uuid}.{ext}}）
  * 永不含原始文件名——路径穿越在源头免疫；写入一律 temp+atomic move（旧平台精华）。
  * <b>presign 不支持</b>（语义事实）——FileService 编排 HMAC 回落。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class LocalObjectStorage implements ObjectStorage {
 
@@ -39,16 +42,26 @@ public class LocalObjectStorage implements ObjectStorage {
     public LocalObjectStorage() {
     }
 
+    /**
+     * 返回存储类型。
+     *
+     * @return 文本
+     */
     @Override
     public String storageType() {
         return StorageConfig.TYPE_LOCAL;
     }
 
+    /**
+     * init。
+     *
+     * @param config 配置
+     */
     @Override
     public void init(StorageConfig config) {
         // normalize+toAbsolutePath：相对 basePath 与 resolve 后的 normalize 形态对齐——
         // 否则 startsWith 前缀判定误报穿越（实测坑：./ 前缀在 resolve().normalize() 后被剥离）
-        this.basePath = Paths.get((config.basePath() == null || config.basePath().isBlank() ? "./data/file" : config.basePath()))
+        this.basePath = Paths.get((!StringUtils.hasText(config.basePath()) ? "./data/file" : config.basePath()))
                 .toAbsolutePath().normalize();
         try {
             Files.createDirectories(basePath);
@@ -57,6 +70,15 @@ public class LocalObjectStorage implements ObjectStorage {
         }
     }
 
+    /**
+     * 上传。
+     *
+     * @param bucket 桶
+     * @param objectKey 对象键
+     * @param stream 流
+     * @param size 大小
+     * @param contentType 内容类型
+     */
     @Override
     public void upload(String bucket, String objectKey, InputStream stream, long size, String contentType) {
         Path target = resolveSecure(bucket, objectKey);
@@ -71,6 +93,13 @@ public class LocalObjectStorage implements ObjectStorage {
         }
     }
 
+    /**
+     * 返回下载。
+     *
+     * @param bucket 桶
+     * @param objectKey 对象键
+     * @return 结果
+     */
     @Override
     public InputStream download(String bucket, String objectKey) {
         try {
@@ -80,26 +109,51 @@ public class LocalObjectStorage implements ObjectStorage {
         }
     }
 
+    /**
+     * 删除。
+     *
+     * @param bucket 桶
+     * @param objectKey 对象键
+     */
     @Override
     public void delete(String bucket, String objectKey) {
         deleteRecursively(resolveSecure(bucket, objectKey));
     }
 
+    /**
+     * 生成预签名地址。
+     *
+     * @param bucket 桶
+     * @param objectKey 对象键
+     * @param ttl 存活时间
+     * @return 文本
+     */
     @Override
     public String presign(String bucket, String objectKey, Duration ttl) {
         // 语义事实：本地文件系统无身份委派机制——FileService 编排层 HMAC 回落
         throw new FrameworkException(FileReason.FILE_PRESIGN_INVALID);
     }
 
+    /**
+     * 是否支持预签名。
+     *
+     * @return 是否满足
+     */
     @Override
     public boolean supportsPresign() {
         return false;
     }
 
+    /**
+     * 探测存储能否连通。
+     *
+     * @param config 配置
+     * @return 是否满足
+     */
     @Override
     public boolean testConnection(StorageConfig config) {
         try {
-            Path probe = Paths.get((config.basePath() == null || config.basePath().isBlank() ? "./data/file" : config.basePath()));
+            Path probe = Paths.get((!StringUtils.hasText(config.basePath()) ? "./data/file" : config.basePath()));
             Files.createDirectories(probe);
             return Files.isDirectory(probe) && Files.isWritable(probe);
         } catch (Exception e) {
@@ -107,8 +161,15 @@ public class LocalObjectStorage implements ObjectStorage {
         }
     }
 
-    // ==================== 分片（Q7——目录形态） ====================
+    // ==================== 分片（目录形态） ====================
 
+    /**
+     * 初始化分片上传。
+     *
+     * @param bucket 桶
+     * @param objectKey 对象键
+     * @return 文本
+     */
     @Override
     public String initMultipart(String bucket, String objectKey) {
         String uploadId = UUID.randomUUID().toString().replace("-", "");
@@ -120,6 +181,17 @@ public class LocalObjectStorage implements ObjectStorage {
         return uploadId;
     }
 
+    /**
+     * 返回上传分片。
+     *
+     * @param bucket 桶
+     * @param objectKey 对象键
+     * @param uploadId 上传标识
+     * @param partNumber 分片序号
+     * @param part 分片
+     * @param partSize 分片大小
+     * @return 文本
+     */
     @Override
     public String uploadPart(String bucket, String objectKey, String uploadId,
                              int partNumber, InputStream part, long partSize) {
@@ -132,6 +204,14 @@ public class LocalObjectStorage implements ObjectStorage {
         return String.valueOf(partNumber);
     }
 
+    /**
+     * 完成分片。
+     *
+     * @param bucket 桶
+     * @param objectKey 对象键
+     * @param uploadId 上传标识
+     * @param partETags 分片ETags
+     */
     @Override
     public void completeMultipart(String bucket, String objectKey, String uploadId, List<String> partETags) {
         Path target = resolveSecure(bucket, objectKey);
@@ -165,6 +245,13 @@ public class LocalObjectStorage implements ObjectStorage {
         }
     }
 
+    /**
+     * abort分片。
+     *
+     * @param bucket 桶
+     * @param objectKey 对象键
+     * @param uploadId 上传标识
+     */
     @Override
     public void abortMultipart(String bucket, String objectKey, String uploadId) {
         deleteRecursively(multipartDir(uploadId));
@@ -184,7 +271,7 @@ public class LocalObjectStorage implements ObjectStorage {
     }
 
     private static void deleteRecursively(Path path) {
-        if (path == null || !Files.exists(path)) {
+        if (Objects.isNull(path) || !Files.exists(path)) {
             return;
         }
         try {

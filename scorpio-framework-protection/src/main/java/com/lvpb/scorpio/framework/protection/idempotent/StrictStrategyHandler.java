@@ -12,22 +12,24 @@ import org.redisson.api.RedissonClient;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.Duration;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 /**
- * STRICT 短窗防重策略（25 号 Q3——执行标记式窗口，修 forge"锁过期=窗口"坑）
+ * STRICT 短窗防重策略
  *
  * <p><b>语义</b>：执行中互斥（RLock watchdog——方法多长锁多长）+ 成功后
  * {@code window} 秒执行标记（SETNX TTL）——<b>窗口从成功时刻起算</b>，窗口内
  * 重复请求查标记即拒 429。失败不写标记（失败允许立即重试）。</p>
  *
- * <p><b>fail 语义</b>（Q8 矩阵）：执行锁/标记是性能件——通道异常全并发放行
+ * <p><b>fail 语义</b>：执行锁/标记是性能件——通道异常全并发放行
  * （fail-open，防护静默失效仅此请求）；底座缺席同穿透。业务异常原样上抛
  * （不标记不缓存）——通道异常与业务异常在代码结构上严格分离。</p>
  *
  * <p>支持重入（RLock 同线程）——同类内递归调用不再自锁。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 public class StrictStrategyHandler implements IdempotentStrategyHandler {
@@ -47,6 +49,14 @@ public class StrictStrategyHandler implements IdempotentStrategyHandler {
         this.redisson = redisson;
     }
 
+    /**
+     * 短窗防重。窗口内已成功则拒绝；没有 Redis 或抢锁失败时放行执行。
+     *
+     * @param joinPoint 切点
+     * @param idempotentKey 幂等键
+     * @param idempotent 注解
+     * @return 业务结果
+     */
     @Override
     public Object handle(ProceedingJoinPoint joinPoint, String idempotentKey,
                                  Idempotent idempotent) throws Throwable {
@@ -55,11 +65,11 @@ public class StrictStrategyHandler implements IdempotentStrategyHandler {
         if (isMarked(markKey)) {
             throw rejected(idempotent);
         }
-        if (redisson == null) {
+        if (Objects.isNull(redisson)) {
             // 底座缺席——穿透执行（STRICT 防重为 UX 件，不放行为正确性件语义）
             return joinPoint.proceed();
         }
-        // 第一段：锁获取（通道异常 fail-open 全并发放行——Q8 矩阵）
+        // 第一段：锁获取（通道异常 fail-open 全并发放行）
         RLock lock = redisson.getLock(lockKey(idempotentKey));
         boolean locked;
         try {
@@ -98,7 +108,7 @@ public class StrictStrategyHandler implements IdempotentStrategyHandler {
 
     private boolean isMarked(String markKey) {
         try {
-            return cacheClient.get(markKey) != null;
+            return Objects.nonNull(cacheClient.get(markKey));
         } catch (Exception e) {
             // 标记通道异常——fail-open（视为无标记，防护失效仅此请求）
             return false;

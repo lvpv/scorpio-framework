@@ -14,5 +14,7 @@
  * </pre>
  *
  * <p>管理端与第三方共用一套票：登录只走 {@code /oauth2/token}。</p>
+ * @author lvpb
+ * @since 2026-12-09
  */
 package com.lvpb.scorpio.framework.oauth;

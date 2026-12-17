@@ -23,12 +23,14 @@ import org.springframework.context.annotation.Bean;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
  * 沙箱表达式引擎与公式执行自动装配。
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 @AutoConfiguration
@@ -130,6 +132,13 @@ public class ScorpioExpressionAutoConfiguration implements SmartInitializingSing
         return new ExpressionService(engine, validator, cache, properties, functionSetVersion());
     }
 
+    /**
+     * 表单表达式入口。
+     *
+     * @param assembler 公式集组装
+     * @param executionEngine 执行引擎
+     * @return 门面
+     */
     @Bean
     @ConditionalOnMissingBean
     public FormExpressionFacade formExpressionFacade(FormulaSetAssembler assembler,
@@ -172,11 +181,23 @@ public class ScorpioExpressionAutoConfiguration implements SmartInitializingSing
     private void registerSpiFunction(SandboxedAviatorEngine engine, FormulaFunctionProvider provider,
                                      String callName, String functionCode) {
         engine.instance().addFunction(new com.googlecode.aviator.runtime.function.AbstractFunction() {
+            /**
+             * SPI 函数在 Aviator 中的名字。
+             *
+             * @return 命名空间加函数码
+             */
             @Override
             public String getName() {
                 return callName;
             }
 
+            /**
+             * 单参数调用，把结果转成 Aviator 值。
+             *
+             * @param env 执行环境
+             * @param arg1 参数
+             * @return 函数结果
+             */
             @Override
             public com.googlecode.aviator.runtime.type.AviatorObject call(
                     java.util.Map<String, Object> env,
@@ -184,6 +205,14 @@ public class ScorpioExpressionAutoConfiguration implements SmartInitializingSing
                 return spiResult(provider.invoke(functionCode, List.of(arg1.getValue(env))));
             }
 
+            /**
+             * 双参数调用，把结果转成 Aviator 值。
+             *
+             * @param env 执行环境
+             * @param arg1 第一参数
+             * @param arg2 第二参数
+             * @return 函数结果
+             */
             @Override
             public com.googlecode.aviator.runtime.type.AviatorObject call(
                     java.util.Map<String, Object> env,
@@ -193,6 +222,15 @@ public class ScorpioExpressionAutoConfiguration implements SmartInitializingSing
                         List.of(arg1.getValue(env), arg2.getValue(env))));
             }
 
+            /**
+             * 三参数调用，把结果转成 Aviator 值。
+             *
+             * @param env 执行环境
+             * @param arg1 第一参数
+             * @param arg2 第二参数
+             * @param arg3 第三参数
+             * @return 函数结果
+             */
             @Override
             public com.googlecode.aviator.runtime.type.AviatorObject call(
                     java.util.Map<String, Object> env,
@@ -209,7 +247,7 @@ public class ScorpioExpressionAutoConfiguration implements SmartInitializingSing
      * SPI 返回值适配（Java → Aviator）。
      */
     private com.googlecode.aviator.runtime.type.AviatorObject spiResult(Object value) {
-        if ((value) == null) {
+        if (Objects.isNull(value)) {
             return com.googlecode.aviator.runtime.type.AviatorNil.NIL;
         }
         if (value instanceof Number number) {

@@ -1,12 +1,13 @@
 package com.lvpb.scorpio.framework.tenant.enums;
 
 /**
- * 租户隔离模式（16 号规格 Q-T02）
+ * 租户隔离模式
  *
  * <p>三值契约、首版两实现：FIELD/DATABASE 完整可用；SCHEMA 为契约预留
- * （配置或租户声明时启动 fail-fast——16 号 Q-T06）。</p>
+ * （配置或租户声明时启动 fail-fast）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public enum TenantIsolationMode {
 

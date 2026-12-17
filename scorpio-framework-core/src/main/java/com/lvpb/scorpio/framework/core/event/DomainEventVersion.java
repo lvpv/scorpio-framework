@@ -12,6 +12,7 @@ import java.lang.annotation.Target;
  * <p>标注在 {@link DomainEvent} 子类上；缺省视为 1。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

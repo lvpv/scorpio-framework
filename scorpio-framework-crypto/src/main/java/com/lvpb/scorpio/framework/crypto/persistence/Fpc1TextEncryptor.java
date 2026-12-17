@@ -3,17 +3,14 @@ package com.lvpb.scorpio.framework.crypto.persistence;
 import com.lvpb.scorpio.framework.core.contract.TextEncryptor;
 
 /**
- * core TextEncryptor 契约的 FPC1 承载（11 号 R1-13 上收本意兑现——23 号 Q3 裁决）
- *
- * <p><b>上收目的回顾</b>：接口在 core、实现在 crypto——mybatis 字段加密经
- * {@code ObjectProvider<core.TextEncryptor>} 收集本 Bean，<b>方向永远指向 core</b>，
- * mybatis 与 crypto 互不相识（防反向依赖）。</p>
+ * core TextEncryptor 契约的 FPC1 承载
  *
  * <p>三方法直通 {@link VersionedPersistentCryptoService}：encrypt 恒产 FPC1
  * 版本化密文；decrypt 双读；currentKeyId 即解析链当前 keyId（轮换追溯）。
- * 业务可注册自定义 TextEncryptor Bean 覆盖本实现（S-Default）。</p>
+ * 业务可注册自定义 TextEncryptor Bean 覆盖本实现。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class Fpc1TextEncryptor implements TextEncryptor {
 

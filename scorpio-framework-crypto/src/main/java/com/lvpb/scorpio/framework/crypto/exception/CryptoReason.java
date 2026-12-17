@@ -53,16 +53,31 @@ public enum CryptoReason implements FrameworkReason {
         this.message = message;
     }
 
+    /**
+     * 失败原因所属模块的短名。
+     *
+     * @return 模块短名
+     */
     @Override
     public String module() {
         return "crypto";
     }
 
+    /**
+     * 稳定原因名，取枚举常量名。
+     *
+     * @return 原因名
+     */
     @Override
     public String reason() {
         return name();
     }
 
+    /**
+     * 给人和日志看的说明。
+     *
+     * @return 可读说明
+     */
     @Override
     public String message() {
         return message;

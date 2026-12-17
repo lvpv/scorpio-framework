@@ -4,11 +4,13 @@ import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.Objects;
 
 /**
  * 超过 JS 安全整数（2^53-1）的整数，以及标注为长整型的值，按十进制文本写出。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 public final class ExcelLongText {
 
@@ -26,7 +28,7 @@ public final class ExcelLongText {
      */
     public static boolean exceedsSafeInteger(@Nullable Object value) {
         BigInteger integer = asInteger(value);
-        return integer != null && integer.abs().compareTo(SAFE_INTEGER) > 0;
+        return Objects.nonNull(integer) && integer.abs().compareTo(SAFE_INTEGER) > 0;
     }
 
     /**
@@ -36,7 +38,7 @@ public final class ExcelLongText {
      * @return 文本
      */
     public static String toPlain(@Nullable Object value) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             return "";
         }
         if (value instanceof BigDecimal decimal) {
@@ -55,7 +57,7 @@ public final class ExcelLongText {
     }
 
     private static @Nullable BigInteger asInteger(@Nullable Object value) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             return null;
         }
         if (value instanceof BigInteger integer) {

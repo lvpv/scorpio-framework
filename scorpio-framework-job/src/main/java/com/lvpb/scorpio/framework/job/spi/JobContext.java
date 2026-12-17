@@ -1,14 +1,15 @@
 package com.lvpb.scorpio.framework.job.spi;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.util.Map;
 
 /**
- * 任务执行上下文（30 号 Q1/Q3——处理器可见的全部执行环境）。
+ * 任务执行上下文（处理器可见的全部执行环境）。
  *
  * <p>租户唯一来源：配置快照（{@link #tenantId()}）——处理器禁止自行从请求
- * 上下文获取租户（Q3 红线；框架已在执行前注入 TenantContext，业务直接读
+ * 上下文获取租户（红线；框架已在执行前注入 TenantContext，业务直接读
  * 即可——本字段是显式契约面）。</p>
  *
  * @param jobConfigId 任务配置 ID
@@ -19,8 +20,9 @@ import java.util.Map;
  * @param operator    手动触发人（MANUAL 时有值）
  * @param params      任务参数（配置的 param 字符串解析——键值约定由业务自定）
  * @param traceId     链路追踪（执行边界签发）
- * @param retried     当前是第几次执行（1=首次，2+=重试——Q7 计数）
+ * @param retried     当前是第几次执行（1=首次，2+=重试——计数）
  * @author lvpb
+ * @since 2026-12-02
  */
 public record JobContext(
         Long jobConfigId,
@@ -39,7 +41,7 @@ public record JobContext(
      * @return 参数 Map；无参数或非 JSON 空表
      */
     public Map<String, Object> paramsAsMap() {
-        if (params == null || params.isBlank()) {
+        if (!StringUtils.hasText(params)) {
             return Map.of();
         }
         try {

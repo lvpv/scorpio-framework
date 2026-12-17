@@ -33,6 +33,7 @@ import com.lvpb.scorpio.framework.oauth.spi.OauthUserAuthenticator;
 import com.lvpb.scorpio.framework.oauth.spi.OauthUserInfoLoader;
 import com.lvpb.scorpio.framework.oauth.strategy.OauthServerStrategy;
 import java.util.List;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -43,6 +44,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.util.StringUtils;
 
 /**
  * OAuth2/OIDC 授权服务器自动装配。
@@ -58,6 +60,8 @@ public class ScorpioOauthAutoConfiguration {
 
     /**
      * 双票：强制 access 绝对寿命语义下 {@code autoRenew=false}（高于 yml）。
+     *
+     * @return 结果
      */
     @Bean
     @ConditionalOnMissingBean(OauthAuthSettingsOverlay.class)
@@ -65,6 +69,12 @@ public class ScorpioOauthAutoConfiguration {
         return new OauthAuthSettingsOverlay();
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param authSession 认证会话
+     * @return 结果
+     */
     @Bean
     @ConditionalOnBean(AuthSession.class)
     @ConditionalOnMissingBean
@@ -74,6 +84,9 @@ public class ScorpioOauthAutoConfiguration {
 
     /**
      * 注销事件 → 吊销 refresh_token（子系统 isSlo 废中心后管理台不能靠 RT 续命）。
+     *
+     * @param oauthSessionService OAuth会话服务
+     * @return 结果
      */
     @Bean
     @ConditionalOnBean(OauthSessionService.class)
@@ -83,6 +96,12 @@ public class ScorpioOauthAutoConfiguration {
         return new OauthLogoutRefreshRevokeListener(oauthSessionService);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param oauthSessionService OAuth会话服务
+     * @return 结果
+     */
     @Bean
     @ConditionalOnBean(OauthSessionService.class)
     @ConditionalOnMissingBean
@@ -90,12 +109,24 @@ public class ScorpioOauthAutoConfiguration {
         return new OauthServerStrategy(oauthSessionService);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param properties 配置
+     * @return 结果
+     */
     @Bean
     @ConditionalOnMissingBean
     public OauthPkceService oauthPkceService(ScorpioOauthProperties properties) {
         return new OauthPkceService(properties.getPkce());
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param properties 配置
+     * @return 结果
+     */
     @Bean
     @ConditionalOnProperty(prefix = "scorpio.oauth.oidc", name = "enabled", matchIfMissing = true)
     @ConditionalOnMissingBean
@@ -103,6 +134,12 @@ public class ScorpioOauthAutoConfiguration {
         return new OidcKeyService(properties.getOidc());
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param properties 配置
+     * @return 结果
+     */
     @Bean
     @ConditionalOnBean(OidcKeyService.class)
     @ConditionalOnMissingBean
@@ -110,6 +147,13 @@ public class ScorpioOauthAutoConfiguration {
         return new OidcDiscoveryService(properties);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param discoveryService 发现服务
+     * @param keyService 键服务
+     * @return 结果
+     */
     @Bean
     @ConditionalOnBean({OidcKeyService.class, OidcDiscoveryService.class})
     @ConditionalOnMissingBean
@@ -118,6 +162,13 @@ public class ScorpioOauthAutoConfiguration {
         return new OidcDiscoveryEndpoint(discoveryService, keyService);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param keyService 键服务
+     * @param userInfoLoaders 用户信息加载器
+     * @return 结果
+     */
     @Bean
     @ConditionalOnBean(OidcKeyService.class)
     @ConditionalOnMissingBean(ScorpioOidcScopeHandler.class)
@@ -126,12 +177,24 @@ public class ScorpioOauthAutoConfiguration {
         return new ScorpioOidcScopeHandler(keyService, userInfoLoaders);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @return 结果
+     */
     @Bean
     @ConditionalOnMissingBean
     public ClientAssertionAuthenticator clientAssertionAuthenticator() {
         return new ClientAssertionAuthenticator();
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param properties 配置
+     * @param discoveryServices 发现服务
+     * @return 结果
+     */
     @Bean
     @ConditionalOnProperty(prefix = "scorpio.oauth.device", name = "enabled", matchIfMissing = true)
     @ConditionalOnMissingBean
@@ -140,13 +203,20 @@ public class ScorpioOauthAutoConfiguration {
             ObjectProvider<OidcDiscoveryService> discoveryServices) {
         return new DeviceAuthorizationService(properties.getDevice(), () -> {
             OidcDiscoveryService discovery = discoveryServices.getIfAvailable();
-            if (discovery != null) {
+            if (Objects.nonNull(discovery)) {
                 return discovery.resolveIssuer();
             }
-            return (properties.getOidc().getIssuer() == null || properties.getOidc().getIssuer().isBlank() ? "http://127.0.0.1" : properties.getOidc().getIssuer());
+            return (!StringUtils.hasText(properties.getOidc().getIssuer()) ? "http://127.0.0.1" : properties.getOidc().getIssuer());
         });
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param deviceAuthorizationService 设备授权服务
+     * @param assertionAuthenticators 断言认证器
+     * @return 结果
+     */
     @Bean
     @ConditionalOnBean(DeviceAuthorizationService.class)
     @ConditionalOnMissingBean
@@ -156,6 +226,14 @@ public class ScorpioOauthAutoConfiguration {
         return new DeviceAuthorizationEndpoint(deviceAuthorizationService, assertionAuthenticators);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param userInfoLoaders 用户信息加载器
+     * @param pkceServices PKCE服务
+     * @param assertionAuthenticators 断言认证器
+     * @return 结果
+     */
     @Bean
     @ConditionalOnMissingBean
     public OauthEndpoints oauthEndpoints(
@@ -165,12 +243,24 @@ public class ScorpioOauthAutoConfiguration {
         return new OauthEndpoints(userInfoLoaders, pkceServices, assertionAuthenticators);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @return 结果
+     */
     @Bean
     @ConditionalOnMissingBean(name = "oauthExcludePathContributor")
     public ExcludePathContributor oauthExcludePathContributor() {
         return new OauthExcludePathContributor();
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param userAuthenticator 用户认证器
+     * @param oauthSessionService OAuth会话服务
+     * @return 结果
+     */
     @Bean
     @ConditionalOnBean({OauthUserAuthenticator.class, OauthSessionService.class})
     @ConditionalOnMissingBean
@@ -179,12 +269,24 @@ public class ScorpioOauthAutoConfiguration {
         return new PasswordGrantHandler(userAuthenticator, oauthSessionService);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @return 结果
+     */
     @Bean
     @ConditionalOnMissingBean
     public RefreshTokenGrantHandler refreshTokenGrantHandler() {
         return new RefreshTokenGrantHandler();
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param userAuthenticator 用户认证器
+     * @param oauthSessionService OAuth会话服务
+     * @return 结果
+     */
     @Bean
     @ConditionalOnBean({OauthUserAuthenticator.class, OauthSessionService.class})
     @ConditionalOnMissingBean
@@ -193,6 +295,13 @@ public class ScorpioOauthAutoConfiguration {
         return new SmsCodeGrantHandler(userAuthenticator, oauthSessionService);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param userAuthenticator 用户认证器
+     * @param oauthSessionService OAuth会话服务
+     * @return 结果
+     */
     @Bean
     @ConditionalOnBean({OauthUserAuthenticator.class, OauthSessionService.class})
     @ConditionalOnMissingBean
@@ -201,6 +310,14 @@ public class ScorpioOauthAutoConfiguration {
         return new QrCodeGrantHandler(userAuthenticator, oauthSessionService);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param userAuthenticator 用户认证器
+     * @param oauthSessionService OAuth会话服务
+     * @param applicationContext 应用上下文
+     * @return 结果
+     */
     @Bean
     @ConditionalOnBean({OauthUserAuthenticator.class, OauthSessionService.class})
     @ConditionalOnMissingBean
@@ -211,6 +328,14 @@ public class ScorpioOauthAutoConfiguration {
         return new SocialGrantHandler(userAuthenticator, oauthSessionService, applicationContext);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param deviceAuthorizationService 设备授权服务
+     * @param userAuthenticator 用户认证器
+     * @param oauthSessionService OAuth会话服务
+     * @return 结果
+     */
     @Bean
     @ConditionalOnBean({
             DeviceAuthorizationService.class,
@@ -228,6 +353,13 @@ public class ScorpioOauthAutoConfiguration {
 
     /**
      * 启动后：注册 GrantHandler、包装 DataResolver（private_key_jwt）、OIDC / PKCE。
+     *
+     * @param properties 配置
+     * @param pkceServices PKCE服务
+     * @param oidcHandlers OIDC 范围处理器
+     * @param discoveryServices 发现服务
+     * @param grantTypeHandlers 授权类型处理器
+     * @return 结果
      */
     @Bean
     public SmartInitializingSingleton scorpioOauthPostInit(
@@ -248,17 +380,17 @@ public class ScorpioOauthAutoConfiguration {
 
             SaOAuth2ServerConfig serverConfig = SaOAuth2Manager.getServerConfig();
             if (properties.getOidc().isEnabled()) {
-                if ((properties.getOidc().getIssuer() != null && !properties.getOidc().getIssuer().isBlank())) {
+                if ((StringUtils.hasText(properties.getOidc().getIssuer()))) {
                     serverConfig.getOidc().setIss(properties.getOidc().getIssuer().trim());
                 }
                 serverConfig.getOidc().setIdTokenTimeout(properties.getOidc().getIdTokenTimeout());
                 ScorpioOidcScopeHandler handler = oidcHandlers.getIfAvailable();
-                if (handler != null) {
+                if (Objects.nonNull(handler)) {
                     SaOAuth2Strategy.instance.registerScopeHandler(handler);
                     log.info("[scorpio][oauth][oidc] ScorpioOidcScopeHandler 已注册（RS256 id_token）");
                 }
                 OidcDiscoveryService discovery = discoveryServices.getIfAvailable();
-                if (discovery != null) {
+                if (Objects.nonNull(discovery)) {
                     log.info("[scorpio][oauth][oidc] discovery={} jwks={}",
                             properties.getOidc().getDiscoveryPath(),
                             properties.getOidc().getJwksPath());
@@ -269,7 +401,7 @@ public class ScorpioOauthAutoConfiguration {
                         OauthConstants.Path.DEVICE_AUTHORIZATION);
             }
             OauthPkceService pkce = pkceServices.getIfAvailable();
-            if (pkce != null && pkce.enabled()) {
+            if (Objects.nonNull(pkce) && pkce.enabled()) {
                 SaOAuth2DataGenerate current = SaOAuth2Manager.getDataGenerate();
                 if (!(current instanceof PkceDataGenerate)) {
                     SaOAuth2Manager.setDataGenerate(new PkceDataGenerate(current, pkce));

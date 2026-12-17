@@ -10,6 +10,7 @@ import com.lvpb.scorpio.framework.core.event.DomainEvent;
  * 对端 ack 能回写同一 Outbox 行之前，可靠档拒绝这两种通道。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface EventTransport {
 

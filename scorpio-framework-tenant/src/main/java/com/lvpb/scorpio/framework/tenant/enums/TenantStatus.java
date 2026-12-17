@@ -1,9 +1,10 @@
 package com.lvpb.scorpio.framework.tenant.enums;
 
 /**
- * 租户状态（16 号规格 Q-T07——status 运行时防线的判定值）
+ * 租户状态（status 运行时防线的判定值）
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public enum TenantStatus {
 

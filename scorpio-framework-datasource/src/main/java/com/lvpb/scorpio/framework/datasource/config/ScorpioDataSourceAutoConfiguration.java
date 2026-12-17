@@ -38,6 +38,7 @@ import lombok.extern.slf4j.Slf4j;
  * 动态数据源、驱动白名单与多库迁移编排装配。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 @AutoConfiguration
@@ -155,7 +156,7 @@ public class ScorpioDataSourceAutoConfiguration implements InitializingBean {
     }
 
     /**
-     * 数据源感知线程池 —— 跨线程传递数据源标识
+     * 数据源感知线程池 ——跨线程传递数据源标识
      *
      * <p>仅此线程池自动传播数据源上下文，其他线程池不受影响。
      * 使用方式：{@code @Async("dsAwareExecutor")} 或手动注入使用。
@@ -177,7 +178,7 @@ public class ScorpioDataSourceAutoConfiguration implements InitializingBean {
     }
 
     /**
-     * 驱动准入白名单注册表（Q-D04：运行时注册表，空即放行配置即执法；
+     * 驱动准入白名单注册表（运行时注册表，空即放行配置即执法；
      * 持久化归平台业务，启动灌回——平台管理端 register API 动态登记）。
      *
      * @return 白名单注册表
@@ -186,7 +187,7 @@ public class ScorpioDataSourceAutoConfiguration implements InitializingBean {
     @ConditionalOnMissingBean
     public DriverWhitelistRegistry driverWhitelistRegistry() {
         DriverWhitelistRegistry registry = new DriverWhitelistRegistry();
-        // 白名单种子灌入（Q-D04：yml 类型名 → DatabaseRegistry 补全三元组 → 运行时注册表；
+        // 白名单种子灌入：yml 类型名 → DatabaseRegistry 补全三元组 → 运行时注册表；
         // 本方法内完成以解装配类自引用循环——动态接入的第七库由管理端 register API
         // 登记，持久化归平台业务）
         for (String type : properties.getDriverWhitelist()) {

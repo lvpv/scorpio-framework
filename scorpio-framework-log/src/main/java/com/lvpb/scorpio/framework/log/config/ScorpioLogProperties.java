@@ -8,9 +8,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * log 配置面（39 号 Q7——五段全安全缺省：零配置起步即完整可用）。
+ * log 配置面（五段全安全缺省：零配置起步即完整可用）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Data
 @ConfigurationProperties(prefix = "scorpio.log")
@@ -54,6 +55,9 @@ public class ScorpioLogProperties {
 
     /**
      * 操作日志配置。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Data
     public static class Operation {
@@ -64,7 +68,7 @@ public class ScorpioLogProperties {
         private boolean enabled = true;
 
         /**
-         * 缺省投递模式（缺省 ASYNC——宪法"注解切面默认 ASYNC"）
+         * 缺省投递模式。未单独指定时用 ASYNC
          */
         private String defaultDelivery = "ASYNC";
 
@@ -77,6 +81,9 @@ public class ScorpioLogProperties {
 
     /**
      * 登录日志配置。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Data
     public static class Login {
@@ -92,13 +99,16 @@ public class ScorpioLogProperties {
         private boolean recordLogout = false;
 
         /**
-         * 投递模式（缺省 RELIABLE——36 号决策④）
+         * 投递模式（缺省 RELIABLE）
          */
         private String delivery = "RELIABLE";
     }
 
     /**
      * 安全日志配置。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Data
     public static class Security {
@@ -109,13 +119,16 @@ public class ScorpioLogProperties {
         private boolean enabled = true;
 
         /**
-         * 投递模式（缺省 RELIABLE——36 号决策④）
+         * 投递模式（缺省 RELIABLE）
          */
         private String delivery = "RELIABLE";
     }
 
     /**
      * 异步批量投递配置。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Data
     public static class Async {
@@ -138,6 +151,9 @@ public class ScorpioLogProperties {
 
     /**
      * 脱敏配置。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Data
     public static class Mask {

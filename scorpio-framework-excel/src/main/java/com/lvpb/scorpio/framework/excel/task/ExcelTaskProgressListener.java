@@ -1,14 +1,15 @@
 package com.lvpb.scorpio.framework.excel.task;
 
 /**
- * 任务进度监听（32 号 Q4/Q5——段边界的进度上报+取消检查锚）。
+ * 任务进度监听（段边界的进度上报+取消检查锚）。
  *
- * <p><b>同一边界循环</b>（32 号记录 7）：分批导入的批间检查点与取消检查
+ * <p><b>同一边界循环</b>：分批导入的批间检查点与取消检查
  * 复用同一边界——编排方（ExcelService）在段边界调 {@link #onSegment}，
  * 任务执行器实现本接口做 updateProgress+心跳；{@link #isCanceled}
  * 在同边界查询任务行 cancel_flag，true 时编排方抛取消终止。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface ExcelTaskProgressListener {
 

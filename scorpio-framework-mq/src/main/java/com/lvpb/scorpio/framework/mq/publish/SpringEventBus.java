@@ -26,6 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -37,6 +38,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * 本机恰好一次。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class SpringEventBus implements EventBus {
@@ -76,10 +78,10 @@ public class SpringEventBus implements EventBus {
         this.broadcasterProvider = broadcasterProvider;
         this.registry = registry;
         this.properties = properties;
-        this.metrics = metrics == null ? MqMetrics.NOOP : metrics;
-        TransactionTemplate template = transactionManager != null
+        this.metrics = Objects.isNull(metrics) ? MqMetrics.NOOP : metrics;
+        TransactionTemplate template = Objects.nonNull(transactionManager)
                 ? new TransactionTemplate(transactionManager) : null;
-        if (template != null) {
+        if (Objects.nonNull(template)) {
             template.setPropagationBehavior(TransactionTemplate.PROPAGATION_REQUIRES_NEW);
         }
         this.standaloneTransaction = template;
@@ -94,11 +96,21 @@ public class SpringEventBus implements EventBus {
         return broadcastFallbackCount.get();
     }
 
+    /**
+     * 发布领域事件。
+     *
+     * @param event 事件
+     */
     @Override
     public void publish(DomainEvent event) {
         afterCommitOrNow(() -> eventPublisher.publishEvent(event));
     }
 
+    /**
+     * 向全部实例广播领域事件。
+     *
+     * @param event 事件
+     */
     @Override
     public void publishBroadcast(DomainEvent event) {
         if (!properties.getBroadcast().isEnabled()) {
@@ -110,31 +122,47 @@ public class SpringEventBus implements EventBus {
         afterCommitOrNow(() -> deliverBroadcast(event, payload));
     }
 
+    /**
+     * 把领域事件写入 Outbox，待提交后投递。
+     *
+     * @param event 事件
+     */
     @Override
     public void publishReliable(DomainEvent event) {
         enqueue(requireStore(), event, LocalDateTime.now());
     }
 
+    /**
+     * 把领域事件推迟到指定时间后再投递。
+     *
+     * @param event 事件
+     * @param delay 延迟
+     */
     @Override
     public void publishDelayed(DomainEvent event, Duration delay) {
         OutboxStore store = requireStore();
-        if (delay == null || delay.isNegative() || delay.isZero()) {
+        if (Objects.isNull(delay) || delay.isNegative() || delay.isZero()) {
             throw new FrameworkException(MqReason.EVENT_DELAY_INVALID);
         }
         enqueue(store, event, LocalDateTime.now().plus(delay));
     }
 
+    /**
+     * 批量写入 Outbox。
+     *
+     * @param events 事件列表
+     */
     @Override
     public void publishBatch(List<? extends DomainEvent> events) {
         OutboxStore store = requireStore();
-        if ((events == null || events.isEmpty())) {
+        if ((Objects.isNull(events) || events.isEmpty())) {
             return;
         }
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             writeOutbox(store, events.stream().map(event -> buildRecord(store, event, LocalDateTime.now())).toList());
         } else {
             TransactionTemplate template = standaloneTransaction;
-            if (template == null) {
+            if (Objects.isNull(template)) {
                 writeOutbox(store, events.stream().map(event -> buildRecord(store, event, LocalDateTime.now())).toList());
             } else {
                 template.executeWithoutResult(status -> writeOutbox(store,
@@ -146,7 +174,7 @@ public class SpringEventBus implements EventBus {
 
     private void deliverBroadcast(DomainEvent event, String payload) {
         EventBroadcaster broadcaster = broadcasterProvider.getIfAvailable();
-        if (broadcaster == null) {
+        if (Objects.isNull(broadcaster)) {
             log.warn("[scorpio][mq] 广播底座缺席，本机一次（{}）", EventPayloadCodec.observeLine(event));
             publishLocalFallback(event);
             return;
@@ -170,7 +198,7 @@ public class SpringEventBus implements EventBus {
             writeOutbox(store, List.of(buildRecord(store, event, availableAt)));
             return;
         }
-        if (standaloneTransaction == null) {
+        if (Objects.isNull(standaloneTransaction)) {
             writeOutbox(store, List.of(buildRecord(store, event, availableAt)));
             return;
         }
@@ -197,7 +225,7 @@ public class SpringEventBus implements EventBus {
         record.setSource(event.getSource());
         record.setAggregateType(event.getAggregateType());
         record.setAggregateId(event.getAggregateId());
-        if (event.getAggregateType() != null && event.getAggregateId() != null) {
+        if (Objects.nonNull(event.getAggregateType()) && Objects.nonNull(event.getAggregateId())) {
             record.setAggregateSequence(store.nextSequence(tenantId, event.getAggregateType(), event.getAggregateId()));
         }
         record.setPayload(payload);
@@ -214,7 +242,7 @@ public class SpringEventBus implements EventBus {
             store.insertBatch(records);
             return;
         }
-        if (standaloneTransaction == null) {
+        if (Objects.isNull(standaloneTransaction)) {
             store.insertBatch(records);
             return;
         }
@@ -222,7 +250,7 @@ public class SpringEventBus implements EventBus {
     }
 
     private void requireRegistered(DomainEvent event) {
-        if (registry.resolve(event.getEventType()) == null) {
+        if (Objects.isNull(registry.resolve(event.getEventType()))) {
             throw new FrameworkException(MqReason.EVENT_TYPE_NOT_REGISTERED);
         }
     }
@@ -235,7 +263,7 @@ public class SpringEventBus implements EventBus {
             throw new BusinessException(CoreExceptionCode.EVENT_RELIABLE_NOT_SUPPORTED);
         }
         OutboxStore store = storeProvider.getIfAvailable();
-        if (store == null) {
+        if (Objects.isNull(store)) {
             throw new BusinessException(CoreExceptionCode.EVENT_RELIABLE_NOT_SUPPORTED);
         }
         return store;
@@ -247,6 +275,7 @@ public class SpringEventBus implements EventBus {
      * @param action 发布动作
      */
     private void afterCommitOrNow(Runnable action) {
+        // 热路径 ThreadLocal：用 Boolean.TRUE.equals 读取，避免 == null
         if (Boolean.TRUE.equals(IN_AFTER_COMMIT.get())) {
             action.run();
             return;

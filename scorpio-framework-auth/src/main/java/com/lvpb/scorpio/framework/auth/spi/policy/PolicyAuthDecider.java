@@ -6,6 +6,7 @@ package com.lvpb.scorpio.framework.auth.spi.policy;
  * <p>policy 缺席时无 Bean，鉴权保持原语义。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @FunctionalInterface
 public interface PolicyAuthDecider {

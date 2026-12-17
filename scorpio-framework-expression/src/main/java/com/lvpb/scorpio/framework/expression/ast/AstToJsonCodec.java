@@ -7,9 +7,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
- * AST 协议编解码器（35 号 Q2——前后端统一协议的序列化形态）。
+ * AST 协议编解码器（前后端统一协议的序列化形态）。
  *
  * <p><b>判别器设计</b>：sealed 接口的 record 无天然多态类型信息（全局
  * ObjectMapper 不启用 default typing——core 治理纪律），本 Codec 以
@@ -18,6 +19,7 @@ import java.util.Map;
  * 产出/消费（协议契约双方对齐，不依赖 Jackson 多态特性）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public final class AstToJsonCodec {
 
@@ -86,7 +88,7 @@ public final class AstToJsonCodec {
         if (node instanceof AstNode.Lookup(String objectCode, String fieldCode, AstNode condition)) {
             Map<String, Object> result = map("lookup", "objectCode", objectCode);
             result.put("fieldCode", fieldCode);
-            if ((condition) != null) {
+            if (Objects.nonNull(condition)) {
                 result.put("condition", encode(condition));
             }
             return result;
@@ -109,7 +111,7 @@ public final class AstToJsonCodec {
     public static AstNode decode(String json) {
         Map<String, Object> raw = JsonUtils.fromJson(json, new TypeReference<>() {
         });
-        if ((raw) == null) {
+        if (Objects.isNull(raw)) {
             throw new IllegalArgumentException("AST JSON 为空");
         }
         return decodeNode(raw);
@@ -152,7 +154,7 @@ public final class AstToJsonCodec {
             }
             case "lookup" -> new AstNode.Lookup(String.valueOf(raw.get("objectCode")),
                     String.valueOf(raw.get("fieldCode")),
-                    (raw.get("condition")) == null ? null
+                    Objects.isNull(raw.get("condition")) ? null
                             : decodeNode((Map<String, Object>) raw.get("condition")));
             case "aggregate" -> new AstNode.Aggregate(String.valueOf(raw.get("relationCode")),
                     String.valueOf(raw.get("fieldCode")),

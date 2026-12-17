@@ -41,11 +41,13 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 出站 HTTP 安全策略与调用自动装配。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 @AutoConfiguration
@@ -105,16 +107,16 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
             ObjectProvider<RedissonRef> redisson) {
         RedissonRef ref = redisson.getIfAvailable();
         return new OutboundWhitelistSnapshot(storeProvider.getIfAvailable(),
-                ref == null ? null : ref.value,
+                Objects.isNull(ref) ? null : ref.value,
                 properties.getSnapshot().getRefreshInterval());
     }
 
     /**
-     * 放行裁决器。
+     * 放行判断。
      *
      * @param snapshot      快照
      * @param sceneRegistry 场景
-     * @return 裁决器
+     * @return 放行判断
      */
     @Bean
     @ConditionalOnMissingBean
@@ -137,8 +139,8 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
         RedissonRef redis = redisson.getIfAvailable();
         BreakerRef fuse = breaker.getIfAvailable();
         return new OutboundResilienceGuard(
-                redis == null ? null : redis.value,
-                fuse == null ? null : fuse.value,
+                Objects.isNull(redis) ? null : redis.value,
+                Objects.isNull(fuse) ? null : fuse.value,
                 properties.getBulkhead().getMaxConcurrent());
     }
 
@@ -153,7 +155,7 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
     public OutboundSecretProvider configOutboundSecretProvider(ObjectProvider<Fpc1Ref> fpc1) {
         Fpc1Ref ref = fpc1.getIfAvailable();
         return new ConfigOutboundSecretProvider(properties.getSigner().getSecrets(),
-                ref == null ? null : ref.decrypt,
+                Objects.isNull(ref) ? null : ref.decrypt,
                 properties.getSigner().getAppId());
     }
 
@@ -186,7 +188,7 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
      * 受控出站客户端。
      *
      * @param sceneRegistry   场景
-     * @param policyResolver  裁决
+     * @param policyResolver 放行判断
      * @param resilienceGuard 护栏
      * @param signersProvider 签名器
      * @param secretProvider  密钥
@@ -212,15 +214,15 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
      */
     @Override
     public void afterSingletonsInstantiated() {
-        OutboundProfile profile = properties.getProfile() == null
+        OutboundProfile profile = Objects.isNull(properties.getProfile())
                 ? OutboundProfile.STRICT : properties.getProfile();
         OutboundWhitelistStore store = applicationContext.getBeanProvider(OutboundWhitelistStore.class)
                 .getIfAvailable();
-        if (profile != OutboundProfile.PUBLIC && store == null) {
+        if (profile != OutboundProfile.PUBLIC && Objects.isNull(store)) {
             throw new FrameworkException(OutboundReason.OUTBOUND_STORE_REQUIRED);
         }
-        boolean ymlRules = properties.getRules() != null && !properties.getRules().isEmpty();
-        if (ymlRules && store != null && !(store instanceof YmlOutboundWhitelistStore)) {
+        boolean ymlRules = Objects.nonNull(properties.getRules()) && !properties.getRules().isEmpty();
+        if (ymlRules && Objects.nonNull(store) && !(store instanceof YmlOutboundWhitelistStore)) {
             log.warn("[scorpio][outbound] 已有 OutboundWhitelistStore，yml rules 未并入: {}",
                     store.getClass().getName());
         }
@@ -229,11 +231,11 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
         snapshot.startCalibration();
         Object mqPresent = applicationContext.getBeanProvider(
                 com.lvpb.scorpio.framework.core.event.EventBus.class).getIfAvailable();
-        String source = store == null ? "无"
+        String source = Objects.isNull(store) ? "无"
                 : store instanceof YmlOutboundWhitelistStore ? "yml rules"
                 : store.getClass().getSimpleName();
         BreakerRef breakerRef = applicationContext.getBeanProvider(BreakerRef.class).getIfAvailable();
-        boolean breakerPresent = breakerRef != null && breakerRef.value != null;
+        boolean breakerPresent = Objects.nonNull(breakerRef) && Objects.nonNull(breakerRef.value);
         Object auditRegistered = applicationContext.containsBean("outboundAuditEventRegistered")
                 ? applicationContext.getBean("outboundAuditEventRegistered") : 0;
         log.info("[scorpio] outbound 已装配（profile: {} | 策略源: {} | 熔断: {} | "
@@ -242,7 +244,7 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
                 source,
                 breakerPresent ? "protection" : "缺席（放行）",
                 properties.getSignedScenes().size(),
-                mqPresent != null ? "mq 事件+日志双轨" : "纯日志降级",
+                Objects.nonNull(mqPresent) ? "mq 事件+日志双轨" : "纯日志降级",
                 auditRegistered,
                 properties.getBulkhead().getMaxConcurrent(),
                 properties.getConnectTimeout(), properties.getReadTimeout(),
@@ -273,6 +275,9 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
 
     /**
      * Redisson 在 classpath 时才加载。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(org.redisson.api.RedissonClient.class)
@@ -288,6 +293,9 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
 
     /**
      * protection 熔断类在 classpath 时才加载。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(com.lvpb.scorpio.framework.protection.circuitbreaker.CircuitBreakerManager.class)
@@ -303,6 +311,9 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
 
     /**
      * crypto 在 classpath 时才加载。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(com.lvpb.scorpio.framework.crypto.persistence.VersionedPersistentCryptoService.class)
@@ -314,12 +325,15 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
                 ObjectProvider<com.lvpb.scorpio.framework.crypto.persistence.VersionedPersistentCryptoService> services) {
             com.lvpb.scorpio.framework.crypto.persistence.VersionedPersistentCryptoService service =
                     services.getIfAvailable();
-            return new Fpc1Ref(service == null ? null : service::decrypt);
+            return new Fpc1Ref(Objects.isNull(service) ? null : service::decrypt);
         }
     }
 
     /**
      * mq 在场时自报注册出站审计事件。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry.class)
@@ -330,7 +344,7 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
         public Integer outboundAuditEventRegistered(
                 ObjectProvider<com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry> registries) {
             com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry registry = registries.getIfAvailable();
-            if (registry == null) {
+            if (Objects.isNull(registry)) {
                 return 0;
             }
             return registry.register(
@@ -341,6 +355,9 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
 
     /**
      * yml {@code scorpio.outbound.rules} 非空。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     public static class OutboundRulesPresentCondition implements Condition {
 

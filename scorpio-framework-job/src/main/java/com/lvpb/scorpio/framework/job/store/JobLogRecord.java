@@ -5,9 +5,10 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDateTime;
 
 /**
- * 任务执行日志行（30 号 Q10——append-only 全字段）。
+ * 任务执行日志行（append-only 全字段）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public record JobLogRecord(
         Long id,
@@ -34,7 +35,7 @@ public record JobLogRecord(
         LocalDateTime createTime) {
 
     /**
-     * 执行状态七态（Q8）。
+     * 执行状态七态。
      */
     public static final String STATUS_ACCEPTED = "ACCEPTED";
     public static final String STATUS_RUNNING = "RUNNING";
@@ -45,7 +46,7 @@ public record JobLogRecord(
     public static final String STATUS_CANCELED = "CANCELED";
 
     /**
-     * 触发类型五类（Q8）。
+     * 触发类型五类。
      */
     public static final String TRIGGER_SCHEDULED = "SCHEDULED";
     public static final String TRIGGER_MANUAL = "MANUAL";

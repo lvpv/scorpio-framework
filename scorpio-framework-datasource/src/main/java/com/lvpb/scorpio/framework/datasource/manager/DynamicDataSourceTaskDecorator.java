@@ -1,11 +1,12 @@
 package com.lvpb.scorpio.framework.datasource.manager;
 
 import com.baomidou.dynamic.datasource.toolkit.DynamicDataSourceContextHolder;
+import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.core.task.TaskDecorator;
 
 /**
- * 动态数据源线程上下文装饰器 —— 跨线程池传递数据源标识
+ * 动态数据源线程上下文装饰器 ——跨线程池传递数据源标识
  *
  * <p>仅对显式设置了此装饰器的线程池生效，不影响其他线程池。
  * 任务提交时捕获当前线程的数据源标识（ThreadLocal），
@@ -15,7 +16,7 @@ import org.springframework.core.task.TaskDecorator;
  * 装饰器直接放行，无任何额外操作。
  *
  * @author lvpb
- * @date 2026-09-08
+ * @since 2026-09-08
  */
 @NullMarked
 public class DynamicDataSourceTaskDecorator implements TaskDecorator {
@@ -29,7 +30,7 @@ public class DynamicDataSourceTaskDecorator implements TaskDecorator {
     @Override
     public Runnable decorate(Runnable runnable) {
         String dsKey = DynamicDataSourceContextHolder.peek();
-        if (dsKey == null) {
+        if (Objects.isNull(dsKey)) {
             return runnable;
         }
         return () -> {

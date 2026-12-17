@@ -12,14 +12,17 @@ import com.lvpb.scorpio.framework.job.store.JobLogStore;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.quartz.SchedulerException;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 短注册 API（波 2）：台账 + Quartz 同生共死。L1 无 HTTP。
  *
  * @author lvpb
+ * @since 2026-12-14
  */
 @Slf4j
 public class JobScheduleService {
@@ -72,8 +75,8 @@ public class JobScheduleService {
     public JobConfig create(JobConfig draft) {
         validate(draft);
         LocalDateTime now = LocalDateTime.now();
-        long id = draft.id() == null ? JobIds.next() : draft.id();
-        JobConfig toInsert = withTimes(withId(draft, id), draft.createTime() == null ? now : draft.createTime(), now);
+        long id = Objects.isNull(draft.id()) ? JobIds.next() : draft.id();
+        JobConfig toInsert = withTimes(withId(draft, id), Objects.isNull(draft.createTime()) ? now : draft.createTime(), now);
         JobConfig stored = configStore.insert(toInsert);
         applyQuartz(stored);
         configStore.markChanged();
@@ -87,7 +90,7 @@ public class JobScheduleService {
      * @return 更新后
      */
     public JobConfig update(JobConfig draft) {
-        if (draft.id() == null) {
+        if (Objects.isNull(draft.id())) {
             throw new FrameworkException(JobReason.JOB_SCHEDULE_FAILED, "更新缺 id");
         }
         validate(draft);
@@ -232,14 +235,14 @@ public class JobScheduleService {
                 continue;
             }
             java.time.Duration timeout = properties.getRecoveryTimeout();
-            if (row.jobConfigId() != null) {
+            if (Objects.nonNull(row.jobConfigId())) {
                 JobConfig config = configStore.findById(row.jobConfigId()).orElse(null);
-                if (config != null && config.monitorTimeoutMs() != null && config.monitorTimeoutMs() > 0) {
+                if (Objects.nonNull(config) && Objects.nonNull(config.monitorTimeoutMs()) && config.monitorTimeoutMs() > 0) {
                     timeout = java.time.Duration.ofMillis(config.monitorTimeoutMs());
                 }
             }
-            LocalDateTime anchor = row.heartbeatTime() != null ? row.heartbeatTime() : row.startTime();
-            if (anchor != null && anchor.isBefore(now.minus(timeout))) {
+            LocalDateTime anchor = Objects.nonNull(row.heartbeatTime()) ? row.heartbeatTime() : row.startTime();
+            if (Objects.nonNull(anchor) && anchor.isBefore(now.minus(timeout))) {
                 logStore.markTerminal(row.id(), JobLogRecord.STATUS_TIMEOUT, null, "hanging recovered",
                         now, 0);
                 recovered++;
@@ -256,15 +259,15 @@ public class JobScheduleService {
      * @return 删除条数
      */
     public int cleanLogsNow(@Nullable Long jobConfigId, @Nullable Integer days) {
-        if (jobConfigId == null) {
+        if (Objects.isNull(jobConfigId)) {
             int before = logStore.listRecent(null, 10_000).size();
             new com.lvpb.scorpio.framework.job.execute.JobLogCleanService(configStore, logStore, properties)
                     .cleanRound();
             return Math.max(before - logStore.listRecent(null, 10_000).size(), 0);
         }
         Integer taskDays = configStore.findById(jobConfigId).map(JobConfig::logRetentionDays).orElse(null);
-        int retain = days != null && days > 0 ? days
-                : (taskDays != null && taskDays > 0 ? taskDays : properties.getLogRetentionDays());
+        int retain = Objects.nonNull(days) && days > 0 ? days
+                : (Objects.nonNull(taskDays) && taskDays > 0 ? taskDays : properties.getLogRetentionDays());
         return logStore.cleanExpired(jobConfigId, LocalDateTime.now().minusDays(retain), properties.getCleanupBatch());
     }
 
@@ -284,10 +287,10 @@ public class JobScheduleService {
             JobCronUtils.validateCron(config.cronExpression(),
                     JobCronUtils.resolveTimezone(config.timezone()));
         }
-        if (JobConfig.SCHEDULE_ONCE.equals(config.scheduleType()) && config.fireOnceTime() == null) {
+        if (JobConfig.SCHEDULE_ONCE.equals(config.scheduleType()) && Objects.isNull(config.fireOnceTime())) {
             throw new FrameworkException(JobReason.JOB_SCHEDULE_FAILED, "ONCE 任务缺触发时间");
         }
-        if ((config.jobName() == null || config.jobName().isBlank()) || (config.jobGroup() == null || config.jobGroup().isBlank())) {
+        if ((!StringUtils.hasText(config.jobName())) || (!StringUtils.hasText(config.jobGroup()))) {
             throw new FrameworkException(JobReason.JOB_SCHEDULE_FAILED, "任务名与分组必填");
         }
     }

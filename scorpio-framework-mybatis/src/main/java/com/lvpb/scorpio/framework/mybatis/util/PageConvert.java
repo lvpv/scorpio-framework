@@ -11,13 +11,14 @@ import com.lvpb.scorpio.framework.core.page.PageRequest;
 import com.lvpb.scorpio.framework.core.page.PageResult;
 import com.lvpb.scorpio.framework.core.page.SortField;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 分页桥接（14 号规格 Q-M07）
+ * 分页桥接
  *
  * <p>core 协议层分页对象（PageRequest/PageResult）↔ MP 执行层分页对象
  * （Page/IPage）的双向转换器——协议层字段干净（不带 MP 内部字段），业务层
@@ -33,6 +34,7 @@ import org.jspecify.annotations.Nullable;
  * 分页照常执行，排序属增强不阻断主流程。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class PageConvert {
@@ -46,22 +48,19 @@ public final class PageConvert {
      * @return MP 分页对象
      */
     public static <T> Page<T> toPage(@Nullable PageRequest request, @Nullable Class<T> entityClass) {
-        // Optional 归一化（弃 hutool defaultIfNull：hutool 缺 @NonNull 返回注解，
-        // IDEA 静态分析对后续方法调用保守告警 NPE——Optional 语义 IDEA 100% 信任）
         PageRequest safeRequest = Optional.ofNullable(request).orElseGet(PageRequest::new);
         Page<T> page = new Page<>(safeRequest.getSafePageNum(), safeRequest.getSafePageSize());
-        if (entityClass == null) {
+        if (Objects.isNull(entityClass)) {
             return page;
         }
         TableInfo tableInfo = TableInfoHelper.getTableInfo(entityClass);
-        if (tableInfo == null) {
+        if (Objects.isNull(tableInfo)) {
             return page;
         }
-        // 白名单封闭集 = 主键属性名 + 普通字段属性名（Q-M07 修订：@TableId 主键存于
-        // keyProperty/keyColumn 而非 fieldList——遗漏主键会导致按主键排序被静默丢弃）
+        // 白名单含主键属性。主键在 keyProperty，不在 fieldList，漏掉则按主键排序会被丢掉。
         List<TableFieldInfo> fieldList = tableInfo.getFieldList();
         java.util.Set<String> allowedFields = new java.util.HashSet<>();
-        if (tableInfo.getKeyProperty() != null) {
+        if (Objects.nonNull(tableInfo.getKeyProperty())) {
             allowedFields.add(tableInfo.getKeyProperty());
         }
         fieldList.forEach(field -> allowedFields.add(field.getProperty()));
@@ -93,7 +92,7 @@ public final class PageConvert {
      * @return 协议层分页结果
      */
     public static <T> PageResult<T> toResult(@Nullable IPage<T> page) {
-        if (page == null) {
+        if (Objects.isNull(page)) {
             PageRequest fallback = new PageRequest();
             return PageResult.empty(fallback.getSafePageNum(), fallback.getSafePageSize());
         }

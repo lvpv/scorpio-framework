@@ -6,6 +6,7 @@ import org.jspecify.annotations.Nullable;
  * 公式注入防护。去掉首部空白后再看第一个字符，若是 {@code = + - @} 则在原文前加单引号。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class ExcelFormulaGuard {
 

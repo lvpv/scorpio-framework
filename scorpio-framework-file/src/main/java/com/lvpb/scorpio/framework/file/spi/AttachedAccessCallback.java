@@ -9,6 +9,7 @@ import com.lvpb.scorpio.framework.file.store.FileMetadata;
  * {@link #canRead} 为真才放行。未注册回调则失败关闭。</p>
  *
  * @author lvpb
+ * @since 2026-12-13
  */
 public interface AttachedAccessCallback {
 
@@ -16,7 +17,7 @@ public interface AttachedAccessCallback {
      * 本回调是否认领该文件（通常按 businessType 元数据）。
      *
      * @param metadata 文件
-     * @return true 参与裁决
+     * @return true 时参与本次访问判断
      */
     boolean supports(FileMetadata metadata);
 

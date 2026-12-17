@@ -13,6 +13,7 @@ import java.lang.annotation.Target;
  * {@code @JobHandlerAnnotation("orderTimeoutClose")} 相同。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Documented
 @Target(ElementType.TYPE)

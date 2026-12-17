@@ -17,7 +17,7 @@ import java.lang.reflect.Method;
 import java.time.Duration;
 
 /**
- * 业务互斥锁切面（25 号 Q7——watchdog 纪律 + 慢锁告警）
+ * 业务互斥锁切面（watchdog 纪律 + 慢锁告警）
  *
  * <p><b>流程</b>：key 解析（共享内核）→ LockManager.tryLock（waitTime）→
  * 超时 409 → 执行 → finally unlock → 持有超阈值 WARN 慢锁告警。</p>
@@ -25,10 +25,11 @@ import java.time.Duration;
  * <p><b>慢锁告警</b>（watchdog 挂死风险的缓解）：持有超 {@code SLOW_LOCK_THRESHOLD}
  * 秒打 WARN——运维可见死锁态但不阻断（宁挂锁不放行——业务互斥数据一致性优先）。</p>
  *
- * <p><b>切面序 -100</b>（Q10 契约：限流 -200 最外 → 幂等/锁 -100——同层，
+ * <p><b>切面序 -100</b>（同层，
  * 与幂等叠加时执行序按 Spring 内部同序随机/业务可显式调整）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 @Aspect
@@ -84,9 +85,8 @@ public class LockAspect implements Ordered {
         }
     }
 
-
     /**
-     * 切面顺序（Q10 契约：-100 同幂等层）。
+     * 切面顺序。
      *
      * @return 顺序值
      */

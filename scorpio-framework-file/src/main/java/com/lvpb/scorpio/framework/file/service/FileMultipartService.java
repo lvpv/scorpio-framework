@@ -12,6 +12,7 @@ import com.lvpb.scorpio.framework.file.store.StorageConfig;
 import com.lvpb.scorpio.framework.file.store.StorageConfigStore;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.io.InputStream;
 import java.time.LocalDateTime;
@@ -20,9 +21,10 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * 分片上传服务（31 号 Q7——会话双态 + pause/resume/abort 三显式 API）。
+ * 分片上传服务（会话双态 + pause/resume/abort 三显式 API）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class FileMultipartService {
@@ -99,7 +101,7 @@ public class FileMultipartService {
     }
 
     /**
-     * 暂停（Q7 显式——不受 30 分钟约束，7 天保留）。
+     * 暂停（显式——不受 30 分钟约束，7 天保留）。
      */
     public void pause(String uploadId) {
         requireSession(uploadId);
@@ -107,7 +109,7 @@ public class FileMultipartService {
     }
 
     /**
-     * 恢复（Q7 显式——30 分钟窗重置 + 返回已收分片号供客户端补缺）。
+     * 恢复（显式——30 分钟窗重置 + 返回已收分片号供客户端补缺）。
      *
      * @return 已收分片号列表
      */
@@ -137,10 +139,10 @@ public class FileMultipartService {
         sessionStore.deleteByUploadId(uploadId);
     }
 
-    // ==================== 清理（Q8 回收——轻线程调） ====================
+    // ==================== 清理（回收——轻线程调） ====================
 
     /**
-     * 回收一轮（ACTIVE 超时/PAUSED 超保留——Q7 分层语义）。
+     * 回收一轮（ACTIVE 超时/PAUSED 超保留——分层语义）。
      *
      * @return 回收条数
      */
@@ -183,11 +185,11 @@ public class FileMultipartService {
     }
 
     private List<Integer> parseReceived(@Nullable String receivedParts) {
-        if (receivedParts == null || receivedParts.isBlank()) {
+        if (!StringUtils.hasText(receivedParts)) {
             return List.of();
         }
         return Arrays.stream(receivedParts.split(","))
-                .filter(s -> !s.isBlank())
+                .filter(s -> StringUtils.hasText(s))
                 .map(Integer::parseInt)
                 .toList();
     }

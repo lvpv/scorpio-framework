@@ -12,6 +12,7 @@ import com.lvpb.scorpio.framework.oauth.session.OauthTokenExtra;
 import com.lvpb.scorpio.framework.oauth.spi.OauthAuthenticatedUser;
 import com.lvpb.scorpio.framework.oauth.spi.OauthUserAuthenticator;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 
 /**
@@ -25,6 +26,12 @@ public class PasswordGrantHandler extends PasswordGrantTypeHandler {
     private final @NonNull OauthUserAuthenticator userAuthenticator;
     private final @NonNull OauthSessionService oauthSessionService;
 
+    /**
+     * 创建实例。
+     *
+     * @param userAuthenticator 用户认证器
+     * @param oauthSessionService OAuth会话服务
+     */
     public PasswordGrantHandler(
             @NonNull OauthUserAuthenticator userAuthenticator,
             @NonNull OauthSessionService oauthSessionService) {
@@ -32,16 +39,35 @@ public class PasswordGrantHandler extends PasswordGrantTypeHandler {
         this.oauthSessionService = oauthSessionService;
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param username 用户名
+     * @param password 密码
+     * @return 结果
+     */
     @Override
     public PasswordAuthResult loginByUsernamePassword(String username, String password) {
         OauthAuthenticatedUser user = userAuthenticator.authenticatePassword(username, password);
-        String clientId = (SaHolder.getRequest().getParam(OauthConstants.Param.CLIENT_ID) == null ? null : SaHolder.getRequest().getParam(OauthConstants.Param.CLIENT_ID).trim());
+        String clientId = (Objects.isNull(SaHolder.getRequest().getParam(OauthConstants.Param.CLIENT_ID)) ? null : SaHolder.getRequest().getParam(OauthConstants.Param.CLIENT_ID).trim());
         boolean rememberMe = OauthTokenExtra.rememberMeParam(
                 SaHolder.getRequest().getParam(OauthConstants.Param.REMEMBER_ME));
         oauthSessionService.establishSession(clientId, user, OauthGrantTypes.PASSWORD, rememberMe);
         return new PasswordAuthResult(user.userId());
     }
 
+    /**
+     * 用授权码或刷新流程换访问令牌。
+     *
+     * {@inheritDoc}
+     *
+     * @param request 请求
+     * @param clientId 客户端标识
+     * @param scopes 范围
+     * @return 结果
+     */
     @Override
     public AccessTokenModel getAccessToken(SaRequest request, String clientId, List<String> scopes) {
         AccessTokenModel accessTokenModel = super.getAccessToken(request, clientId, scopes);

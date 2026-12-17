@@ -14,15 +14,17 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 
 /**
- * 租户 Web 过滤器（16 号规格 Q-T08——解析链与 status 防线）
+ * 租户 Web 过滤器（解析链与 status 防线）
  *
  * <p>出口恒清 {@link TenantContext}（含入口已有值的信任路径），防线程池串号。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class TenantWebFilter implements Filter {
@@ -31,6 +33,13 @@ public class TenantWebFilter implements Filter {
     private final TenantProvider tenantProvider;
     private final ScorpioTenantProperties properties;
 
+    /**
+     * 创建实例。
+     *
+     * @param requestResolver 请求解析器
+     * @param tenantProvider 租户提供方
+     * @param properties 配置
+     */
     public TenantWebFilter(@NonNull TenantRequestResolver requestResolver,
                            TenantProvider tenantProvider,
                            @NonNull ScorpioTenantProperties properties) {
@@ -39,20 +48,29 @@ public class TenantWebFilter implements Filter {
         this.properties = properties;
     }
 
+    /**
+     * 处理当前请求，并继续过滤链。
+     *
+     * {@inheritDoc}
+     *
+     * @param request 请求
+     * @param response 响应
+     * @param chain 过滤链
+     */
     @Override
     public void doFilter(@NonNull ServletRequest request, @NonNull ServletResponse response,
                          @NonNull FilterChain chain) throws IOException, ServletException {
         boolean clearOnExit = false;
         try {
             Long existing = TenantContext.getTenantId();
-            if (existing != null) {
+            if (Objects.nonNull(existing)) {
                 log.warn("[scorpio][tenant] 入口已有 TenantContext tenantId={}（信任本请求，出口清理）", existing);
                 clearOnExit = true;
                 chain.doFilter(request, response);
                 return;
             }
             Long tenantId = requestResolver.resolve(HttpServletRequest.class.cast(request));
-            if (tenantId != null) {
+            if (Objects.nonNull(tenantId)) {
                 validateTenantStatus(tenantId);
                 TenantContext.setTenantId(tenantId);
                 clearOnExit = true;
@@ -74,11 +92,11 @@ public class TenantWebFilter implements Filter {
     }
 
     private void validateTenantStatus(Long tenantId) {
-        if (tenantProvider == null) {
+        if (Objects.isNull(tenantProvider)) {
             return;
         }
         TenantInfo info = tenantProvider.findById(tenantId);
-        if (info != null && info.isDisabled()) {
+        if (Objects.nonNull(info) && info.isDisabled()) {
             throw new FrameworkException(TenantReason.TENANT_DISABLED);
         }
     }

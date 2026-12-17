@@ -12,6 +12,13 @@ import java.util.List;
  */
 public class OauthExcludePathContributor implements ExcludePathContributor {
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @return 结果集合
+     */
     @Override
     public List<String> excludePaths() {
         return List.of(OauthConstants.Path.DISCOVERY);

@@ -10,7 +10,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * 数据权限请求出口清理 Filter（P1-31 修复——41 号评审清单）。
+ * 数据权限请求出口清理 Filter（清单）。
  *
  * <p><b>问题</b>：请求级缓存 ThreadLocal（同请求多表共享一次范围集）的
  * clearAll 此前只有 @IgnoreDataScope AOP 与编程式模板两个清理点——普通
@@ -21,6 +21,7 @@ import java.io.IOException;
  * 覆盖一切请求路径含异常）；AOP/编程式清理点保留（非请求线程场景仍需）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class DataScopeRequestCleanerFilter extends OncePerRequestFilter {
 

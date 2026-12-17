@@ -34,11 +34,13 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 任务调度（Quartz 薄壳）自动装配。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 @AutoConfiguration
@@ -130,6 +132,9 @@ public class ScorpioJobAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * outbound 在 classpath 时：用 SecureOutboundClient(JOB_WEBHOOK) 发送。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Configuration
     @ConditionalOnClass(name = "com.lvpb.scorpio.framework.outbound.client.SecureOutboundClient")
@@ -146,7 +151,7 @@ public class ScorpioJobAutoConfiguration implements SmartInitializingSingleton {
                         outboundClientProvider) {
             com.lvpb.scorpio.framework.outbound.client.SecureOutboundClient client =
                     outboundClientProvider.getIfAvailable();
-            if (client == null) {
+            if (Objects.isNull(client)) {
                 return new WebhookJobAlarmChannel(null);
             }
             return new WebhookJobAlarmChannel((url, body) -> client.execute(
@@ -206,16 +211,19 @@ public class ScorpioJobAutoConfiguration implements SmartInitializingSingleton {
         return new InMemoryJobLogStore();
     }
 
+    /**
+     * 全部单例就绪后执行启动检查。
+     */
     @Override
     public void afterSingletonsInstantiated() {
         JobProfile profile = properties.resolvedProfile();
         if (profile == JobProfile.JDBC
-                && applicationContext.getBeanProvider(javax.sql.DataSource.class).getIfAvailable() == null) {
+                && Objects.isNull(applicationContext.getBeanProvider(javax.sql.DataSource.class).getIfAvailable())) {
             throw new FrameworkException(JobReason.JOB_DATASOURCE_REQUIRED);
         }
         JobConfigStore configStore = applicationContext.getBeanProvider(JobConfigStore.class).getIfAvailable();
         JobLogStore logStore = applicationContext.getBeanProvider(JobLogStore.class).getIfAvailable();
-        if (configStore == null || logStore == null) {
+        if (Objects.isNull(configStore) || Objects.isNull(logStore)) {
             throw new FrameworkException(JobReason.JOB_STORE_REQUIRED);
         }
         int recovered = applicationContext.getBean(JobScheduleService.class).recoverHanging();
@@ -231,7 +239,7 @@ public class ScorpioJobAutoConfiguration implements SmartInitializingSingleton {
         try {
             Scheduler scheduler = applicationContext.getBean(Scheduler.class);
             org.quartz.JobKey key = org.quartz.JobKey.jobKey("scorpio-log-clean", JobConstants.SYSTEM_GROUP);
-            if (scheduler.getJobDetail(key) == null) {
+            if (Objects.isNull(scheduler.getJobDetail(key))) {
                 org.quartz.JobDetail detail = org.quartz.JobBuilder.newJob(JobLogCleanRunner.class)
                         .withIdentity(key)
                         .storeDurably()
@@ -254,6 +262,9 @@ public class ScorpioJobAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * 内置清理 Job。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     public static class JobLogCleanRunner implements org.quartz.Job {
 
@@ -272,6 +283,9 @@ public class ScorpioJobAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * plugin 在 classpath 时接入功能门禁。缺席则任务注册与执行与原来一致。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "com.lvpb.scorpio.framework.plugin.feature.FeatureGateChecker")

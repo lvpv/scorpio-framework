@@ -9,8 +9,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * 租户上下文（ThreadLocal 薄槽：tenantId + ignore 标记的 get/set/clear）。
  *
- * <p>{@code requireTenantId} / 忽略作用域见 tenant 模块
- * {@code TenantContexts} / {@code TenantIgnoreScope}。</p>
+ * <p>强制取租户和忽略作用域见 tenant 模块。
+ * ThreadLocal 读写是每请求热路径，判空保留 {@code == null}，避免包装调用。</p>
  *
  * @author lvpb
  * @since 2026-11-27

@@ -28,13 +28,16 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import org.springframework.util.StringUtils;
 
 /**
  * 帧分发。CONNECT 在绝对截止前完成认证；客户端 PUBLISH 只允许 ROOM/DEVICE，
  * 且必须通过授权器，类型不能是未注册或 {@code auth.*}，出站走 {@link RealtimeRouter}。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class RealtimeDispatcher extends SimpleChannelInboundHandler<TextWebSocketFrame> {
@@ -87,16 +90,21 @@ public class RealtimeDispatcher extends SimpleChannelInboundHandler<TextWebSocke
                               WebsocketMetrics metrics,
                               RealtimeSessionIndex sessionIndex) {
         this.authenticator = authenticator;
-        this.channelAuthorizer = channelAuthorizer == null
+        this.channelAuthorizer = Objects.isNull(channelAuthorizer)
                 ? ChannelAuthorizer.DENY_ALL : channelAuthorizer;
         this.registry = registry;
         this.properties = properties;
         this.router = router;
         this.types = types;
         this.metrics = metrics;
-        this.sessionIndex = sessionIndex == null ? new NoOpRealtimeSessionIndex() : sessionIndex;
+        this.sessionIndex = Objects.isNull(sessionIndex) ? new NoOpRealtimeSessionIndex() : sessionIndex;
     }
 
+    /**
+     * 通道活跃。
+     *
+     * @param ctx ctx
+     */
     @Override
     public void channelActive(ChannelHandlerContext ctx) {
         RealtimeSession session = new RealtimeSession(newId(), ctx.channel());
@@ -109,12 +117,17 @@ public class RealtimeDispatcher extends SimpleChannelInboundHandler<TextWebSocke
         ctx.fireChannelActive();
     }
 
+    /**
+     * 通道Inactive。
+     *
+     * @param ctx ctx
+     */
     @Override
     public void channelInactive(ChannelHandlerContext ctx) {
         RealtimeSession session = RealtimeSessionRegistry.of(ctx.channel());
-        if (session != null) {
+        if (Objects.nonNull(session)) {
             RealtimePrincipal principal = session.principal();
-            if (principal != null) {
+            if (Objects.nonNull(principal)) {
                 sessionIndex.unregister(principal.tenantId(), principal.userId(), session.sessionId());
             }
             registry.unregister(session);
@@ -126,7 +139,7 @@ public class RealtimeDispatcher extends SimpleChannelInboundHandler<TextWebSocke
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, TextWebSocketFrame frame) {
         RealtimeSession session = RealtimeSessionRegistry.of(ctx.channel());
-        if (session == null) {
+        if (Objects.isNull(session)) {
             ctx.close();
             return;
         }
@@ -155,11 +168,17 @@ public class RealtimeDispatcher extends SimpleChannelInboundHandler<TextWebSocke
         }
     }
 
+    /**
+     * 用户事件Triggered。
+     *
+     * @param ctx ctx
+     * @param evt evt
+     */
     @Override
     public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
         if (evt instanceof IdleStateEvent idle && idle.state() == IdleState.READER_IDLE) {
             RealtimeSession session = RealtimeSessionRegistry.of(ctx.channel());
-            if (session != null) {
+            if (Objects.nonNull(session)) {
                 log.info("[scorpio][websocket] 空闲超时断开: session={}", session.sessionId());
             }
             ctx.close();
@@ -168,6 +187,12 @@ public class RealtimeDispatcher extends SimpleChannelInboundHandler<TextWebSocke
         super.userEventTriggered(ctx, evt);
     }
 
+    /**
+     * exceptionCaught。
+     *
+     * @param ctx ctx
+     * @param cause 原因
+     */
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         log.warn("[scorpio][websocket] 连接异常: {}", cause.getMessage());
@@ -180,20 +205,20 @@ public class RealtimeDispatcher extends SimpleChannelInboundHandler<TextWebSocke
             return;
         }
         String token = payloadString(frame.payload(), "token");
-        if (token == null || token.isBlank()) {
+        if (!StringUtils.hasText(token)) {
             session.close(WebsocketConstants.CLOSE_AUTH_FAILED, "认证失败");
             return;
         }
         String clientCode = payloadString(frame.payload(), "clientCode");
         RealtimePrincipal principal;
         try {
-            principal = authenticator.authenticate(token, clientCode == null ? "unknown" : clientCode);
+            principal = authenticator.authenticate(token, Objects.isNull(clientCode) ? "unknown" : clientCode);
         } catch (RuntimeException ex) {
             log.warn("[scorpio][websocket] 认证器异常: {}", ex.getMessage());
             session.close(WebsocketConstants.CLOSE_AUTH_FAILED, "认证失败");
             return;
         }
-        if (principal == null) {
+        if (Objects.isNull(principal)) {
             session.close(WebsocketConstants.CLOSE_AUTH_FAILED, "认证失败");
             return;
         }
@@ -206,7 +231,7 @@ public class RealtimeDispatcher extends SimpleChannelInboundHandler<TextWebSocke
                 selfEvicted = true;
             }
             RealtimePrincipal oldPrincipal = old.principal();
-            if (oldPrincipal != null) {
+            if (Objects.nonNull(oldPrincipal)) {
                 sessionIndex.unregister(oldPrincipal.tenantId(), oldPrincipal.userId(), old.sessionId());
             }
             old.send(RealtimeFrame.message(
@@ -223,7 +248,7 @@ public class RealtimeDispatcher extends SimpleChannelInboundHandler<TextWebSocke
         }
         sessionIndex.register(principal.tenantId(), principal.userId(), session.sessionId());
         AuthTimeoutHandler authTimeout = session.channel().pipeline().get(AuthTimeoutHandler.class);
-        if (authTimeout != null) {
+        if (Objects.nonNull(authTimeout)) {
             authTimeout.markAuthenticated();
         }
         session.send(RealtimeFrame.connected(frame.id(), session.sessionId(),
@@ -237,7 +262,7 @@ public class RealtimeDispatcher extends SimpleChannelInboundHandler<TextWebSocke
             return;
         }
         ChannelKey channel = ChannelKey.parse(frame.channel());
-        if (channel == null || denied(session.principal(), channel)) {
+        if (Objects.isNull(channel) || denied(session.principal(), channel)) {
             session.send(RealtimeFrame.error(frame.id(), WebsocketReason.WEBSOCKET_CHANNEL_DENIED));
             return;
         }
@@ -253,7 +278,7 @@ public class RealtimeDispatcher extends SimpleChannelInboundHandler<TextWebSocke
         if (rejectIfUnauthenticated(session, frame)) {
             return;
         }
-        if (frame.channel() != null) {
+        if (Objects.nonNull(frame.channel())) {
             registry.unsubscribe(session, frame.channel());
         }
         session.send(RealtimeFrame.subscription(frame.id(), frame.channel(), false));
@@ -264,7 +289,7 @@ public class RealtimeDispatcher extends SimpleChannelInboundHandler<TextWebSocke
             return;
         }
         ChannelKey channel = ChannelKey.parse(frame.channel());
-        if (channel == null
+        if (Objects.isNull(channel)
                 || (channel.type() != ChannelKey.Type.ROOM && channel.type() != ChannelKey.Type.DEVICE)) {
             session.send(RealtimeFrame.error(frame.id(), WebsocketReason.WEBSOCKET_CHANNEL_DENIED));
             return;
@@ -330,7 +355,7 @@ public class RealtimeDispatcher extends SimpleChannelInboundHandler<TextWebSocke
     private static String payloadString(Object payload, String key) {
         if (payload instanceof Map<?, ?> map) {
             Object value = map.get(key);
-            return value == null ? null : String.valueOf(value);
+            return Objects.isNull(value) ? null : String.valueOf(value);
         }
         return null;
     }

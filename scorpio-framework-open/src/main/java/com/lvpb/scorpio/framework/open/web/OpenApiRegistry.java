@@ -12,6 +12,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.server.PathContainer;
+import org.springframework.util.StringUtils;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerExecutionChain;
 import org.springframework.web.servlet.HandlerMapping;
@@ -25,6 +26,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -39,6 +41,7 @@ import java.util.Set;
  * 不贡献白名单。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class OpenApiRegistry {
@@ -126,11 +129,11 @@ public class OpenApiRegistry {
     public @Nullable OpenMatch resolve(HttpServletRequest request) {
         String requestPath = OpenRequestPaths.lookup(request);
         OpenMatch annotated = matchAnnotated(request, requestPath);
-        if (annotated != null) {
+        if (Objects.nonNull(annotated)) {
             return annotated;
         }
         String configuredPattern = matchConfigured(requestPath);
-        if (configuredPattern == null) {
+        if (Objects.isNull(configuredPattern)) {
             return null;
         }
         return new OpenMatch(request.getMethod().toUpperCase(Locale.ROOT),
@@ -140,7 +143,7 @@ public class OpenApiRegistry {
     private void collectHandler(RequestMappingInfo info, HandlerMethod handlerMethod,
                                 List<Declaration> found, List<OpenWhitelistRule> rules) {
         OpenApi annotation = findAnnotation(handlerMethod);
-        if (annotation == null) {
+        if (Objects.isNull(annotation)) {
             return;
         }
         if (!annotation.sign() && annotation.idempotent()) {
@@ -167,7 +170,7 @@ public class OpenApiRegistry {
         List<PathPattern> compiled = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
         for (String raw : properties.getPaths()) {
-            if ((raw == null || raw.isBlank())) {
+            if ((!StringUtils.hasText(raw))) {
                 throw new FrameworkException(OpenReason.OPEN_POLICY_INVALID, "scorpio.open.paths 含空路径");
             }
             rejectDoubleStar(raw);
@@ -194,11 +197,11 @@ public class OpenApiRegistry {
         for (RequestMappingHandlerMapping mapping : mappings) {
             try {
                 HandlerExecutionChain chain = mapping.getHandler(request);
-                if (chain == null || !(chain.getHandler() instanceof HandlerMethod handlerMethod)) {
+                if (Objects.isNull(chain) || !(chain.getHandler() instanceof HandlerMethod handlerMethod)) {
                     continue;
                 }
                 OpenApi annotation = findAnnotation(handlerMethod);
-                if (annotation == null) {
+                if (Objects.isNull(annotation)) {
                     continue;
                 }
                 return new OpenMatch(request.getMethod().toUpperCase(Locale.ROOT),
@@ -212,7 +215,7 @@ public class OpenApiRegistry {
 
     private static String patternOf(HttpServletRequest request, String requestPath) {
         Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-        if (pattern == null || (pattern.toString() == null || pattern.toString().isBlank())) {
+        if (Objects.isNull(pattern) || (!StringUtils.hasText(pattern.toString()))) {
             return requestPath;
         }
         return pattern.toString();
@@ -234,7 +237,7 @@ public class OpenApiRegistry {
     private static @Nullable OpenApi findAnnotation(HandlerMethod handlerMethod) {
         Method method = handlerMethod.getMethod();
         OpenApi methodLevel = AnnotatedElementUtils.findMergedAnnotation(method, OpenApi.class);
-        if (methodLevel != null) {
+        if (Objects.nonNull(methodLevel)) {
             return methodLevel;
         }
         return AnnotatedElementUtils.findMergedAnnotation(handlerMethod.getBeanType(), OpenApi.class);

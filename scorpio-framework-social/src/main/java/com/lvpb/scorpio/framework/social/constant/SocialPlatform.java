@@ -3,8 +3,10 @@ package com.lvpb.scorpio.framework.social.constant;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import java.util.Locale;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * 系统支持的社交平台（有限枚举；yml / 前端 / 绑定表只认这些编码）。
@@ -53,7 +55,7 @@ public enum SocialPlatform {
      * @return 平台枚举
      */
     public static @NonNull SocialPlatform fromCode(@Nullable String raw) {
-        if (raw == null || raw.isBlank()) {
+        if (!StringUtils.hasText(raw)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "platform 不能为空");
         }
         String normalized = raw.trim().toUpperCase(Locale.ROOT);
@@ -73,7 +75,7 @@ public enum SocialPlatform {
      */
     @Nullable
     public static SocialPlatform tryFromCode(@Nullable String raw) {
-        if (raw == null || raw.isBlank()) {
+        if (!StringUtils.hasText(raw)) {
             return null;
         }
         try {
@@ -90,6 +92,6 @@ public enum SocialPlatform {
      * @return true 支持
      */
     public static boolean supported(@Nullable String raw) {
-        return tryFromCode(raw) != null;
+        return Objects.nonNull(tryFromCode(raw));
     }
 }

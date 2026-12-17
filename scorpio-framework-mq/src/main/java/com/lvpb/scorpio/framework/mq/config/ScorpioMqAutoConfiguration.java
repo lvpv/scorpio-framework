@@ -31,6 +31,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.util.StringUtils;
 
 import java.lang.reflect.Modifier;
 import java.time.LocalDateTime;
@@ -46,6 +47,7 @@ import java.util.Set;
  * 消息总线与可靠投递（Outbox）自动装配。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 @AutoConfiguration(afterName = "org.redisson.spring.starter.RedissonAutoConfigurationV4")
@@ -127,13 +129,10 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
     /**
      * Outbox 调度器（profile=reliable 才装配——启动在 afterSingletons）。
      *
-     * <p><b>B-5 修正（store.mybatis 整删暴露的时序缺陷）</b>：参数经
-     * {@code ObjectProvider} 弱引用解析——Store 缺席时 Bean 仍可创建（store=null，
-     * 启动防线拦截前不触达），由 afterSingletonsInstantiated 的防线 1 以钉死码
-     * {@code EVENT_OUTBOX_STORE_REQUIRED} 显式失败；强依赖会在单例实例化期以
-     * Spring 原生 NoSuchBeanDefinitionException 先炸，防线语义被绕过。</p>
+     * <p>账本用 {@code ObjectProvider} 解析。缺席时调度器仍能创建，
+     * 启动检查以 {@code EVENT_OUTBOX_STORE_REQUIRED} 失败，避免在创建单例时被缺 Bean 异常提前打断。</p>
      *
-     * @param storeProvider     账本 Provider（纯 SPI——能力中心提供，可空）
+     * @param storeProvider     账本，可缺席
      * @param transportProvider 投递通道（可靠档禁止远端时故意缺席，由启动防线报错）
      * @param registry          注册表
      * @return 调度器
@@ -161,15 +160,15 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
             throw new FrameworkException(MqReason.EVENT_RELIABLE_REMOTE_ACK_REQUIRED);
         }
         Object transport = applicationContext.getBeanProvider(EventTransport.class).getIfAvailable();
-        if (properties.getTransport() != ScorpioMqProperties.TransportMode.LOCAL && transport == null) {
+        if (properties.getTransport() != ScorpioMqProperties.TransportMode.LOCAL && Objects.isNull(transport)) {
             throw new FrameworkException(MqReason.EVENT_TRANSPORT_UNAVAILABLE);
         }
         Object store = applicationContext.getBeanProvider(OutboxStore.class).getIfAvailable();
         if (reliable) {
-            if (store == null) {
+            if (Objects.isNull(store)) {
                 throw new FrameworkException(MqReason.EVENT_OUTBOX_STORE_REQUIRED);
             }
-            if (transport == null) {
+            if (Objects.isNull(transport)) {
                 throw new FrameworkException(MqReason.EVENT_TRANSPORT_UNAVAILABLE);
             }
             applicationContext.getBean(OutboxDispatcher.class).start();
@@ -179,9 +178,9 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
         log.info("[scorpio] mq 已装配（profile: {} | Transport: {} | Store: {} | 广播: {} | 注册事件: {} 个 | "
                         + "调度: {}s×{} 批 / 租约 {}s / 重试 {} 次 / 保留 {}）",
                 reliable ? "reliable" : "local",
-                transport == null ? "不可用" : transport.getClass().getSimpleName(),
-                store == null ? "缺席" : store.getClass().getSimpleName(),
-                broadcaster == null ? "关闭" : "RTopic",
+                Objects.isNull(transport) ? "不可用" : transport.getClass().getSimpleName(),
+                Objects.isNull(store) ? "缺席" : store.getClass().getSimpleName(),
+                Objects.isNull(broadcaster) ? "关闭" : "RTopic",
                 registry.size(),
                 properties.getOutbox().getDispatchInterval().toSeconds(),
                 properties.getOutbox().getBatchSize(),
@@ -197,7 +196,7 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
      * @return 具体事件类
      */
     private Collection<Class<? extends DomainEvent>> scanEventTypes(List<String> packages) {
-        if ((packages == null || packages.isEmpty())) {
+        if ((Objects.isNull(packages) || packages.isEmpty())) {
             return List.of();
         }
         List<Class<? extends DomainEvent>> found = new ArrayList<>();
@@ -223,18 +222,18 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
 
     private void registerTypes(Map<String, Class<? extends DomainEvent>> mapping,
                                Collection<Class<? extends DomainEvent>> types) {
-        if ((types == null || types.isEmpty())) {
+        if ((Objects.isNull(types) || types.isEmpty())) {
             return;
         }
         for (Class<? extends DomainEvent> eventType : types) {
             DomainEventType annotation = eventType.getAnnotation(DomainEventType.class);
-            if (annotation == null || (annotation.value() == null || annotation.value().isBlank())) {
+            if (Objects.isNull(annotation) || (!StringUtils.hasText(annotation.value()))) {
                 log.info("[scorpio][mq] 事件类无 @DomainEventType 跳过注册（仅 LOCAL 可用）: {}",
                         eventType.getName());
                 continue;
             }
             Class<? extends DomainEvent> previous = mapping.putIfAbsent(annotation.value(), eventType);
-            if (previous != null && previous != eventType) {
+            if (Objects.nonNull(previous) && previous != eventType) {
                 throw new FrameworkException(MqReason.EVENT_TYPE_DUPLICATE);
             }
         }
@@ -262,7 +261,7 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
         try {
             DomainEvent restored = EventPayloadCodec.deserialize(probe, eventType);
             if (!"probe-id".equals(restored.getEventId())
-                    || restored.getTenantId() != null
+                    || Objects.nonNull(restored.getTenantId())
                     || !Long.valueOf(9L).equals(restored.getUserId())
                     || !"probe-trace".equals(restored.getTraceId())
                     || !LocalDateTime.parse("2026-01-01T00:00:00").equals(restored.getTimestamp())
@@ -296,6 +295,9 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * Redisson 底座接线（广播 + Stream Transport——类在场才加载本嵌套类）。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Slf4j
     @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
@@ -352,6 +354,9 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
      *
      * <p>构造即 start（producer/consumer 双端）——失败异常抛出启动失败
      *（fail-fast：配置了 queue 却连不上 nameServer 必须当场暴露）。</p>
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Slf4j
     @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
@@ -383,6 +388,9 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * plugin 在 classpath 时，按 {@code @RequiresFeature} 决定监听器是否留下。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "com.lvpb.scorpio.framework.plugin.feature.FeatureGateChecker")

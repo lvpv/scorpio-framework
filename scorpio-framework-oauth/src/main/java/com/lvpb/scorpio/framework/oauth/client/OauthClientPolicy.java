@@ -3,6 +3,7 @@ package com.lvpb.scorpio.framework.oauth.client;
 import cn.dev33.satoken.oauth2.SaOAuth2Manager;
 import cn.dev33.satoken.oauth2.data.model.loader.SaClientModel;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.util.Objects;
 
@@ -35,11 +36,22 @@ public final class OauthClientPolicy {
             @Nullable Boolean share,
             @Nullable Integer maxLoginCount) {
 
+        /**
+         * 返回未覆盖任何全局项的空策略。
+         *
+         * @return 新的实例
+         */
         public static SessionConcurrency empty() {
             return new SessionConcurrency(null, null, null);
         }
     }
 
+    /**
+     * 返回访问令牌有效秒数。
+     *
+     * @param clientId 客户端标识
+     * @return 数值
+     */
     public static long accessSeconds(@Nullable String clientId) {
         SaClientModel client = getClientModel(clientId);
         if (Objects.isNull(client) || client.getAccessTokenTimeout() <= 0L) {
@@ -48,6 +60,12 @@ public final class OauthClientPolicy {
         return client.getAccessTokenTimeout();
     }
 
+    /**
+     * 返回刷新令牌有效秒数。
+     *
+     * @param clientId 客户端标识
+     * @return 数值
+     */
     public static long refreshSeconds(@Nullable String clientId) {
         SaClientModel client = getClientModel(clientId);
         if (Objects.isNull(client) || client.getRefreshTokenTimeout() <= 0L) {
@@ -58,6 +76,9 @@ public final class OauthClientPolicy {
 
     /**
      * 读客户端并发策略；未扩展模型或未配置时返回全 null（跟全局）。
+     *
+     * @param clientId 客户端标识
+     * @return 新的实例
      */
     public static SessionConcurrency sessionConcurrency(@Nullable String clientId) {
         SaClientModel client = getClientModel(clientId);
@@ -70,7 +91,7 @@ public final class OauthClientPolicy {
 
     @Nullable
     private static SaClientModel getClientModel(@Nullable String clientId) {
-        if ((clientId == null || clientId.isBlank())) {
+        if ((!StringUtils.hasText(clientId))) {
             return null;
         }
         return SaOAuth2Manager.getDataLoader().getClientModel(clientId);

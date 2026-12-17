@@ -1,5 +1,6 @@
 package com.lvpb.scorpio.framework.core.enums;
 
+import java.util.Objects;
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
@@ -53,7 +54,7 @@ public enum EnableStatus {
      * @return 枚举
      */
     public static EnableStatus fromValue(@Nullable Integer value) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             return ENABLED;
         }
         for (EnableStatus status : values()) {
@@ -71,7 +72,7 @@ public enum EnableStatus {
      * @return 枚举
      */
     public static EnableStatus fromCode(@Nullable String code) {
-        if (code == null || code.isBlank()) {
+        if (Objects.isNull(code) || code.isBlank()) {
             return ENABLED;
         }
         String trimmed = code.trim();

@@ -1,5 +1,6 @@
 package com.lvpb.scorpio.framework.websocket.observe;
 
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
@@ -8,6 +9,7 @@ import java.util.function.Consumer;
  * Micrometer 在场时通过 {@link #bind(Consumer)} 同步打点，不硬依赖 micrometer 类。
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 public final class WebsocketMetrics {
 
@@ -28,7 +30,7 @@ public final class WebsocketMetrics {
      * @param hook 钩子；null 表示清空
      */
     public void bind(Consumer<String> hook) {
-        this.meterHook = hook == null ? name -> {
+        this.meterHook = Objects.isNull(hook) ? name -> {
         } : hook;
     }
 
@@ -76,30 +78,65 @@ public final class WebsocketMetrics {
         meterHook.accept("discardedAck");
     }
 
+    /**
+     * 返回accepted次数。
+     *
+     * @return 数值
+     */
     public long acceptedCount() {
         return accepted.get();
     }
 
+    /**
+     * 返回routed本地次数。
+     *
+     * @return 数值
+     */
     public long routedLocalCount() {
         return routedLocal.get();
     }
 
+    /**
+     * 返回published次数。
+     *
+     * @return 数值
+     */
     public long publishedCount() {
         return published.get();
     }
 
+    /**
+     * 返回dropped次数。
+     *
+     * @return 数值
+     */
     public long droppedCount() {
         return dropped.get();
     }
 
+    /**
+     * 返回slowClosed次数。
+     *
+     * @return 数值
+     */
     public long slowClosedCount() {
         return slowClosed.get();
     }
 
+    /**
+     * 返回undelivered次数。
+     *
+     * @return 数值
+     */
     public long undeliveredCount() {
         return undelivered.get();
     }
 
+    /**
+     * 返回discarded回执次数。
+     *
+     * @return 数值
+     */
     public long discardedAckCount() {
         return discardedAck.get();
     }

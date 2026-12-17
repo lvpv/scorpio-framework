@@ -13,16 +13,17 @@ import org.redisson.api.listener.PatternMessageListener;
 import org.redisson.client.codec.StringCodec;
 import org.springframework.context.ApplicationEventPublisher;
 
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Redis 事件广播器（27 号 Q6——RPatternTopic 模式订阅 + 按类型分子通道）
+ * Redis 事件广播器（RPatternTopic 模式订阅 + 按类型分子通道）
  *
- * <p><b>三防线</b>（cache 三通道样板移植 + Q6 差异）：</p>
+ * <p><b>三防线</b>（cache 三通道样板移植 + 差异）：</p>
  * <ul>
  *   <li>通道按事件类型分（{@code scorpio:mq:broadcast:{eventType}}——redis-cli
- *       可按类型 MONATOR）；订阅端<b>单模式订阅全收</b>（新事件类型零注册永不漏）</li>
- *   <li>发布者经订阅路径接收（Q6——发布者也是订阅者，不做本地直发防双收）</li>
+ * 可按类型 MONATOR）；订阅端<b>单模式订阅全收</b>（新事件类型零注册永不漏）</li>
+ *   <li>发布者经订阅路径接收（发布者也是订阅者，不做本地直发防双收）</li>
  *   <li>反序列化失败丢弃+ERROR 不炸订阅线程（毒消息不拖死广播）；事件流断线
  *       窗口如实不补（尽力而为契约——接收方 TTL/校准兜底）</li>
  * </ul>
@@ -31,6 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * finally 清——所有实例的监听器各自执行一次（广播本旨）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class RedisEventBroadcaster implements EventBroadcaster, AutoCloseable {
@@ -75,7 +77,7 @@ public class RedisEventBroadcaster implements EventBroadcaster, AutoCloseable {
      */
     @Override
     public void broadcast(DomainEvent event, String eventType, String payload) {
-        if (topic == null) {
+        if (Objects.isNull(topic)) {
             throw new IllegalStateException("广播通道不可用");
         }
         redisson.getTopic(MqConstants.BROADCAST_CHANNEL_PREFIX + eventType, StringCodec.INSTANCE)
@@ -87,9 +89,9 @@ public class RedisEventBroadcaster implements EventBroadcaster, AutoCloseable {
      */
     private void onMessage(String channel, String payload) {
         try {
-            String eventType = ((channel) == null ? null : ((channel).contains(MqConstants.BROADCAST_CHANNEL_PREFIX) ? (channel).substring((channel).indexOf(MqConstants.BROADCAST_CHANNEL_PREFIX) + (MqConstants.BROADCAST_CHANNEL_PREFIX).length()) : ""));
+            String eventType = (Objects.isNull((channel)) ? null : ((channel).contains(MqConstants.BROADCAST_CHANNEL_PREFIX) ? (channel).substring((channel).indexOf(MqConstants.BROADCAST_CHANNEL_PREFIX) + (MqConstants.BROADCAST_CHANNEL_PREFIX).length()) : ""));
             Class<? extends DomainEvent> type = registry.resolve(eventType);
-            if (type == null) {
+            if (Objects.isNull(type)) {
                 log.error("[scorpio][mq] 广播事件类型未注册丢弃（eventType: {}）", eventType);
                 return;
             }
@@ -101,7 +103,7 @@ public class RedisEventBroadcaster implements EventBroadcaster, AutoCloseable {
                 EventContextRestorer.clear();
             }
         } catch (Exception e) {
-            // 毒消息丢弃+ERROR——不炸订阅线程（Q6）
+            // 毒消息丢弃+ERROR——不炸订阅线程
             log.error("[scorpio][mq] 广播消息处理失败丢弃（channel: {} | 原因: {}）", channel, e.getMessage());
         }
     }
@@ -112,7 +114,7 @@ public class RedisEventBroadcaster implements EventBroadcaster, AutoCloseable {
     @Override
     public void close() {
         RPatternTopic current = topic;
-        if (current != null && listenerId != null) {
+        if (Objects.nonNull(current) && Objects.nonNull(listenerId)) {
             try {
                 current.removeListener(listenerId);
             } catch (Exception e) {

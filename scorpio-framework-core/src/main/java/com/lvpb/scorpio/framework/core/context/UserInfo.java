@@ -11,8 +11,8 @@ import java.util.Set;
 /**
  * 用户身份快照（不可变数据；不含鉴权判定方法）。
  *
- * <p>是否超管/是否有权由 Sa-Token 或调用方自行依据 {@link #roleKeys}/{@link #permissions} 判断。
- * 角色/权限常量见 {@link CommonConstants}（本类转发以保持既有引用）。</p>
+ * <p>是否超管、是否有权由调用方根据 {@link #roleKeys}、{@link #permissions} 判断。
+ * 角色和权限常量与 {@link CommonConstants} 相同。</p>
  *
  * @author lvpb
  * @since 2026-11-27
@@ -37,7 +37,7 @@ public class UserInfo {
     /** 登录名 */
     private final String username;
 
-    /** 用户编码（工号） */
+    /** 用户编码（工号）*/
     private final String userCode;
 
     /** 姓名 */

@@ -10,6 +10,7 @@ import com.lvpb.scorpio.framework.social.model.SocialProfile;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.jspecify.annotations.NonNull;
+import org.springframework.util.StringUtils;
 
 /**
  * 钉钉开放平台 OAuth2（授权码 → userAccessToken → 用户信息）。
@@ -19,11 +20,27 @@ import org.jspecify.annotations.NonNull;
  */
 public class DingTalkSocialClient extends AbstractSocialClient {
 
+    /**
+     * 返回社交平台。
+     *
+     * {@inheritDoc}
+     *
+     * @return 结果
+     */
     @Override
     public @NonNull SocialPlatform platform() {
         return SocialPlatform.DINGTALK;
     }
 
+    /**
+     * 拼出跳转到身份提供方的授权地址。
+     *
+     * {@inheritDoc}
+     *
+     * @param config 配置
+     * @param state 状态
+     * @return 文本
+     */
     @Override
     public @NonNull String buildAuthorizeUrl(@NonNull SocialPlatformConfig config, @NonNull String state) {
         Map<String, String> extra = new LinkedHashMap<>(2);
@@ -32,10 +49,19 @@ public class DingTalkSocialClient extends AbstractSocialClient {
         return buildOAuthAuthorizeUrl(config, DingTalkSocialConstants.DEFAULT_AUTHORIZE_URL, state, extra);
     }
 
+    /**
+     * 用授权码换访问令牌。
+     *
+     * {@inheritDoc}
+     *
+     * @param config 配置
+     * @param code 编码
+     * @return 结果
+     */
     @Override
     public @NonNull SocialProfile exchangeCode(@NonNull SocialPlatformConfig config, @NonNull String code) {
         requireConfig(config);
-        if (code == null || code.isBlank()) {
+        if (!StringUtils.hasText(code)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "缺少授权码");
         }
         String tokenUrl = urlOrDefault(config.tokenUrl(), DingTalkSocialConstants.DEFAULT_TOKEN_URL);
@@ -52,7 +78,7 @@ public class DingTalkSocialClient extends AbstractSocialClient {
         String accessToken = firstNonBlank(
                 SocialHttp.str(tokenJson, SocialConstants.Field.ACCESS_TOKEN_CAMEL),
                 SocialHttp.str(tokenJson, SocialConstants.Field.ACCESS_TOKEN));
-        if (accessToken == null || accessToken.isBlank()) {
+        if (!StringUtils.hasText(accessToken)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "钉钉换 token 失败: " + tokenResp);
         }
 
@@ -63,7 +89,7 @@ public class DingTalkSocialClient extends AbstractSocialClient {
                 SocialHttp.str(userJson, SocialConstants.Field.OPEN_ID),
                 SocialHttp.str(userJson, SocialConstants.Field.OPENID),
                 SocialHttp.str(userJson, SocialConstants.Field.UNION_ID));
-        if (openId == null || openId.isBlank()) {
+        if (!StringUtils.hasText(openId)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "钉钉用户信息缺 openId: " + userResp);
         }
         return new SocialProfile(

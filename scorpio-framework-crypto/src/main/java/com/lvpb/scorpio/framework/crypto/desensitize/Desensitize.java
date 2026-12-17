@@ -10,20 +10,19 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 字段脱敏注解（23 号 Q8——Jackson 序列化层；Q3+Q7 联动红利：Jackson 层只有
- * 脱敏无字段加密，forge 坑⑫互斥问题天然消失）
  *
  * <p>标注实体 String 字段——HTTP 出参序列化时自动掩码（任意 ObjectMapper 生效：
  * 经 {@code @JsonSerialize(using)} 元注解驱动，不劫持不定制全局 mapper）。
  * 类型引用 {@link DesensitizeConstants} 内置十种或业务自定义常量。</p>
  *
- * <p><b>双通道</b>（Q8-Ext 2026-11-02 用户裁决）：本注解为静态通道——写码时定死，
+ * <p><b>双通道</b>：本注解为静态通道——写码时定死，
  * 方便开发者直接用；低代码等运行时配置场景走 {@link DesensitizeService}
  * 编程式门面（配置驱动动态加载脱敏规则）。</p>
  *
- * <p>领域注解不带品牌前缀（12 号命名基线）。</p>
+ * <p>领域注解不带品牌前缀。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Documented
 @Target({ElementType.FIELD, ElementType.METHOD, ElementType.RECORD_COMPONENT})

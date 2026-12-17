@@ -3,10 +3,11 @@ package com.lvpb.scorpio.framework.file.spi;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * 文件访问裁决上下文（当前请求侧）。
+ * 文件访问上下文，描述当前请求。
  *
  * <p>管理员 = 权限码 {@code file:admin} 或 {@code *}，不是死布尔。</p>
  *
@@ -19,6 +20,7 @@ import java.util.Set;
  * @param orgIds      组织 / 部门 ID
  * @param permissions 权限码
  * @author lvpb
+ * @since 2026-12-02
  */
 public record FileAccessContext(
         @Nullable Long tenantId,
@@ -31,10 +33,10 @@ public record FileAccessContext(
         Set<String> permissions) {
 
     public FileAccessContext {
-        roleKeys = roleKeys == null ? Set.of() : Set.copyOf(roleKeys);
-        roleIds = roleIds == null ? Set.of() : Set.copyOf(roleIds);
-        orgIds = orgIds == null ? Set.of() : Set.copyOf(orgIds);
-        permissions = permissions == null ? Set.of() : Set.copyOf(permissions);
+        roleKeys = Objects.isNull(roleKeys) ? Set.of() : Set.copyOf(roleKeys);
+        roleIds = Objects.isNull(roleIds) ? Set.of() : Set.copyOf(roleIds);
+        orgIds = Objects.isNull(orgIds) ? Set.of() : Set.copyOf(orgIds);
+        permissions = Objects.isNull(permissions) ? Set.of() : Set.copyOf(permissions);
     }
 
     /**
@@ -56,7 +58,7 @@ public record FileAccessContext(
     public FileAccessContext(@Nullable Long tenantId, @Nullable Long userId, boolean admin,
                              @Nullable String requestId, @Nullable Collection<String> permissions) {
         this(tenantId, userId, admin, requestId, Set.of(), Set.of(), Set.of(),
-                permissions == null ? Set.of() : Set.copyOf(permissions));
+                Objects.isNull(permissions) ? Set.of() : Set.copyOf(permissions));
     }
 
     /**

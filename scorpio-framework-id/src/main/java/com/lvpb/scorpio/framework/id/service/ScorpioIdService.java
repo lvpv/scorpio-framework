@@ -8,20 +8,18 @@ import lombok.extern.slf4j.Slf4j;
 import com.lvpb.scorpio.framework.id.segment.DynamicSegmentRegistry;
 import me.ahoo.cosid.runtime.CosIdRuntime;
 import org.jspecify.annotations.Nullable;
+import java.util.Objects;
 
 /**
- * ID 门面（37 号修订版——业务唯一依赖面，对冲层）。
+ * ID 门面。
  *
- * <p><b>对冲语义</b>：业务代码<b>永不直接触 {@code me.ahoo.cosid.*}</b>
- * ——若未来必须替换引擎（CosId 停维护/许可证变更/严重缺陷），替换面 =
- * 本类内部实现，业务零改动。80 行自有 API 换取核心依赖的可替换性。</p>
  *
  * <p><b>四方法</b>：nextId（雪花主键——默认 generator）/ nextFormatted
  * （业务单号——动态号段+格式化）/ nextBatch（批量主键）/ nextPeriodic
- * （周期单号——月度/日报编号）。S-Degrade：引擎缺席时 nextId 走进程内
- * 纯雪花兜底（单实例安全+WARN——与 websocket 认证器缺席同族）。</p>
+ * （周期单号——月度/日报编号）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 public class ScorpioIdService {
@@ -31,8 +29,7 @@ public class ScorpioIdService {
     private final @Nullable DynamicSegmentRegistry dynamicRegistry;
 
     /**
-     * 进程内纯雪花兜底（S-Degrade——引擎缺席时的单实例安全形态；
-     * 不依赖 mybatis，workerId 进程随机）
+     * 进程内雪花兜底，不依赖 MyBatis。
      */
     private final ProcessLocalSnowflake fallbackSequence = new ProcessLocalSnowflake();
 
@@ -49,7 +46,7 @@ public class ScorpioIdService {
         this.properties = properties;
         this.runtime = runtime;
         this.dynamicRegistry = dynamicRegistry;
-        if (runtime == null) {
+        if (Objects.isNull(runtime)) {
             log.warn("[scorpio][id] CosId 运行时缺席——nextId 走进程内纯雪花兜底"
                     + "（workerId={}, datacenterId={}；多实例可能撞号，请配置 cosid.* 或显式机器号）",
                     fallbackSequence.workerId(), fallbackSequence.datacenterId());
@@ -63,7 +60,7 @@ public class ScorpioIdService {
      */
     public long nextId() {
         requireEnabled();
-        if (runtime != null) {
+        if (Objects.nonNull(runtime)) {
             try {
                 return runtime.generator("default").generate();
             } catch (Exception e) {
@@ -100,7 +97,7 @@ public class ScorpioIdService {
      * 下一个业务单号（动态号段+格式化——租户隔离在 key 层）。
      *
      * <p>格式：{@code prefix + 周期段 + 补零序号}（如 SN-20261114-000123）。
-     * bizKey 动态懒注册（37 号修订版实证通道——运行期直接构造 generator）。</p>
+     * bizKey 动态懒注册（运行期直接构造 generator）。</p>
      *
      * @param tenantId 租户（隔离维度）
      * @param bizKey   业务键（表单流水号字段标识——运行期动态）
@@ -143,7 +140,7 @@ public class ScorpioIdService {
     }
 
     private void requireDynamicRegistry() {
-        if (dynamicRegistry == null) {
+        if (Objects.isNull(dynamicRegistry)) {
             throw new FrameworkException(IdReason.ID_ENGINE_UNAVAILABLE,
                     "动态号段需 CosId 引擎与 JDBC store——请配置 cosid.stores.* 后重启");
         }

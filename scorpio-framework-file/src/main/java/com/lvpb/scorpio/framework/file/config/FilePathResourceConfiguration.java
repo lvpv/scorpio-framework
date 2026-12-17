@@ -33,6 +33,11 @@ public class FilePathResourceConfiguration implements WebMvcConfigurer {
         this.properties = properties;
     }
 
+    /**
+     * add资源处理器。
+     *
+     * @param registry 注册表
+     */
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         if (properties.isLibraryLike()) {

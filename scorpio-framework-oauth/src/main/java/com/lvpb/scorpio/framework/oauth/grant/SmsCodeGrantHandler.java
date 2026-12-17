@@ -26,11 +26,28 @@ public class SmsCodeGrantHandler implements SaOAuth2GrantTypeHandlerInterface {
     private final @NonNull OauthUserAuthenticator userAuthenticator;
     private final @NonNull OauthSessionService oauthSessionService;
 
+    /**
+     * 返回本处理器负责的 grant_type。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String getHandlerGrantType() {
         return OauthGrantTypes.SMS_CODE;
     }
 
+    /**
+     * 用授权码或刷新流程换访问令牌。
+     *
+     * {@inheritDoc}
+     *
+     * @param request 请求
+     * @param clientId 客户端标识
+     * @param scopes 范围
+     * @return 结果
+     */
     @Override
     public AccessTokenModel getAccessToken(SaRequest request, String clientId, List<String> scopes) {
         String phone = request.getParamNotNull(OauthConstants.Param.PHONE);

@@ -3,21 +3,22 @@ package com.lvpb.scorpio.framework.expression.spi;
 import java.util.List;
 
 /**
- * 纯函数提供者 SPI（35 号 Q5——编译期注册，无 IO）。
+ * 纯函数提供者 SPI（编译期注册，无 IO）。
  *
  * <p><b>契约条款</b>（SPI javadoc 明示——业务实现义务）：</p>
- * <ol>
- *   <li><b>纯函数</b>——禁止网络/文件/数据库访问（需要数据走
- *       LookupDataProvider/AggregateDataProvider 通道）；</li>
- *   <li><b>注册只在启动期</b>（Bean 装配）——运行期禁注册（引擎单实例
- *       不可变纪律——防运行期注入新函数）；</li>
- *   <li><b>函数 code 全局唯一</b>（namespace:functionCode 形态防撞——
- *       与内置函数/其他 Provider 撞车启动期 fail-fast）；</li>
- *   <li>超时由框架统一施加（invoke 不感知超时——框架在引擎层
- *       Future 控制，业务函数死循环框架能杀）。</li>
- * </ol>
+ * <ul>
+ * <li><b>纯函数</b>——禁止网络/文件/数据库访问（需要数据走
+ * LookupDataProvider/AggregateDataProvider 通道）；</li>
+ * <li><b>注册只在启动期</b>（Bean 装配）——运行期禁注册（引擎单实例
+ * 不可变纪律——防运行期注入新函数）；</li>
+ * <li><b>函数 code 全局唯一</b>（namespace:functionCode 形态防撞——
+ * 与内置函数/其他 Provider 撞车启动期 fail-fast）；</li>
+ * <li>超时由框架统一施加（invoke 不感知超时——框架在引擎层
+ * Future 控制，业务函数死循环框架能杀）。</li>
+ * </ul>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public interface FormulaFunctionProvider {
 

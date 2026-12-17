@@ -3,8 +3,10 @@ package com.lvpb.scorpio.framework.oauth.session;
 import com.lvpb.scorpio.framework.auth.session.AttrValues;
 import com.lvpb.scorpio.framework.oauth.constant.OauthConstants;
 import java.util.Map;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * AT/RT {@code extraData} 类型约定；取值门闩复用 {@link AttrValues}。
@@ -32,7 +34,7 @@ public final class OauthTokenExtra {
      * @return 是否记住我
      */
     public static boolean rememberMeParam(@Nullable String raw) {
-        return Boolean.parseBoolean((raw == null ? null : raw.trim()));
+        return Boolean.parseBoolean((Objects.isNull(raw) ? null : raw.trim()));
     }
 
     /**
@@ -42,7 +44,7 @@ public final class OauthTokenExtra {
      * @param username 登录名；空白则跳过
      */
     public static void putUsername(@NonNull Map<String, Object> extra, @Nullable String username) {
-        if ((username != null && !username.isBlank())) {
+        if ((StringUtils.hasText(username))) {
             extra.put(OauthConstants.Field.USERNAME, username.trim());
         }
     }
@@ -54,7 +56,7 @@ public final class OauthTokenExtra {
      * @param tenantId 租户 ID；{@code null} 则跳过
      */
     public static void putTenantId(@NonNull Map<String, Object> extra, @Nullable Long tenantId) {
-        if (tenantId != null) {
+        if (Objects.nonNull(tenantId)) {
             extra.put(OauthConstants.Field.TENANT_ID, tenantId);
         }
     }
@@ -66,7 +68,7 @@ public final class OauthTokenExtra {
      * @param userId 用户 ID；{@code null} 则跳过
      */
     public static void putUserId(@NonNull Map<String, Object> extra, @Nullable Long userId) {
-        if (userId != null) {
+        if (Objects.nonNull(userId)) {
             extra.put(OauthConstants.Field.USER_ID, userId);
         }
     }
@@ -78,7 +80,7 @@ public final class OauthTokenExtra {
      * @param clientId 客户端 ID；空白则跳过
      */
     public static void putClientId(@NonNull Map<String, Object> extra, @Nullable String clientId) {
-        if ((clientId != null && !clientId.isBlank())) {
+        if ((StringUtils.hasText(clientId))) {
             extra.put(OauthConstants.Field.CLIENT_ID, clientId.trim());
         }
     }
@@ -100,7 +102,7 @@ public final class OauthTokenExtra {
      * @param loginIp 登录 IP；空白则跳过
      */
     public static void putLoginIp(@NonNull Map<String, Object> extra, @Nullable String loginIp) {
-        if ((loginIp != null && !loginIp.isBlank())) {
+        if ((StringUtils.hasText(loginIp))) {
             extra.put(OauthConstants.Field.LOGIN_IP, loginIp.trim());
         }
     }
@@ -112,7 +114,7 @@ public final class OauthTokenExtra {
      * @param loginTime 登录时间；{@code null} 则跳过
      */
     public static void putLoginTime(@NonNull Map<String, Object> extra, @Nullable Long loginTime) {
-        if (loginTime != null) {
+        if (Objects.nonNull(loginTime)) {
             extra.put(OauthConstants.Field.LOGIN_TIME, loginTime);
         }
     }

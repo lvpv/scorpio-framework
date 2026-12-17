@@ -4,6 +4,9 @@ import com.lvpb.scorpio.framework.core.exception.FrameworkReason;
 
 /**
  * plugin 机制失败原因。协议打不开、包不合法、签名失败、依赖不成立都用本枚举，不借业务码。
+ *
+ * @author lvpb
+ * @since 2026-12-02
  */
 public enum PluginReason implements FrameworkReason {
 
@@ -34,16 +37,37 @@ public enum PluginReason implements FrameworkReason {
         this.message = message;
     }
 
+    /**
+     * 返回模块编号，用于拼异常码。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String module() {
         return "plugin";
     }
 
+    /**
+     * 返回原因短语。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String reason() {
         return name();
     }
 
+    /**
+     * 返回给调用方看的说明。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String message() {
         return message;

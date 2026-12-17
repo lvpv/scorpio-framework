@@ -5,6 +5,8 @@ import com.lvpb.scorpio.framework.core.context.TraceContext;
 import com.lvpb.scorpio.framework.core.context.UserContext;
 import com.lvpb.scorpio.framework.core.context.UserInfo;
 import com.lvpb.scorpio.framework.core.event.DomainEvent;
+import java.util.Objects;
+import org.springframework.util.StringUtils;
 
 /**
  * 从事件字段恢复监听器上下文。
@@ -13,6 +15,7 @@ import com.lvpb.scorpio.framework.core.event.DomainEvent;
  * 不把权限编进事件。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class EventContextRestorer {
 
@@ -26,12 +29,12 @@ public final class EventContextRestorer {
      */
     public static void restore(DomainEvent event) {
         TenantContext.setTenantId(event.getTenantId());
-        if (event.getUserId() != null) {
+        if (Objects.nonNull(event.getUserId())) {
             UserContext.set(UserInfo.builder().userId(event.getUserId()).build());
         } else {
             UserContext.clear();
         }
-        if ((event.getTraceId() != null && !event.getTraceId().isBlank())) {
+        if ((StringUtils.hasText(event.getTraceId()))) {
             TraceContext.setTraceId(event.getTraceId());
         } else {
             TraceContext.clear();

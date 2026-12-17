@@ -1,9 +1,10 @@
 package com.lvpb.scorpio.framework.file.spi;
 
 /**
- * 文件读取意图（31 号 Q9——审计判据=内容是否离站）。
+ * 文件读取意图（审计判据=内容是否离站）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public enum ReadPurpose {
 

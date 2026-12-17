@@ -6,6 +6,7 @@ import com.lvpb.scorpio.framework.plugin.feature.CommunityFeatureGate;
 import com.lvpb.scorpio.framework.plugin.feature.FeatureGate;
 import com.lvpb.scorpio.framework.plugin.feature.FeatureGateAspect;
 import com.lvpb.scorpio.framework.plugin.feature.FeatureGateWebInterceptor;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -24,6 +25,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * 插件协议（描述符/签名/特性门）自动装配。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 @AutoConfiguration
@@ -62,6 +64,11 @@ public class ScorpioPluginAutoConfiguration implements SmartInitializingSingleto
         return new CheckingFeatureGate(featureGate, properties.getFeatureGate().getCheckMode(), applicationContext);
     }
 
+    /**
+     * 全部单例就绪后做启动检查或注册。
+     *
+     * {@inheritDoc}
+     */
     @Override
     public void afterSingletonsInstantiated() {
         FeatureGate gate = applicationContext.getBean(FeatureGate.class);
@@ -79,7 +86,7 @@ public class ScorpioPluginAutoConfiguration implements SmartInitializingSingleto
 
     private boolean present(String className) {
         ClassLoader loader = applicationContext.getClassLoader();
-        if (loader == null) {
+        if (Objects.isNull(loader)) {
             loader = Thread.currentThread().getContextClassLoader();
         }
         try {
@@ -105,6 +112,13 @@ public class ScorpioPluginAutoConfiguration implements SmartInitializingSingleto
         @ConditionalOnMissingBean(name = "featureGateWebConfigurer")
         public WebMvcConfigurer featureGateWebConfigurer(CheckingFeatureGate checking) {
             return new WebMvcConfigurer() {
+                /**
+                 * 注册拦截器。
+                 *
+                 * {@inheritDoc}
+                 *
+                 * @param registry 注册表
+                 */
                 @Override
                 public void addInterceptors(@NonNull InterceptorRegistry registry) {
                     registry.addInterceptor(new FeatureGateWebInterceptor(checking.effective()))

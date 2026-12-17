@@ -1,9 +1,10 @@
 package com.lvpb.scorpio.framework.tenant.event;
 
 /**
- * 租户已启用（禁用窗口结束——模式变更 SOP 第⑥步）。
+ * 租户已启用，禁用窗口结束。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class TenantEnabledEvent extends TenantLifecycleEvent {
 

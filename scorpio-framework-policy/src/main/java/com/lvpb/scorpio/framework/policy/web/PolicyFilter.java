@@ -11,29 +11,32 @@ import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Objects;
 
 /**
- * 策略解析 Filter（26 号 Q3/Q7——请求最外层一次解析、五模块共读）
+ * 策略解析 Filter（请求最外层一次解析、五模块共读）
  *
- * <p><b>职责链</b>：contextPath 归一化（坑⑦免疫——消费方零分叉，归一化结果
- * 落 {@code ResolvedPolicy.normalizedUri}）→ 快照只读 + 解析合并 →
- * {@link RequestPolicyContext} 填充 → finally 必清（容器线程池复用下残留串策略）。</p>
+ * <p>去掉 contextPath 后各消费方使用同一路径，结果写入
+ * {@code ResolvedPolicy.normalizedUri}。然后只读快照并合并，写入
+ * {@link RequestPolicyContext}。请求结束时必须清空，避免线程池复用串策略。</p>
  *
  * <p><b>装配纪律</b>：</p>
  * <ul>
- *   <li>顺序 {@link #FILTER_ORDER} = {@link Ordered#HIGHEST_PRECEDENCE} + 40——
- *       web 四 Filter（10/11/20/30）之后、protection body 缓存（+100）与
- *       auth（11）/tenant（15）之前：消费方进场景时策略上下文已就位</li>
- *   <li>解析降级 fail-open：解析异常 ERROR 记日志后<b>不填充上下文</b>（消费方
- *       判 null 走自有原语义）——policy 是增强非前置，不因自身故障拦流量；
- *       默认 AUTH=ENABLE 保安全向</li>
- *   <li>异步 dispatch 跳过（首次请求线程 finally 已收尾——同 TraceContextFilter）</li>
- * </ul>
+ * <li>顺序 {@link #FILTER_ORDER} = {@link Ordered#HIGHEST_PRECEDENCE} + 40——
+ * web 四 Filter（10/11/20/30）之后、protection body 缓存（+100）与
+ * auth（11）/tenant（15）之前：消费方进场景时策略上下文已就位</li>
+ * <li>解析降级 fail-open：解析异常 ERROR 记日志后<b>不填充上下文</b>（消费方
+ * 判 null 走自有原语义）——policy 是增强非前置，不因自身故障拦流量；
+ * 默认 AUTH=ENABLE 保安全向</li>
+ * <li>异步 dispatch 跳过（首次请求线程 finally 已收尾——同 TraceContextFilter）</li>
  *
+ * </ul>
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 @Order(PolicyFilter.FILTER_ORDER)
@@ -90,7 +93,7 @@ public class PolicyFilter extends OncePerRequestFilter {
     }
 
     /**
-     * contextPath 归一化（26 号 Q7——requestURI 剥 contextPath，一次归一化消费方零分叉）。
+     * contextPath 归一化（requestURI 剥 contextPath，一次归一化消费方零分叉）。
      *
      * <p>requestURI 恰为 contextPath（应用根请求 {@code /app}）时剥离后为空——
      * 回落 {@code /}（根路径语义，自评审 P2 修正：不得原样返回未剥离值）。</p>
@@ -101,9 +104,9 @@ public class PolicyFilter extends OncePerRequestFilter {
     private String normalizeUri(HttpServletRequest request) {
         String requestUri = request.getRequestURI();
         String contextPath = request.getContextPath();
-        if ((contextPath != null && !contextPath.isBlank()) && requestUri.startsWith(contextPath)) {
+        if ((StringUtils.hasText(contextPath)) && requestUri.startsWith(contextPath)) {
             String stripped = requestUri.substring(contextPath.length());
-            return (stripped == null || stripped.isEmpty()) ? "/" : stripped;
+            return (Objects.isNull(stripped) || stripped.isEmpty()) ? "/" : stripped;
         }
         return requestUri;
     }

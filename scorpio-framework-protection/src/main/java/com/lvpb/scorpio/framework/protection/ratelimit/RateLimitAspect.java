@@ -11,31 +11,34 @@ import org.aspectj.lang.reflect.MethodSignature;
 import org.jspecify.annotations.Nullable;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.core.Ordered;
+import org.springframework.util.StringUtils;
 
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.HexFormat;
+import java.util.Objects;
 
 /**
- * 限流切面（25 号 Q6——全注解参数进桶 digest，改参即换桶）
+ * 限流切面（全注解参数进桶 digest，改参即换桶）
  *
  * <p><b>桶键</b>：{@code scorpio:protection:ratelimit:{digest}}——digest 材料
  * = 方法签名 + 注解参数（permits/window）+ SpEL 维度值。<b>参数漂移免疫</b>：
- * 改参数 → digest 变 → 新桶新参数（老桶 expire 过期消亡——forge 坑 17a 修法）。</p>
+ * 改参数 → digest 变 → 新桶新参数（老桶 expire 过期消亡）。</p>
  *
- * <p><b>切面序 -200</b>（Q10 契约：限流最外——过载保护先于幂等/锁/业务）。</p>
+ * <p><b>切面序 -200</b>（过载保护先于幂等/锁/业务）。</p>
  *
- * <p><b>policy 接线</b>（26 号 Q-D 裁决——消费端改造）：表值 QPS 优先于注解
+ * <p><b>policy 接线</b>（消费端改造）：表值 QPS 优先于注解
  * ——经 {@link PolicyRateLimitSource}（policy 在场才注入，缺席 null 原语义）
  * 仅覆盖 permits/window 两参数；方法无 @RateLimit 不进切面=不无中生有；
- * 桶键 digest 不含表值（坑⑨：运维改 QPS 不重置桶，老桶 expire 过渡）。
- * burst 暂不消费（Q5 规格仅点名 QPS）。</p>
+ * 桶键 digest 不含表值：运维改额度不重置已有桶，老桶到期后消失。
+ * burst 暂不消费。</p>
  *
  * <p><b>超限 429</b>（注解文案可配）；<b>Redis 故障 503</b>（fail-closed）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Aspect
 public class RateLimitAspect implements Ordered {
@@ -69,12 +72,12 @@ public class RateLimitAspect implements Ordered {
     public Object around(ProceedingJoinPoint pjp, RateLimit rateLimit) throws Throwable {
         Method method = ProtectionKeyResolver.resolveMethod(pjp);
         // SpEL 维度求值（空=全局方法级——维度值为 null 不参与 digest）
-        String dimensionValue = (rateLimit.key() == null || rateLimit.key().isBlank())
+        String dimensionValue = (!StringUtils.hasText(rateLimit.key()))
                 ? null
                 : String.valueOf(keyResolver.evaluateSpel(rateLimit.key(), method, pjp.getArgs()));
         String bucketKey = bucketKey(method, rateLimit, dimensionValue);
-        // 26 号 Q-D：表值 QPS 优先——仅覆盖 permits/window（digest 不含表值，坑⑨免疫）
-        Integer contextQps = rateLimitPolicySource == null
+        // 请求上的策略额度优先于注解，只改每秒许可数和窗口。
+        Integer contextQps = Objects.isNull(rateLimitPolicySource)
                 ? null : rateLimitPolicySource.currentQps();
         int permits = resolvePermits(rateLimit, contextQps);
         Duration window = resolveWindow(rateLimit, contextQps);
@@ -93,7 +96,7 @@ public class RateLimitAspect implements Ordered {
      * @return 生效许可数
      */
     int resolvePermits(RateLimit rateLimit, @Nullable Integer contextQps) {
-        return contextQps != null ? contextQps : rateLimit.permits();
+        return Objects.nonNull(contextQps) ? contextQps : rateLimit.permits();
     }
 
     /**
@@ -104,7 +107,7 @@ public class RateLimitAspect implements Ordered {
      * @return 生效窗口
      */
     Duration resolveWindow(RateLimit rateLimit, @Nullable Integer contextQps) {
-        if (contextQps != null) {
+        if (Objects.nonNull(contextQps)) {
             return Duration.ofSeconds(1);
         }
         return org.springframework.boot.convert.DurationStyle.detectAndParse(rateLimit.window());
@@ -114,7 +117,7 @@ public class RateLimitAspect implements Ordered {
         // digest 材料：方法签名+注解参数+维度值——参数进 digest（改参即换桶）
         String material = method.toGenericString() + "|"
                 + rateLimit.permits() + "|" + rateLimit.window() + "|"
-                + (dimensionValue == null ? "" : dimensionValue);  // 三元表达式按格式化习惯保留——参数维度值语义清晰
+                + (Objects.isNull(dimensionValue) ? "" : dimensionValue);  // 三元表达式按格式化习惯保留——参数维度值语义清晰
         String digest = digest(material);
         return com.lvpb.scorpio.framework.protection.constant.ProtectionConstants.RATE_LIMIT_PREFIX
                 + digest;
@@ -130,9 +133,8 @@ public class RateLimitAspect implements Ordered {
         }
     }
 
-
     /**
-     * 切面顺序（Q10 契约：限流最外 -200）。
+     * 切面顺序。
      *
      * @return 顺序值
      */

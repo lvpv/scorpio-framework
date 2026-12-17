@@ -30,6 +30,12 @@ import org.springframework.context.annotation.Bean;
 @ConditionalOnClass({SaTokenDaoForRedisson.class, RedissonClient.class})
 public class AuthRedissonDaoConfiguration {
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param redissonClient Redisson客户端
+     * @return 结果
+     */
     @Bean
     @ConditionalOnBean(RedissonClient.class)
     @ConditionalOnMissingBean(SaTokenDao.class)
@@ -40,6 +46,9 @@ public class AuthRedissonDaoConfiguration {
 
     /**
      * 强制把容器内 Redisson Dao 装进 SaManager（避免仍停留在内存 Dao）。
+     *
+     * @param saTokenDao Sa-Token 持久化
+     * @return 结果
      */
     @Bean
     @ConditionalOnBean({RedissonClient.class, SaTokenDao.class})

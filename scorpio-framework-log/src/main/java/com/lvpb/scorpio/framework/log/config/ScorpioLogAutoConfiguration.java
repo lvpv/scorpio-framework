@@ -29,11 +29,13 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 操作/登录/安全日志采集与投递自动装配。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 @AutoConfiguration(afterName = {
@@ -196,13 +198,13 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
     @Override
     public void afterSingletonsInstantiated() {
         LogStore store = applicationContext.getBeanProvider(LogStore.class).getIfAvailable();
-        if (store == null) {
+        if (Objects.isNull(store)) {
             log.warn("[scorpio][log] LogStore SPI 缺席——日志核心件未装配（@OperationLog 注解/登录监听/"
                     + "recordSecurity 均静默跳过）；请实现 LogStore SPI 或引入 system 层官方实现");
             return;
         }
         boolean reliableBean =
-                applicationContext.getBeanProvider(ReliableDelivery.class).getIfAvailable() != null
+                Objects.nonNull(applicationContext.getBeanProvider(ReliableDelivery.class).getIfAvailable())
                         || applicationContext.containsBean("scorpioLogReliableDeliveryRegistered");
         boolean operationEnabled = properties.getOperation().isEnabled();
         boolean loginEnabled = properties.getLogin().isEnabled();
@@ -222,6 +224,9 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * Servlet 在场时的请求采集。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "jakarta.servlet.http.HttpServletRequest")
@@ -236,6 +241,9 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * crypto 在场时绑定脱敏函数。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(com.lvpb.scorpio.framework.crypto.desensitize.DesensitizeService.class)
@@ -247,13 +255,16 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
             return () -> {
                 com.lvpb.scorpio.framework.crypto.desensitize.DesensitizeService service =
                         desensitizeServices.getIfAvailable();
-                LogMasker.bindDesensitize(service == null ? null : service::desensitize);
+                LogMasker.bindDesensitize(Objects.isNull(service) ? null : service::desensitize);
             };
         }
     }
 
     /**
      * mq 可靠档打开时，给日志路由补挂 RELIABLE 投递。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(com.lvpb.scorpio.framework.mq.config.ScorpioMqProperties.class)
@@ -267,18 +278,23 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
                 ObjectProvider<LogDeliveryRouter> routers,
                 ObjectProvider<ReliableDelivery> existing) {
             return () -> {
-                if (!mqProperties.reliableEnabled() || existing.getIfAvailable() != null) {
+                if (!mqProperties.reliableEnabled() || Objects.nonNull(existing.getIfAvailable())) {
                     return;
                 }
                 EventBus eventBus = eventBuses.getIfAvailable();
                 LogDeliveryRouter router = routers.getIfAvailable();
-                if (eventBus == null || router == null) {
+                if (Objects.isNull(eventBus) || Objects.isNull(router)) {
                     return;
                 }
                 router.register(new ReliableDelivery(eventBus));
             };
         }
 
+        /**
+         * 装配日志可靠投递已注册。
+         *
+         * @return 结果
+         */
         @Bean(name = "scorpioLogReliableDeliveryRegistered")
         @ConditionalOnProperty(prefix = "scorpio.mq", name = "profile", havingValue = "reliable")
         public Object scorpioLogReliableDeliveryRegistered() {

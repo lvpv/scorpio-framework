@@ -1,5 +1,6 @@
 package com.lvpb.scorpio.framework.core.region;
 
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -14,6 +15,7 @@ import org.jspecify.annotations.Nullable;
  * @param city     城市
  * @param isp      运营商
  * @author lvpb
+ * @since 2026-11-27
  */
 public record IpRegionInfo(String country, String region, String province, String city, String isp) {
 
@@ -24,7 +26,7 @@ public record IpRegionInfo(String country, String region, String province, Strin
      * @return 结构化信息
      */
     public static IpRegionInfo fromRaw(@Nullable String raw) {
-        String[] parts = raw == null ? new String[0] : raw.split("\\|");
+        String[] parts = Objects.isNull(raw) ? new String[0] : raw.split("\\|");
         return new IpRegionInfo(
                 part(parts, 0), part(parts, 1), part(parts, 2), part(parts, 3), part(parts, 4));
     }
@@ -40,7 +42,7 @@ public record IpRegionInfo(String country, String region, String province, Strin
 
     private static String part(String[] parts, int index) {
         if (index < parts.length) {
-            return (parts[index] == null ? "" : parts[index]);
+            return (Objects.isNull(parts[index]) ? "" : parts[index]);
         }
         return "";
     }

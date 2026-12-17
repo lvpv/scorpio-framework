@@ -8,7 +8,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 方法级缓存失效注解（24 号 Q5——@Repeatable 一次失效多缓存）
+ * 方法级缓存失效注解（@Repeatable 一次失效多缓存）
  *
  * <p><b>时序</b>：先执行业务方法 → <b>afterCommit</b> 失效（写库成功才清缓存——
  * 回滚不动缓存）；MULTI 模式失效自动广播全网清 L1。</p>
@@ -17,6 +17,7 @@ import java.lang.annotation.Target;
  * 时同类重复标注本注解——@Repeatable 聚合，逐个失效。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Documented
 @Target(ElementType.METHOD)

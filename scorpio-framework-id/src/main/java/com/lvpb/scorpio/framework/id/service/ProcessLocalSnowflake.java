@@ -3,7 +3,7 @@ package com.lvpb.scorpio.framework.id.service;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * 进程内雪花兜底（S-Degrade）：不依赖 MyBatis-Plus，单实例安全。
+ * 进程内雪花兜底：不依赖 MyBatis-Plus，单实例安全。
  *
  * @author lvpb
  * @since 2026-11-27

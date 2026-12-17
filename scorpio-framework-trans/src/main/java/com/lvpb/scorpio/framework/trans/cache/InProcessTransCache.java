@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 import java.time.Duration;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -15,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>无租户写入 GLOBAL 段。{@code clearDict} 不清展示名。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class InProcessTransCache implements TransCache {
 
@@ -33,11 +35,19 @@ public class InProcessTransCache implements TransCache {
         this.ttl = properties.getCacheTtl();
     }
 
+    /**
+     * 按键读取。
+     *
+     * {@inheritDoc}
+     *
+     * @param key 键
+     * @return 文本
+     */
     @Override
     public @Nullable String get(TransCacheKey key) {
         String storageKey = storageKey(key);
         Entry entry = store.get(storageKey);
-        if (entry == null) {
+        if (Objects.isNull(entry)) {
             return null;
         }
         if (entry.expireAt < System.currentTimeMillis()) {
@@ -47,23 +57,41 @@ public class InProcessTransCache implements TransCache {
         return entry.label;
     }
 
+    /**
+     * 写入。
+     *
+     * {@inheritDoc}
+     *
+     * @param key 键
+     * @param label 标签
+     */
     @Override
     public void put(TransCacheKey key, String label) {
-        if (key == null || label == null) {
+        if (Objects.isNull(key) || Objects.isNull(label)) {
             return;
         }
         if (store.size() >= MAX_ENTRIES) {
             evictCold();
         }
-        long ttlMillis = ttl == null ? Duration.ofMinutes(5).toMillis() : ttl.toMillis();
+        long ttlMillis = Objects.isNull(ttl) ? Duration.ofMinutes(5).toMillis() : ttl.toMillis();
         store.put(storageKey(key), new Entry(label, System.currentTimeMillis() + Math.max(ttlMillis, 0)));
     }
 
+    /**
+     * 清掉字典翻译缓存。
+     *
+     * {@inheritDoc}
+     */
     @Override
     public void clearDict() {
         clearCacheName(TransConstants.CACHE_NAME_DICT);
     }
 
+    /**
+     * 清掉名称翻译缓存。
+     *
+     * {@inheritDoc}
+     */
     @Override
     public void clearName() {
         clearCacheName(TransConstants.CACHE_NAME_NAME);

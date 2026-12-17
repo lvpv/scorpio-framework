@@ -11,6 +11,7 @@ import java.util.Collection;
  * mq 不反向依赖这些模块。</p>
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 @FunctionalInterface
 public interface EventTypeContributor {

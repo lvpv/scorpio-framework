@@ -12,15 +12,17 @@ import org.jspecify.annotations.Nullable;
 
 import java.net.InetAddress;
 import java.util.List;
+import java.util.Objects;
 
 /**
- * 出站放行裁决。
+ * 出站放行判断。
  *
  * <p>{@link OutboundProfile#PUBLIC} 只放行公网 HTTPS。strict/platform 只放行
  * 当前租户可见的白名单命中，并执行场景的 allowHttp / allowPrivateByPlatformRule。
  * BLOCKED 在任何档位都先拒绝。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class OutboundPolicyResolver {
 
@@ -54,10 +56,10 @@ public class OutboundPolicyResolver {
     public ValidatedOutbound validate(String scene, OutboundUrlNormalizer.NormalizedTarget target,
                                      @Nullable Long tenantId) {
         OutboundSceneDefinition definition = sceneRegistry.definitionOf(scene);
-        if (definition == null) {
+        if (Objects.isNull(definition)) {
             throw new FrameworkException(OutboundReason.OUTBOUND_SCENE_UNKNOWN);
         }
-        OutboundProfile profile = properties.getProfile() == null
+        OutboundProfile profile = Objects.isNull(properties.getProfile())
                 ? OutboundProfile.STRICT : properties.getProfile();
         if (profile == OutboundProfile.PUBLIC) {
             return validatePublic(scene, target);

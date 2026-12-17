@@ -3,10 +3,12 @@ package com.lvpb.scorpio.framework.trans.core;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.trans.exception.TransReason;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * {@link TranslationService#translateRows} 的列规格。来源四选一：
@@ -23,6 +25,7 @@ import java.util.Map;
  * @param joinSeparator 多值分隔符；空表示单值
  * @param maskType      脱敏类型；非空则脱敏必须成功
  * @author lvpb
+ * @since 2026-12-17
  */
 public record TransFieldSpec(
         String source,
@@ -38,7 +41,7 @@ public record TransFieldSpec(
      * 校验四选一，并在目标键为空时推导。
      */
     public TransFieldSpec {
-        if (source == null || source.isBlank()) {
+        if (!StringUtils.hasText(source)) {
             throw new FrameworkException(TransReason.TRANS_FIELD_CONFIG_CONFLICT, "翻译规格缺少源字段");
         }
         int sources = 0;
@@ -48,32 +51,32 @@ public record TransFieldSpec(
         if (hasText(nameType)) {
             sources++;
         }
-        if (enumClass != null) {
+        if (Objects.nonNull(enumClass)) {
             sources++;
         }
-        if (inlineLabels != null) {
+        if (Objects.nonNull(inlineLabels)) {
             sources++;
         }
         if (sources != 1) {
             throw new FrameworkException(TransReason.TRANS_FIELD_CONFIG_CONFLICT,
                     "翻译规格来源必须四选一：dictType、nameType、enumClass、inlineLabels");
         }
-        if (enumClass != null && !enumClass.isEnum()) {
+        if (Objects.nonNull(enumClass) && !enumClass.isEnum()) {
             throw new FrameworkException(TransReason.TRANS_FIELD_CONFIG_CONFLICT, "enumClass 不是枚举");
         }
-        if (target == null || target.isBlank()) {
+        if (!StringUtils.hasText(target)) {
             target = TransFieldMetaResolver.deriveTarget(source);
         }
-        if (joinSeparator == null) {
+        if (Objects.isNull(joinSeparator)) {
             joinSeparator = "";
         }
-        if (maskType == null) {
+        if (Objects.isNull(maskType)) {
             maskType = "";
         }
-        if (inlineLabels != null) {
+        if (Objects.nonNull(inlineLabels)) {
             Map<String, String> copy = new LinkedHashMap<>();
             for (Map.Entry<String, String> entry : inlineLabels.entrySet()) {
-                if (entry.getKey() == null) {
+                if (Objects.isNull(entry.getKey())) {
                     throw new FrameworkException(TransReason.TRANS_FIELD_CONFIG_CONFLICT, "inlineLabels 含空键");
                 }
                 copy.put(entry.getKey(), entry.getValue());
@@ -131,6 +134,6 @@ public record TransFieldSpec(
     }
 
     private static boolean hasText(@Nullable String text) {
-        return text != null && !text.isEmpty();
+        return Objects.nonNull(text) && !text.isEmpty();
     }
 }

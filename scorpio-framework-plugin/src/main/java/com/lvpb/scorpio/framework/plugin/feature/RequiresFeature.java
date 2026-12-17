@@ -8,6 +8,8 @@ import java.lang.annotation.Target;
 
 /**
  * 功能门禁声明。HTTP 与 AOP 由本模块在对应类存在时装配；Job 与 MQ 由各自模块在注册期调用 {@link FeatureGateChecker}。
+  * @author lvpb
+ * @since 2026-12-02
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

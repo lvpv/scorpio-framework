@@ -7,9 +7,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.springframework.util.StringUtils;
 
 /**
  * AND 版本范围。整串必须是比较式序列，拒绝 {@code ||} 和尾部垃圾。
+ *
+ * @author lvpb
+ * @since 2026-12-02
  */
 public final class VersionRange {
 
@@ -28,7 +32,7 @@ public final class VersionRange {
      * @return 范围
      */
     public static VersionRange parse(String text) {
-        if (text == null || text.isBlank()) {
+        if (!StringUtils.hasText(text)) {
             throw invalid("版本范围为空");
         }
         if (text.contains("||") || !FULL.matcher(text).matches()) {

@@ -7,14 +7,17 @@ import com.lvpb.scorpio.framework.excel.spi.ExcelFileChannel;
 import com.lvpb.scorpio.framework.excel.store.ExcelTaskStore;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.env.Environment;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * profile、废弃键、任务运行条件。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 public final class ExcelProfileSupport {
 
@@ -49,7 +52,7 @@ public final class ExcelProfileSupport {
      * @return sync 或调用方写下的小写文本
      */
     public static String normalizeProfile(@Nullable String profile) {
-        if (profile == null || profile.isBlank()) {
+        if (!StringUtils.hasText(profile)) {
             return ExcelConstants.PROFILE_SYNC;
         }
         return profile.trim().toLowerCase(Locale.ROOT);
@@ -83,7 +86,7 @@ public final class ExcelProfileSupport {
      * @return ignore 或 error，或其它小写原文
      */
     public static String normalizeUnknownStrategy(@Nullable String strategy) {
-        if (strategy == null || strategy.isBlank()) {
+        if (!StringUtils.hasText(strategy)) {
             return ExcelConstants.UNKNOWN_IGNORE;
         }
         return strategy.trim().toLowerCase(Locale.ROOT);
@@ -109,11 +112,11 @@ public final class ExcelProfileSupport {
      * @param channel 文件通道
      */
     public static void requireTaskRuntime(@Nullable ExcelTaskStore store, @Nullable ExcelFileChannel channel) {
-        if (store == null) {
+        if (Objects.isNull(store)) {
             throw new FrameworkException(ExcelReason.EXCEL_TASK_STORE_REQUIRED,
                     "profile=task 需要 ExcelTaskStore。未提供其它实现时会注册 InMemoryExcelTaskStore；当前 Store 缺失");
         }
-        if (channel == null || !channel.supportsTaskArtifacts()) {
+        if (Objects.isNull(channel) || !channel.supportsTaskArtifacts()) {
             throw new FrameworkException(ExcelReason.EXCEL_FILE_CHANNEL_REQUIRED,
                     "profile=task 需要可读写产物的 ExcelFileChannel。同步占位通道不能承接任务产物");
         }
@@ -125,11 +128,11 @@ public final class ExcelProfileSupport {
      * @param fileProfile scorpio.file.profile
      */
     public static void requireTaskFileProfile(@Nullable String fileProfile) {
-        String normalized = fileProfile == null ? "" : fileProfile.trim().toLowerCase(Locale.ROOT);
+        String normalized = Objects.isNull(fileProfile) ? "" : fileProfile.trim().toLowerCase(Locale.ROOT);
         if (!"library".equals(normalized) && !"ops".equals(normalized)) {
             throw new FrameworkException(ExcelReason.EXCEL_FILE_PROFILE_REQUIRED,
                     "excel profile=task 要求 scorpio.file.profile=library|ops，当前为「"
-                            + (fileProfile == null ? "" : fileProfile) + "」");
+                            + (Objects.isNull(fileProfile) ? "" : fileProfile) + "」");
         }
     }
 }

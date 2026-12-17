@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.log.context;
 
 import com.lvpb.scorpio.framework.log.constant.LogConstants;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -8,11 +9,15 @@ import org.jspecify.annotations.Nullable;
  * 避免 Job/MQ 线程类加载失败。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class AuditContext {
 
     /**
      * 快照持有体。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     public static final class Snapshot {
         private String beforeData;
@@ -20,18 +25,38 @@ public final class AuditContext {
         private String diffData;
         private String operationContent;
 
+        /**
+         * 返回之前数据。
+         *
+         * @return 文本
+         */
         public @Nullable String beforeData() {
             return beforeData;
         }
 
+        /**
+         * 返回之后数据。
+         *
+         * @return 文本
+         */
         public @Nullable String afterData() {
             return afterData;
         }
 
+        /**
+         * 返回差异数据。
+         *
+         * @return 文本
+         */
         public @Nullable String diffData() {
             return diffData;
         }
 
+        /**
+         * 返回操作内容。
+         *
+         * @return 文本
+         */
         public @Nullable String operationContent() {
             return operationContent;
         }
@@ -40,30 +65,50 @@ public final class AuditContext {
     private AuditContext() {
     }
 
+    /**
+     * 设置之前数据。
+     *
+     * @param before 之前
+     */
     public static void setBeforeData(String before) {
         Snapshot s = snapshotOrNull();
-        if (s != null) {
+        if (Objects.nonNull(s)) {
             s.beforeData = before;
         }
     }
 
+    /**
+     * 设置之后数据。
+     *
+     * @param after 之后
+     */
     public static void setAfterData(String after) {
         Snapshot s = snapshotOrNull();
-        if (s != null) {
+        if (Objects.nonNull(s)) {
             s.afterData = after;
         }
     }
 
+    /**
+     * 设置差异数据。
+     *
+     * @param diff 差异
+     */
     public static void setDiffData(String diff) {
         Snapshot s = snapshotOrNull();
-        if (s != null) {
+        if (Objects.nonNull(s)) {
             s.diffData = diff;
         }
     }
 
+    /**
+     * 设置操作内容。
+     *
+     * @param content 内容
+     */
     public static void setOperationContent(String content) {
         Snapshot s = snapshotOrNull();
-        if (s != null) {
+        if (Objects.nonNull(s)) {
             s.operationContent = content;
         }
     }
@@ -73,7 +118,7 @@ public final class AuditContext {
      */
     public static @Nullable Snapshot current() {
         Object request = currentRequestOrNull();
-        if (request == null) {
+        if (Objects.isNull(request)) {
             return null;
         }
         try {
@@ -88,7 +133,7 @@ public final class AuditContext {
 
     private static @Nullable Snapshot snapshotOrNull() {
         Object request = currentRequestOrNull();
-        if (request == null) {
+        if (Objects.isNull(request)) {
             return null;
         }
         try {
@@ -112,7 +157,7 @@ public final class AuditContext {
         try {
             Class<?> holder = Class.forName("org.springframework.web.context.request.RequestContextHolder");
             Object attrs = holder.getMethod("getRequestAttributes").invoke(null);
-            if (attrs == null) {
+            if (Objects.isNull(attrs)) {
                 return null;
             }
             Class<?> servletAttrs = Class.forName(

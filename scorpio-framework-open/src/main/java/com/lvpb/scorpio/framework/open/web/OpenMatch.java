@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
  * @param requestPath 去掉 contextPath 的具体路径（策略匹配与验签 path 用）
  * @param annotation  静态注解；配置路径命中时为 null
  * @author lvpb
+ * @since 2026-12-16
  */
 public record OpenMatch(
         String method,

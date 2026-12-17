@@ -7,8 +7,10 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.util.Locale;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * 社交覆盖 URL 硬拒：配置覆盖不得指向本机 / 私网 / 链路本地 / 云元数据。
@@ -17,6 +19,7 @@ import org.jspecify.annotations.Nullable;
  * 与 outbound BLOCKED 同级收口，不引入 outbound 硬依赖。</p>
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 public final class SocialOverrideUrlGuard {
 
@@ -30,7 +33,7 @@ public final class SocialOverrideUrlGuard {
      * @param resolved 最终选用 URL
      */
     public static void assertSafeOverride(@Nullable String override, @NonNull String resolved) {
-        if (override == null || override.isBlank()) {
+        if (!StringUtils.hasText(override)) {
             return;
         }
         assertSafeUrl(resolved);
@@ -48,14 +51,13 @@ public final class SocialOverrideUrlGuard {
         } catch (URISyntaxException ex) {
             throw bad("社交覆盖 URL 非法");
         }
-        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        String scheme = Objects.isNull(uri.getScheme()) ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if (!"https".equals(scheme) && !"http".equals(scheme)) {
             throw bad("社交覆盖 URL 仅支持 http(s)");
         }
         if (!uri.isAbsolute()
-                || (uri.getRawUserInfo() != null && !uri.getRawUserInfo().isBlank())
-                || uri.getHost() == null
-                || uri.getHost().isBlank()) {
+                || (StringUtils.hasText(uri.getRawUserInfo()))
+                || !StringUtils.hasText(uri.getHost())) {
             throw bad("社交覆盖 URL 禁止 userinfo / 相对地址");
         }
         String host = uri.getHost().toLowerCase(Locale.ROOT);

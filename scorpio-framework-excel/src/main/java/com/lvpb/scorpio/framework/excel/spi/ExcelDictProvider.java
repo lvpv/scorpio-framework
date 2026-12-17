@@ -4,14 +4,16 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
- * 字典提供者 SPI（32 号 Q8/G4——模板下拉/导入字典校验/导出翻译三消费点）。
+ * 字典提供者 SPI（G4——模板下拉/导入字典校验/导出翻译三消费点）。
  *
  * <p>业务注册对接 trans 模块字典（接口先行模块后至）。无注册时字典下拉/
  * 字典校验降级跳过（不炸模板生成）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface ExcelDictProvider {
 
@@ -41,7 +43,7 @@ public interface ExcelDictProvider {
      * @return 标签；未命中原值返回
      */
     default @Nullable String toLabel(String dictType, @Nullable String value) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             return null;
         }
         return labelValueMap(dictType).entrySet().stream()

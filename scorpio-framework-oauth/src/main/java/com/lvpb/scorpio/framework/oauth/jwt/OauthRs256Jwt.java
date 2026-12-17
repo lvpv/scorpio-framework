@@ -10,11 +10,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * 最小 RS256 JWT（签发 / 验签），替代 hutool-jwt——oauth 不引入第二套 JWT 库。
  *
  * @author lvpb
+ * @since 2026-12-17
  */
 public final class OauthRs256Jwt {
 
@@ -50,6 +52,10 @@ public final class OauthRs256Jwt {
 
     /**
      * 解析并验签；失败返回 null。
+     *
+     * @param compact 紧凑序列
+     * @param publicKey 公钥键
+     * @return 结果
      */
     public static @Nullable Parsed verify(@NonNull String compact, @NonNull PublicKey publicKey) {
         String[] parts = compact.split("\\.");
@@ -76,6 +82,9 @@ public final class OauthRs256Jwt {
 
     /**
      * 仅解析载荷（不验签——调用方先 verify）。
+     *
+     * @param compact 紧凑序列
+     * @return 键值结果
      */
     public static @Nullable Map<String, Object> parsePayload(@NonNull String compact) {
         String[] parts = compact.split("\\.");
@@ -109,6 +118,12 @@ public final class OauthRs256Jwt {
      * @param payload 载荷
      */
     public record Parsed(@NonNull Map<String, Object> header, @NonNull Map<String, Object> payload) {
+        /**
+         * 按名称读取声明。
+         *
+         * @param name 名称
+         * @return 结果
+         */
         public @Nullable Object claim(String name) {
             return payload.get(name);
         }
@@ -116,12 +131,15 @@ public final class OauthRs256Jwt {
 
     /**
      * 默认 RS256 头。
+     *
+     * @param kid 密钥标识
+     * @return 键值结果
      */
     public static @NonNull Map<String, Object> rs256Header(@Nullable String kid) {
         Map<String, Object> headers = new LinkedHashMap<>();
         headers.put("alg", "RS256");
         headers.put("typ", "JWT");
-        if (kid != null && !kid.isBlank()) {
+        if (StringUtils.hasText(kid)) {
             headers.put("kid", kid);
         }
         return headers;

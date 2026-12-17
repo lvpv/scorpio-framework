@@ -4,14 +4,17 @@ import com.lvpb.scorpio.framework.protection.config.ScorpioProtectionProperties;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
+import java.util.Objects;
+import org.springframework.util.StringUtils;
 
 /**
- * 配置面签名应用凭据（25 号 Q4 默认实现——S-Default）
+ * 配置面签名应用凭据
  *
  * <p>Map 配置形态（{@code scorpio.protection.sign.apps.{appId}}），无 DB 即
  * 可用——单应用/少量应用/开发期友好；业务需要 DB 加载时覆盖 Bean。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class ConfigSignAppProvider implements SignAppProvider {
 
@@ -26,16 +29,22 @@ public class ConfigSignAppProvider implements SignAppProvider {
         this.apps = properties.getSign().getApps();
     }
 
+    /**
+     * 按应用标识读取配置中的签名凭证。没有可用密钥时返回 null。
+     *
+     * @param appId 应用标识
+     * @return 凭证；未配置为 null
+     */
     @Override
     public @Nullable SignAppCredentials findByAppId(String appId) {
         ScorpioProtectionProperties.Sign.AppCredential credential = apps.get(appId);
-        if (credential == null || (credential.getSecretKey() == null || credential.getSecretKey().isBlank())) {
+        if (Objects.isNull(credential) || (!StringUtils.hasText(credential.getSecretKey()))) {
             return null;
         }
         return new SignAppCredentials(
                 appId,
                 credential.getSecretKey(),
-                (credential.getPreviousKey() != null && !credential.getPreviousKey().isBlank())
+                (StringUtils.hasText(credential.getPreviousKey()))
                         ? credential.getPreviousKey() : null,
                 credential.getTenantId(),
                 credential.getServiceUserId(),

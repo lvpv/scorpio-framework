@@ -19,7 +19,7 @@ import java.util.logging.Logger;
  * DriverManager 能找到它；它内部 delegate 到真实驱动（由 URLClassLoader 加载）。
  *
  * @author lvpb
- * @date 2026-09-08
+ * @since 2026-09-08
  */
 public class DriverShim implements Driver {
 
@@ -35,36 +35,90 @@ public class DriverShim implements Driver {
         this.delegate = delegate;
     }
 
+    /**
+     * 是否接受该 JDBC URL。
+     *
+     * {@inheritDoc}
+     *
+     * @param url 地址
+     * @return 是否成立
+     */
     @Override
     public boolean acceptsURL(String url) throws SQLException {
         return delegate.acceptsURL(url);
     }
 
+    /**
+     * 按 URL 建立数据库连接。
+     *
+     * {@inheritDoc}
+     *
+     * @param url 地址
+     * @param info 信息
+     * @return 结果
+     */
     @Override
     public Connection connect(String url, Properties info) throws SQLException {
         return delegate.connect(url, info);
     }
 
+    /**
+     * 返回驱动主版本号。
+     *
+     * {@inheritDoc}
+     *
+     * @return 数值
+     */
     @Override
     public int getMajorVersion() {
         return delegate.getMajorVersion();
     }
 
+    /**
+     * 返回驱动次版本号。
+     *
+     * {@inheritDoc}
+     *
+     * @return 数值
+     */
     @Override
     public int getMinorVersion() {
         return delegate.getMinorVersion();
     }
 
+    /**
+     * 返回驱动连接属性。
+     *
+     * {@inheritDoc}
+     *
+     * @param url 地址
+     * @param info 信息
+     * @return 结果
+     */
     @Override
     public DriverPropertyInfo[] getPropertyInfo(String url, Properties info) throws SQLException {
         return delegate.getPropertyInfo(url, info);
     }
 
+    /**
+     * 是否符合 JDBC 规范。
+     *
+     * {@inheritDoc}
+     *
+     * @return 是否成立
+     */
     @Override
     public boolean jdbcCompliant() {
         return delegate.jdbcCompliant();
     }
 
+    /**
+     * 返回父日志器。
+     *
+     * {@inheritDoc}
+     *
+     * @return 结果
+     */
     @Override
     public Logger getParentLogger() throws SQLFeatureNotSupportedException {
         return delegate.getParentLogger();

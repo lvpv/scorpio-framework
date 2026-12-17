@@ -10,6 +10,7 @@ import com.lvpb.scorpio.framework.social.model.SocialProfile;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.jspecify.annotations.NonNull;
+import org.springframework.util.StringUtils;
 
 /**
  * 码云 Gitee OAuth（授权码 → access_token → /api/v5/user）。
@@ -20,20 +21,45 @@ import org.jspecify.annotations.NonNull;
  */
 public class GiteeSocialClient extends AbstractSocialClient {
 
+    /**
+     * 返回社交平台。
+     *
+     * {@inheritDoc}
+     *
+     * @return 结果
+     */
     @Override
     public @NonNull SocialPlatform platform() {
         return SocialPlatform.GITEE;
     }
 
+    /**
+     * 拼出跳转到身份提供方的授权地址。
+     *
+     * {@inheritDoc}
+     *
+     * @param config 配置
+     * @param state 状态
+     * @return 文本
+     */
     @Override
     public @NonNull String buildAuthorizeUrl(@NonNull SocialPlatformConfig config, @NonNull String state) {
         return buildOAuthAuthorizeUrl(config, GiteeSocialConstants.DEFAULT_AUTHORIZE_URL, state, null);
     }
 
+    /**
+     * 用授权码换访问令牌。
+     *
+     * {@inheritDoc}
+     *
+     * @param config 配置
+     * @param code 编码
+     * @return 结果
+     */
     @Override
     public @NonNull SocialProfile exchangeCode(@NonNull SocialPlatformConfig config, @NonNull String code) {
         requireConfig(config);
-        if (code == null || code.isBlank()) {
+        if (!StringUtils.hasText(code)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "缺少授权码");
         }
         String tokenUrl = urlOrDefault(config.tokenUrl(), GiteeSocialConstants.DEFAULT_TOKEN_URL);
@@ -48,7 +74,7 @@ public class GiteeSocialClient extends AbstractSocialClient {
         String tokenResp = SocialHttp.postForm(tokenUrl, form, httpTimeoutMs(config));
         Map<String, Object> tokenJson = SocialHttp.parseObject(tokenResp);
         String accessToken = SocialHttp.str(tokenJson, SocialConstants.Field.ACCESS_TOKEN);
-        if (accessToken == null || accessToken.isBlank()) {
+        if (!StringUtils.hasText(accessToken)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "码云换 token 失败: " + tokenResp);
         }
 
@@ -58,7 +84,7 @@ public class GiteeSocialClient extends AbstractSocialClient {
         String openId = firstNonBlank(
                 SocialHttp.str(userJson, SocialConstants.Field.ID),
                 SocialHttp.str(userJson, SocialConstants.Field.LOGIN));
-        if (openId == null || openId.isBlank()) {
+        if (!StringUtils.hasText(openId)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "码云用户信息缺 id: " + userResp);
         }
         return new SocialProfile(

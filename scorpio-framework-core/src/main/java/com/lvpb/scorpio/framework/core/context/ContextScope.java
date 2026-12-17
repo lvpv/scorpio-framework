@@ -9,6 +9,7 @@ import com.lvpb.scorpio.framework.core.annotation.FrameworkInternal;
  * ——不是清空：池化线程复用时不残留上一次任务的数据，嵌套 open/close 逐层还原。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @FrameworkInternal("由 ContextSnapshot.open() 创建，业务代码不应自行构造")
 public final class ContextScope implements AutoCloseable {

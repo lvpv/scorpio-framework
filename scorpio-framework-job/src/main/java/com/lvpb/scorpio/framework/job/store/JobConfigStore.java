@@ -6,14 +6,15 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 任务配置 Store SPI（30 号 Q1/Q5；B-5-2 削面——纯 SPI，实现归能力中心/业务）。
+ * 任务配置存储。框架不提供管理端，由使用方实现，并在写入前校验处理器、重试和 CRON。
  *
  * <p><b>写入方</b>：system 管理端（CRUD 经此——框架不建 Controller）；写入端
- * 校验责任：handlerCode 注册断言/幂等重试红线/CRON+时区——管理端 Service
+ * 写入前应确认处理器已注册、重试与幂等声明一致、CRON 和时区合法。管理端
  * 调 {@link com.lvpb.scorpio.framework.job.registry.JobHandlerRegistry#assertRegistered}
  * 与 JobCronUtils 先行，框架执行链兜底。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface JobConfigStore {
 
@@ -26,7 +27,7 @@ public interface JobConfigStore {
     Optional<JobConfig> findById(Long id);
 
     /**
-     * 全量启用配置（启动对账自愈消费——Q1 评审 P1-1）。
+     * 全量启用配置（启动对账自愈消费）。
      *
      * @return 启用中的配置集
      */
@@ -62,7 +63,7 @@ public interface JobConfigStore {
     void deleteById(Long id);
 
     /**
-     * 全局配置键值（动态全局配置载体——Q10 三层第二档）。
+     * 全局配置键值（动态全局配置载体——三层第二档）。
      *
      * @param key 配置键（如 log-retention-days）
      * @return 值；无则空

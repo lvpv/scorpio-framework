@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
  * }</pre>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Getter
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)

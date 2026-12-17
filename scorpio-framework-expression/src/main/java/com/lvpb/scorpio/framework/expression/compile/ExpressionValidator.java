@@ -9,6 +9,9 @@ import java.util.regex.Pattern;
 
 /**
  * 编译期三重校验：长度/危险 token/栈深、变量白名单、函数注册表。
+ *
+ * @author lvpb
+ * @since 2026-11-27
  */
 public class ExpressionValidator {
 
@@ -21,16 +24,34 @@ public class ExpressionValidator {
     private final ScorpioExpressionProperties properties;
     private volatile Set<String> registeredFunctions;
 
+    /**
+     * 按配置和当前函数表构造校验器。
+     *
+     * @param properties 表达式配置
+     * @param registeredFunctions 已注册函数
+     */
     public ExpressionValidator(ScorpioExpressionProperties properties,
                                Set<String> registeredFunctions) {
         this.properties = properties;
         this.registeredFunctions = Set.copyOf(registeredFunctions);
     }
 
+    /**
+     * 替换校验器使用的函数注册表快照。
+     *
+     * @param functions 函数码集合
+     */
     public void refreshFunctionRegistry(Set<String> functions) {
         this.registeredFunctions = Set.copyOf(functions);
     }
 
+    /**
+     * 按长度、变量和函数白名单校验表达式文本。
+     *
+     * @param text 表达式
+     * @param variableNames 允许的变量
+     * @param scope 变量范围
+     */
     public void validate(String text, Set<String> variableNames, VariableScope scope) {
         if (text.length() > properties.getMaxLength()) {
             throw new FrameworkException(ExpressionReason.EXPR_INVALID, "表达式超过长度上限");

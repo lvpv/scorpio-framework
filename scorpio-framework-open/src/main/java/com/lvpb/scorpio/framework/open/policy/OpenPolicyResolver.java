@@ -1,17 +1,20 @@
 package com.lvpb.scorpio.framework.open.policy;
 
 import com.lvpb.scorpio.framework.open.annotation.OpenApi;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.server.PathContainer;
+import org.springframework.util.StringUtils;
 import org.springframework.web.util.pattern.PathPatternParser;
 
 /**
- * 开放行为裁决合成器（28 号 Q3 裁决序：动态策略 &gt; 注解 &gt; 配置路径）
+ * 开放调用策略合成：动态策略优先于注解，注解优先于配置路径。
  *
  * <p>逐请求合成 {@link OpenResolved}——动态覆盖行按 PathPattern 匹配具体请求路径
  * （{@code {var}} 不是字面量）；null 字段不覆盖。enabled=false 即熔断。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class OpenPolicyResolver {
 
@@ -40,7 +43,7 @@ public class OpenPolicyResolver {
             if (!matches(override.path(), uri)) {
                 continue;
             }
-            if ((override.method() != null && !override.method().isBlank())
+            if ((StringUtils.hasText(override.method()))
                     && !override.method().equalsIgnoreCase(method)) {
                 continue;
             }
@@ -56,11 +59,11 @@ public class OpenPolicyResolver {
                 orOverride(override.idempotent(), baseline.idempotent()),
                 orOverride(override.rateLimit(), baseline.rateLimit()),
                 orOverride(override.audit(), baseline.audit()),
-                override.qps() != null ? override.qps() : baseline.qps());
+                Objects.nonNull(override.qps()) ? override.qps() : baseline.qps());
     }
 
     private static boolean orOverride(@Nullable Boolean override, boolean fallback) {
-        return override != null ? override : fallback;
+        return Objects.nonNull(override) ? override : fallback;
     }
 
     private static boolean matches(String pattern, String path) {

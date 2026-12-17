@@ -13,12 +13,13 @@ import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionLi
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import org.springframework.util.StringUtils;
 
 /**
- * 结构化 SQL 谓词（19 号规格——04 号红线"不做字符串拼接"的兑现载体）
+ * 结构化 SQL 谓词（红线"不做字符串拼接"的兑现载体）
  *
  * <p><b>设计契约</b>：所有数据权限条件经 JSqlParser 结构化 Expression 构建并回译——
- * 与 forge 的 {@code <sql>} 模板字符串替换（注入风险）划清界限。SPI（自定义范围码/
+ * 不拼 SQL 字符串，避免注入。SPI（自定义范围码/
  * 部门闭包）返回本对象族而非 SQL 文本；框架负责转译为 JSqlParser Expression
  * 并保证标识符合法性校验（防注入）。</p>
  *
@@ -27,6 +28,7 @@ import java.util.List;
  * （三面分治：2026-11-01 用户审查修正——冗余 column 字段已删）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class SqlPredicate {
 
@@ -43,7 +45,7 @@ public final class SqlPredicate {
          */
         IN,
         /**
-         * column IN (SELECT …)——子查询实时展开（Q1 裁决兼容形态：业务自选）
+         * column IN (SELECT …)——子查询实时展开（兼容形态：业务自选）
          */
         IN_SUBQUERY,
         /**
@@ -79,7 +81,7 @@ public final class SqlPredicate {
     }
 
     /**
-     * 集合谓词：{@code column IN (v1, v2, …)}（Q1 裁决默认形态——部门闭包展开等场景）。
+     * 集合谓词：{@code column IN (v1, v2, …)}（默认形态——部门闭包展开等场景）。
      *
      * @param column 列名
      * @param values 值集合（数字/字符串——空集合恒假兜底）
@@ -90,7 +92,7 @@ public final class SqlPredicate {
     }
 
     /**
-     * 子查询谓词：{@code column IN (SELECT …)}（Q1 裁决兼容形态——超大组织树业务自选）。
+     * 子查询谓词：{@code column IN (SELECT …)}（兼容形态——超大组织树业务自选）。
      *
      * @param column   列名
      * @param subquery 完整子查询语句（不含外层括号——空/非法恒假兜底）
@@ -104,7 +106,7 @@ public final class SqlPredicate {
      * 原生谓词（复杂关联场景——如流程经手人 EXISTS）。
      *
      * <p><b>防注入责任</b>：SPI 实现方保证合法性（框架侧经 parseCondExpression
-     * 解析失败时 fail-closed 恒假兜底——19 号 fail-closed-on-error）。</p>
+     * 解析失败时 fail-closed 恒假兜底——fail-closed-on-error）。</p>
      *
      * @param raw JSqlParser Expression（业务预构建——null 恒假兜底）
      * @return 谓词
@@ -141,7 +143,7 @@ public final class SqlPredicate {
      * 等值转译（值 null → 恒假兜底）。
      */
     private net.sf.jsqlparser.expression.Expression buildEquals(String qualifiedColumn) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             return alwaysFalse();
         }
         EqualsTo equalsTo = new EqualsTo();
@@ -155,14 +157,14 @@ public final class SqlPredicate {
      */
     private net.sf.jsqlparser.expression.Expression buildIn(String qualifiedColumn) {
         List<net.sf.jsqlparser.expression.Expression> list = new ArrayList<>();
-        if ((values != null && !values.isEmpty())) {
+        if ((Objects.nonNull(values) && !values.isEmpty())) {
             for (Object v : values) {
-                if (v != null) {
+                if (Objects.nonNull(v)) {
                     list.add(toValueExpression(v));
                 }
             }
         }
-        if ((list == null || list.isEmpty())) {
+        if ((Objects.isNull(list) || list.isEmpty())) {
             // 空集合恒假（无部门/无下级的 fail-safe 兜底）
             return alwaysFalse();
         }
@@ -179,7 +181,7 @@ public final class SqlPredicate {
      * IN 子查询转译（解析失败 fail-closed 恒假——防注入红线）。
      */
     private net.sf.jsqlparser.expression.Expression buildInSubquery(String qualifiedColumn) {
-        if ((subquery == null || subquery.isBlank())) {
+        if ((!StringUtils.hasText(subquery))) {
             return alwaysFalse();
         }
         try {

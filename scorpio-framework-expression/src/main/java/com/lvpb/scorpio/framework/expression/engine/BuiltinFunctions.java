@@ -19,24 +19,25 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * 内置函数集（35 号 Q5——五系 ~25，全部 AbstractFunction 显式注册）。
+ * 内置函数集（五系 ~25，全部 AbstractFunction 显式注册）。
  *
- * <p><b>三层结构</b>（Q5 裁决+双层评审修正）：Aviator 原生<b>非静态系</b>
+ * <p><b>三层结构</b>：Aviator 原生<b>非静态系</b>
  * 可用（string.contains/seq.include 等）；<b>math 系静态函数在空类白名单
- * 沙箱内不可用</b>（StaticMethods 禁用→FunctionNotFoundException——评审
- * 实证）——本类 math 8 是<b>必要补齐</b>非一致性包装；date 4/logic 的
+ * 沙箱内不可用</b>（StaticMethods 禁用→FunctionNotFoundException）——本类 math 8 是<b>必要补齐</b>非一致性包装；date 4/logic 的
  * coalesce/isEmpty 是 Aviator 没有的表单场景差异化。函数体内部调 Java
  * 不受沙箱限制（沙箱只管表达式语法层）。</p>
  *
- * <p><b>批内消化坑（关键）</b>：env 变量在 Aviator 求值中包装为
+ * <p><b>取值必须带真实 env</b>：env 变量在 Aviator 求值中包装为
  * AviatorJavaType——{@code getValue(null)} 会经 getValueFromEnv 解引用
  * env，null env 直接抛"变量找不到"。因此<b>所有 getValue 必须传真实
  * env</b>（字面量类型的 getValue 忽略 env——统一传保持一致性）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public final class BuiltinFunctions {
 
@@ -193,32 +194,77 @@ public final class BuiltinFunctions {
      */
     private static AbstractFunction fn(String name, int arity, Invoker invoker) {
         return new AbstractFunction() {
+            /**
+             * 函数名。
+             *
+             * @return 注册名
+             */
             @Override
             public String getName() {
                 return name;
             }
 
+            /**
+             * 无参调用。
+             *
+             * @param env 执行环境
+             * @return 函数结果
+             */
             @Override
             public AviatorObject call(Map<String, Object> env) {
                 return check(arity, invoker, env, new AviatorObject[0]);
             }
 
+            /**
+             * 单参数调用。
+             *
+             * @param env 执行环境
+             * @param arg1 参数
+             * @return 函数结果
+             */
             @Override
             public AviatorObject call(Map<String, Object> env, AviatorObject arg1) {
                 return check(arity, invoker, env, new AviatorObject[]{arg1});
             }
 
+            /**
+             * 双参数调用。
+             *
+             * @param env 执行环境
+             * @param arg1 第一参数
+             * @param arg2 第二参数
+             * @return 函数结果
+             */
             @Override
             public AviatorObject call(Map<String, Object> env, AviatorObject arg1, AviatorObject arg2) {
                 return check(arity, invoker, env, new AviatorObject[]{arg1, arg2});
             }
 
+            /**
+             * 三参数调用。
+             *
+             * @param env 执行环境
+             * @param arg1 第一参数
+             * @param arg2 第二参数
+             * @param arg3 第三参数
+             * @return 函数结果
+             */
             @Override
             public AviatorObject call(Map<String, Object> env, AviatorObject arg1,
                                       AviatorObject arg2, AviatorObject arg3) {
                 return check(arity, invoker, env, new AviatorObject[]{arg1, arg2, arg3});
             }
 
+            /**
+             * 四参数调用。
+             *
+             * @param env 执行环境
+             * @param arg1 第一参数
+             * @param arg2 第二参数
+             * @param arg3 第三参数
+             * @param arg4 第四参数
+             * @return 函数结果
+             */
             @Override
             public AviatorObject call(Map<String, Object> env, AviatorObject arg1,
                                       AviatorObject arg2, AviatorObject arg3, AviatorObject arg4) {
@@ -248,8 +294,7 @@ public final class BuiltinFunctions {
         }
         Object value = object.getValue(env);
         if (value instanceof Integer i) {
-            // Integer 归一 Long（env 传参的常见装箱形态——math.abs(-5) 保持整数
-            // 语义返回 5 而非 5.0；批内消化：原实现走 double 分支致整数语义漂移）
+            // Integer 归一为 Long，避免整数结果变成小数。
             return i.longValue();
         }
         if (value instanceof Number number) {
@@ -289,11 +334,11 @@ public final class BuiltinFunctions {
         if (value instanceof Boolean b) {
             return b;
         }
-        return (value) != null;
+        return Objects.nonNull(value);
     }
 
     private static boolean isNil(Map<String, Object> env, AviatorObject object) {
-        return (object) == null || object == AviatorNil.NIL || object.getValue(env) == null;
+        return Objects.isNull(object) || object == AviatorNil.NIL || Objects.isNull(object.getValue(env));
     }
 
     /**
@@ -301,16 +346,34 @@ public final class BuiltinFunctions {
      */
     private static AviatorObject javaLike(Object javaValue) {
         return new AviatorObject() {
+            /**
+             * 集合载体不参与排序比较。
+             *
+             * @param other 另一方
+             * @param env 执行环境
+             * @return 恒为 0
+             */
             @Override
             public int innerCompare(AviatorObject other, Map<String, Object> env) {
                 return 0;
             }
 
+            /**
+             * 值类型。
+             *
+             * @return Java 类型
+             */
             @Override
             public AviatorType getAviatorType() {
                 return AviatorType.JavaType;
             }
 
+            /**
+             * 取出包装的 Java 值。
+             *
+             * @param env 执行环境
+             * @return Java 值
+             */
             @Override
             public Object getValue(Map<String, Object> env) {
                 return javaValue;

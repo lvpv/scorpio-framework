@@ -24,6 +24,13 @@ public class BigNumberSerializer extends ValueSerializer<Number> {
     /** 无状态单例，供 HTTP JsonMapper 模块注册 */
     public static final BigNumberSerializer INSTANCE = new BigNumberSerializer();
 
+    /**
+     * 绝对值小于 JS 安全整数时写数字，否则写字符串。
+     *
+     * @param value     数值
+     * @param generator JSON 写出器
+     * @param context   序列化上下文
+     */
     @Override
     public void serialize(@NonNull Number value, @NonNull JsonGenerator generator,
             @NonNull SerializationContext context) {

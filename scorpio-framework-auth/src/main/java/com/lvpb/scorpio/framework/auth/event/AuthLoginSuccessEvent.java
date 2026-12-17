@@ -46,6 +46,19 @@ public class AuthLoginSuccessEvent extends DomainEvent {
     public AuthLoginSuccessEvent() {
     }
 
+    /**
+     * 创建实例。
+     *
+     * @param sessionUserId 会话用户标识
+     * @param sessionTenantId 会话租户标识
+     * @param grantType 授权类型
+     * @param clientId 客户端标识
+     * @param clientType 客户端类型
+     * @param ip IP
+     * @param userAgent 用户代理
+     * @param tokenValue 令牌值
+     * @param username 用户名
+     */
     public AuthLoginSuccessEvent(
             @Nullable Long sessionUserId,
             @Nullable Long sessionTenantId,

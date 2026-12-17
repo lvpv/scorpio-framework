@@ -12,27 +12,17 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 加密字段注册表（23 号 Q4——拦截缓存 + 迁移枚举源）
+ * {@link EncryptedField} 字段注册表。拦截器按类型取字段；{@link #allEncryptedFields()} 列出已注册的加密列。
  *
- * <p><b>双职责</b>：</p>
- * <ul>
- *   <li><b>拦截缓存</b>：类 → 加密字段集（懒扫描 + 负缓存——无注解类也缓存，
- *   热路径零重复反射）</li>
- *   <li><b>迁移枚举源</b>：启动期经 {@link #seedFrom(Configuration)} 遍历
- *   MappedStatement 预热全量注册——业务迁移"扫表从注册表来"（Q4 裁决：
- *   声明式跟随防漏表——加注解即入册，无需另维护表清单）</li>
- * </ul>
- *
- * <p><b>扫描纪律</b>：类 + 父类链全扫（BaseEntity 继承体系）；字段必须 String
- * （非 String 即 IllegalArgumentException fail-fast——契约前置暴露）；
- * 列名优先取 MP TableInfo（@TableField 映射感知），无 TableInfo 退化属性名。</p>
- *
- * <p>线程安全（ConcurrentHashMap.computeIfAbsent——扫描幂等）。</p>
+ * <p>扫描类及其父类，只接受 String，否则失败。列名优先用 MyBatis-Plus 的 TableInfo，没有则用属性名。
+ * {@link #seedFrom(Configuration)} 在启动时预热；未预热前全量查询只反映已经访问过的类型。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class EncryptedFieldRegistry {
 
@@ -48,7 +38,7 @@ public class EncryptedFieldRegistry {
      * @return 字段元数据集（不可变——空集表示无加密字段）
      */
     public List<EncryptedFieldMeta> fieldsOf(Class<?> type) {
-        if (type == null) {
+        if (Objects.isNull(type)) {
             return List.of();
         }
         return cache.computeIfAbsent(type, this::scan);
@@ -65,8 +55,7 @@ public class EncryptedFieldRegistry {
     }
 
     /**
-     * 全库是否声明过任何加密字段（S-Fail 断言 + 迁移前置检查——
-     * 启动期 seed 后调用方有效）。
+     * 是否已经注册过任何加密字段。启动预热之前，只反映已经访问过的类型。
      *
      * @return true 有
      */
@@ -75,9 +64,9 @@ public class EncryptedFieldRegistry {
     }
 
     /**
-     * 迁移枚举源：全部已注册加密字段（表/列/属性——Q4 裁决"扫表从注册表来"）。
+     * 已注册的全部加密字段，供按表列生成迁移。
      *
-     * @return 字段元数据集（按注册序——业务据此逐表生成迁移 SQL）
+     * @return 字段元数据，按注册顺序
      */
     public List<EncryptedFieldMeta> allEncryptedFields() {
         List<EncryptedFieldMeta> all = new ArrayList<>();
@@ -98,11 +87,11 @@ public class EncryptedFieldRegistry {
             }
             // 参数类型可空（MyBatis 未指定 parameterType 时为 null——如纯 Wrapper 查询）
             Class<?> parameterType = mappedStatement.getParameterMap().getType();
-            if (parameterType != null) {
+            if (Objects.nonNull(parameterType)) {
                 fieldsOf(parameterType);
             }
             for (ResultMap resultMap : mappedStatement.getResultMaps()) {
-                if (resultMap.getType() != null) {
+                if (Objects.nonNull(resultMap.getType())) {
                     fieldsOf(resultMap.getType());
                 }
             }
@@ -116,7 +105,7 @@ public class EncryptedFieldRegistry {
      */
     private List<EncryptedFieldMeta> scan(Class<?> type) {
         List<EncryptedFieldMeta> metas = new ArrayList<>();
-        for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
+        for (Class<?> current = type; Objects.nonNull(current) && current != Object.class; current = current.getSuperclass()) {
             for (Field field : current.getDeclaredFields()) {
                 if (!field.isAnnotationPresent(EncryptedField.class) || isStaticOrTransient(field)) {
                     continue;
@@ -153,7 +142,7 @@ public class EncryptedFieldRegistry {
      */
     private String tableName(Class<?> type) {
         TableInfo tableInfo = TableInfoHelper.getTableInfo(type);
-        return tableInfo == null ? type.getSimpleName() : tableInfo.getTableName();
+        return Objects.isNull(tableInfo) ? type.getSimpleName() : tableInfo.getTableName();
     }
 
     /**
@@ -164,7 +153,7 @@ public class EncryptedFieldRegistry {
      */
     private String columnName(Class<?> type, String propertyName) {
         TableInfo tableInfo = TableInfoHelper.getTableInfo(type);
-        if (tableInfo == null) {
+        if (Objects.isNull(tableInfo)) {
             return propertyName;
         }
         for (TableFieldInfo fieldInfo : tableInfo.getFieldList()) {

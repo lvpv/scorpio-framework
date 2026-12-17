@@ -11,9 +11,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.util.StringUtils;
 
 /**
- * 数据库注册中心 —— 管理所有已注册的 {@link AbstractDatabase} 实现
+ * 数据库注册中心 ——管理所有已注册的 {@link AbstractDatabase} 实现
  *
  * <p>注册优先级：
  * <ol>
@@ -28,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * </ul>
  *
  * @author lvpb
- * @date 2026-09-08
+ * @since 2026-09-08
  */
 public final class DatabaseRegistry {
 
@@ -72,7 +73,7 @@ public final class DatabaseRegistry {
      */
     public static AbstractDatabase get(DbType dbType) {
         AbstractDatabase db = CUSTOM_DBS.get(dbType);
-        if (db != null) {
+        if (Objects.nonNull(db)) {
             return db;
         }
         return BUILTIN_DBS.get(dbType);
@@ -104,7 +105,7 @@ public final class DatabaseRegistry {
      * @throws FrameworkException 无法识别数据库类型时抛出
      */
     public static AbstractDatabase detect(String url) {
-        if ((url == null || url.isBlank())) {
+        if ((!StringUtils.hasText(url))) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
         }
         // 优先匹配自定义实现

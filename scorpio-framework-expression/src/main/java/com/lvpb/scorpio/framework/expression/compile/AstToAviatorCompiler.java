@@ -4,10 +4,11 @@ import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.expression.ast.AstNode;
 import com.lvpb.scorpio.framework.expression.exception.ExpressionReason;
 
+import java.util.Objects;
 import java.util.StringJoiner;
 
 /**
- * AST→Aviator 编译器（35 号 Q2——前端协议到后端执行目标的翻译层）。
+ * AST→Aviator 编译器（前端协议到后端执行目标的翻译层）。
  *
  * <p><b>翻译规则</b>（十节点逐一）：字面量原样/字段引用转变量名/
  * 二元与三元运算符直映射（Aviator 语法同构）/函数调用转
@@ -19,6 +20,7 @@ import java.util.StringJoiner;
  * 产出的 Aviator 文本与手写文本走同一套安全校验（不因入口不同而双标）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public final class AstToAviatorCompiler {
 
@@ -42,7 +44,7 @@ public final class AstToAviatorCompiler {
      * @return Aviator 表达式文本
      */
     public static String compile(AstNode node) {
-        if ((node) == null) {
+        if (Objects.isNull(node)) {
             throw new FrameworkException(ExpressionReason.EXPR_INVALID, "AST 节点为空");
         }
         return doCompile(node);
@@ -88,7 +90,7 @@ public final class AstToAviatorCompiler {
             return "{" + entries + "}";
         }
         if (node instanceof AstNode.Lookup(String objectCode, String fieldCode, AstNode condition1)) {
-            String condition = (condition1) == null ? "nil"
+            String condition = Objects.isNull(condition1) ? "nil"
                     : doCompile(condition1);
             return LOOKUP_PLACEHOLDER + "('" + objectCode + "', '"
                     + fieldCode + "', " + condition + ")";
@@ -104,7 +106,7 @@ public final class AstToAviatorCompiler {
      * 字面量转文本（字符串加单引号；null 转 nil）。
      */
     private static String literalOf(Object value) {
-        if ((value) == null) {
+        if (Objects.isNull(value)) {
             return "nil";
         }
         if (value instanceof String s) {

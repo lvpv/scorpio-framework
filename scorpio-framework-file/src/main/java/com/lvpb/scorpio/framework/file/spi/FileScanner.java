@@ -4,14 +4,16 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Objects;
 
 /**
- * 文件扫描 SPI（31 号 Q9——病毒扫描，默认 no-op；生产接 ClamAV 业务注册 Bean）。
+ * 文件扫描 SPI（病毒扫描，默认 no-op；生产接 ClamAV 业务注册 Bean）。
  *
  * <p><b>单趟流契约</b>：scan 消费流时摘要经内嵌回调同步累积（DigestInputStream）——
  * 2GB 文件读两遍=4GB IO 性能红线免。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface FileScanner {
 
@@ -31,10 +33,10 @@ public interface FileScanner {
      * @return 扫描结果；读失败为 {@link ScanResult#UNKNOWN}
      */
     default ScanResult scan(Path path) {
-        if (path == null) {
+        if (Objects.isNull(path)) {
             return ScanResult.UNKNOWN;
         }
-        String fileName = path.getFileName() == null ? "file" : path.getFileName().toString();
+        String fileName = Objects.isNull(path.getFileName()) ? "file" : path.getFileName().toString();
         try (InputStream in = Files.newInputStream(path)) {
             return scan(in, fileName);
         } catch (IOException ex) {
@@ -44,6 +46,9 @@ public interface FileScanner {
 
     /**
      * 扫描结果。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     enum ScanResult {
 

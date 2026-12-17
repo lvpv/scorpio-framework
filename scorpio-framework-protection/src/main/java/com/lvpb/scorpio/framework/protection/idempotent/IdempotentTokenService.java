@@ -1,5 +1,6 @@
 package com.lvpb.scorpio.framework.protection.idempotent;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
@@ -10,10 +11,10 @@ import org.jspecify.annotations.Nullable;
 import org.redisson.api.RedissonClient;
 import org.redisson.api.RScript;
 import org.redisson.client.codec.StringCodec;
-
+import org.springframework.util.StringUtils;
 
 /**
- * 幂等 Token 门面（25 号 Q3——Lua 原子消费，状态机 fail-closed）
+ * 幂等 Token 门面（Lua 原子消费，状态机 fail-closed）
  *
  * <p><b>Token 生命周期</b>：{@code generate（UNUSED+TTL）→ consume（原子
  * UNUSED→CONSUMED+保留期）→ 保留期后消亡}。重复消费/过期/未知状态一律拒
@@ -25,6 +26,7 @@ import org.redisson.client.codec.StringCodec;
  * <p><b>fail-closed</b>：Redis 异常 → 503 拒绝（正确性件不放行）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class IdempotentTokenService {
 
@@ -35,7 +37,7 @@ public class IdempotentTokenService {
      * 构造注入。
      *
      * @param redisson   Redisson 客户端（可空——缺席时 Token 域整体不可用，
-     *                   generate/consume 拒绝）
+     * generate/consume 拒绝）
      * @param properties 配置面
      */
     public IdempotentTokenService(@Nullable RedissonClient redisson,
@@ -57,7 +59,7 @@ public class IdempotentTokenService {
                 RScript.ReturnType.VALUE,
                 java.util.Collections.singletonList((Object) tokenKey(token)),
                 String.valueOf(expireMillis), String.valueOf(System.currentTimeMillis()));
-        if (success != null && success == 1L) {
+        if (Objects.nonNull(success) && success == 1L) {
             return token;
         }
         // 32 位 UUID 碰撞率天文数字级——理论不可达，防御性 fail-fast
@@ -78,7 +80,7 @@ public class IdempotentTokenService {
                 String.valueOf(properties.getIdempotent().getToken()
                         .getConsumedRetention().toMillis()),
                 String.valueOf(System.currentTimeMillis()));
-        if (success == null || success != 1L) {
+        if (Objects.isNull(success) || success != 1L) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
         }
     }
@@ -98,7 +100,7 @@ public class IdempotentTokenService {
         Long success = script().eval(RScript.Mode.READ_ONLY, IdempotentTokenScripts.VALIDATE,
                 RScript.ReturnType.VALUE,
                 java.util.Collections.singletonList((Object) tokenKey(token)), String.valueOf(System.currentTimeMillis()));
-        return success != null && success == 1L;
+        return Objects.nonNull(success) && success == 1L;
     }
 
     private String tokenKey(String token) {
@@ -113,7 +115,7 @@ public class IdempotentTokenService {
     }
 
     private boolean isValidFormat(@Nullable String token) {
-        return (token != null && !token.isBlank())
+        return StringUtils.hasText(token)
                 && ProtectionConstants.SAFE_TOKEN_PATTERN.matcher(token).matches();
     }
 
@@ -123,7 +125,7 @@ public class IdempotentTokenService {
     }
 
     private void requireRedisson() {
-        if (redisson == null) {
+        if (Objects.isNull(redisson)) {
             throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
         }
     }

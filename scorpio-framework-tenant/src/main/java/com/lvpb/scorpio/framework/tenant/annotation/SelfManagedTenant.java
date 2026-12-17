@@ -26,6 +26,7 @@ import java.lang.annotation.Target;
  * 依然不在改写集合内（未继承基类），租户正确性责任在实体 owner。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

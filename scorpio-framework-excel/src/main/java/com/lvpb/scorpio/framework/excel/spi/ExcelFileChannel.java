@@ -3,18 +3,16 @@ package com.lvpb.scorpio.framework.excel.spi;
 import java.io.InputStream;
 
 /**
- * excel 产物通道 SPI（路线B 依赖解耦——43 号第三步）。
+ * Excel 任务读写文件的通道。
  *
- * <p><b>为什么</b>：excel 异步任务的源文件读取/产物挂接原本直依赖
- * {@code FileService}（excel→file 硬边）。三层架构裁决"能力模块间走窄
- * SPI"——excel 只声明本接口三个动作（读源/发产物），file 在场由装配层
- * 桥接实现，缺席时任务启动 fail-fast 指引（S-Fail 语义——异步导入导出
- * 没有文件落点不可用）。</p>
+ * <p>异步任务通过本接口读源文件、发布产物，不直接依赖 file 模块。
+ * file 在场时由装配层桥接；缺席时任务启动失败，因为没有文件落点就不能导入或导出。</p>
  *
  * <p><b>窄面</b>：读源按 BROWSE 语义（在线预览用途）；产物发布即
  * 系统附件（返回文件 ID——展示/下载由消费方走 file 门面）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface ExcelFileChannel {
 

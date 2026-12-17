@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.mq.outbox;
 
 /**
- * Outbox 指标快照（Q9——SQL 实时聚合，零常驻状态）
+ * Outbox 指标快照（SQL 实时聚合，零常驻状态）
  *
  * @param pending          待投递数（积压主指标）
  * @param processing       投递中数（稳态应接近 0——持续高=租约堆积）
@@ -11,6 +11,7 @@ package com.lvpb.scorpio.framework.mq.outbox;
  * @param deliveredToday   今日已送达数
  * @param failedToday      今日投递失败次数（含重试）
  * @author lvpb
+ * @since 2026-12-02
  */
 public record OutboxMetrics(
         long pending,

@@ -17,6 +17,7 @@ import com.lvpb.scorpio.framework.trans.spi.DictLabelProvider;
 import com.lvpb.scorpio.framework.trans.spi.DisplayNameProvider;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
@@ -44,6 +45,7 @@ import java.util.stream.Collectors;
  * {@code maskType} 非空时脱敏必须成功。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class TranslationService {
@@ -56,7 +58,7 @@ public class TranslationService {
         protected List<Field> computeValue(Class<?> type) {
             List<Field> fields = new ArrayList<>();
             Class<?> current = type;
-            while (current != null && current != Object.class) {
+            while (Objects.nonNull(current) && current != Object.class) {
                 for (Field field : current.getDeclaredFields()) {
                     if (Modifier.isStatic(field.getModifiers())) {
                         continue;
@@ -104,7 +106,7 @@ public class TranslationService {
      */
     public void translate(@Nullable Object result) {
         Object target = unwrap(result);
-        if (target == null) {
+        if (Objects.isNull(target)) {
             return;
         }
         List<TransWork> works = new ArrayList<>();
@@ -130,20 +132,20 @@ public class TranslationService {
      */
     public void translateRows(@Nullable List<? extends Map<String, Object>> rows,
                               @Nullable List<TransFieldSpec> specs) {
-        if (rows == null || rows.isEmpty() || specs == null || specs.isEmpty()) {
+        if (Objects.isNull(rows) || rows.isEmpty() || Objects.isNull(specs) || specs.isEmpty()) {
             return;
         }
         List<TransWork> works = new ArrayList<>();
         for (Map<String, Object> row : rows) {
-            if (row == null) {
+            if (Objects.isNull(row)) {
                 continue;
             }
             for (TransFieldSpec spec : specs) {
-                if (spec == null) {
+                if (Objects.isNull(spec)) {
                     continue;
                 }
                 Object raw = row.get(spec.source());
-                if (raw == null) {
+                if (Objects.isNull(raw)) {
                     continue;
                 }
                 List<String> values = TransTarget.normalize(raw, spec.joinSeparator());
@@ -165,31 +167,31 @@ public class TranslationService {
      * @return 标签；值为 null 时返回 null
      */
     public @Nullable String exportLabel(@Nullable String dictType, @Nullable String value) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             return null;
         }
-        if (dictType == null || dictType.isEmpty() || skipIsolated()) {
+        if (Objects.isNull(dictType) || dictType.isEmpty() || skipIsolated()) {
             return value;
         }
         Long tenantId = TenantContext.getTenantId();
         String mapKey = TransCacheKey.tenantSegment(tenantId) + '\0' + dictType;
         ExportSnapshot snapshot = exportMaps.computeIfAbsent(mapKey, key -> loadExportSnapshot(dictType, tenantId));
         String known = snapshot.valueToLabel.get(value);
-        if (known != null) {
+        if (Objects.nonNull(known)) {
             return known;
         }
         if (snapshot.complete || snapshot.misses.contains(value)) {
             return value;
         }
         String cached = readCache(TransCacheKey.ofDict(tenantId, dictType, value));
-        if (cached != null) {
+        if (Objects.nonNull(cached)) {
             snapshot.valueToLabel.put(value, cached);
             return cached;
         }
         try {
             Map<String, String> found = dictLabels.labelsOf(dictType, List.of(value), tenantId);
-            String resolved = found == null ? null : found.get(value);
-            if (resolved != null) {
+            String resolved = Objects.isNull(found) ? null : found.get(value);
+            if (Objects.nonNull(resolved)) {
                 snapshot.valueToLabel.put(value, resolved);
                 writeCache(TransCacheKey.ofDict(tenantId, dictType, value), resolved);
                 return resolved;
@@ -208,17 +210,17 @@ public class TranslationService {
      * @return 标签到值；隔离且无租户时为空
      */
     public Map<String, String> dictEntries(@Nullable String dictType) {
-        if (dictType == null || dictType.isEmpty() || skipIsolated()) {
+        if (Objects.isNull(dictType) || dictType.isEmpty() || skipIsolated()) {
             return Map.of();
         }
         try {
             Map<String, String> labels = dictLabels.allLabels(dictType, TenantContext.getTenantId());
-            if (labels == null || labels.isEmpty()) {
+            if (Objects.isNull(labels) || labels.isEmpty()) {
                 return Map.of();
             }
             Map<String, String> copy = new LinkedHashMap<>();
             for (Map.Entry<String, String> entry : labels.entrySet()) {
-                if (entry.getKey() != null && entry.getValue() != null) {
+                if (Objects.nonNull(entry.getKey()) && Objects.nonNull(entry.getValue())) {
                     copy.put(entry.getKey(), entry.getValue());
                 }
             }
@@ -234,7 +236,7 @@ public class TranslationService {
      */
     public void clearDictCache() {
         exportMaps.clear();
-        if (cache != null) {
+        if (Objects.nonNull(cache)) {
             cache.clearDict();
         }
     }
@@ -243,9 +245,9 @@ public class TranslationService {
         Map<String, String> valueToLabel = new ConcurrentHashMap<>();
         try {
             Map<String, String> labelToValue = dictLabels.allLabels(dictType, tenantId);
-            if (labelToValue != null) {
+            if (Objects.nonNull(labelToValue)) {
                 for (Map.Entry<String, String> entry : labelToValue.entrySet()) {
-                    if (entry.getKey() == null || entry.getValue() == null) {
+                    if (Objects.isNull(entry.getKey()) || Objects.isNull(entry.getValue())) {
                         continue;
                     }
                     valueToLabel.putIfAbsent(entry.getValue(), entry.getKey());
@@ -272,7 +274,7 @@ public class TranslationService {
                             IdentityHashMap<Object, Boolean> visited,
                             Set<Class<?>> recordWarned,
                             List<TransWork> works) {
-        if (beans == null) {
+        if (Objects.isNull(beans)) {
             return;
         }
         for (Object bean : beans) {
@@ -284,7 +286,7 @@ public class TranslationService {
                          IdentityHashMap<Object, Boolean> visited,
                          Set<Class<?>> recordWarned,
                          List<TransWork> works) {
-        if (bean == null) {
+        if (Objects.isNull(bean)) {
             return;
         }
         if (depth > properties.getMaxDepth()) {
@@ -306,7 +308,7 @@ public class TranslationService {
             return;
         }
         Translate translate = clazz.getAnnotation(Translate.class);
-        if (translate == null || !translate.enabled()) {
+        if (Objects.isNull(translate) || !translate.enabled()) {
             return;
         }
         visited.put(bean, Boolean.TRUE);
@@ -328,7 +330,7 @@ public class TranslationService {
                               List<TransWork> works) {
         try {
             Object raw = meta.sourceField().get(bean);
-            if (raw == null) {
+            if (Objects.isNull(raw)) {
                 return;
             }
             List<String> values = TransTarget.normalize(raw, meta.joinSeparator());
@@ -346,12 +348,12 @@ public class TranslationService {
                                IdentityHashMap<Object, Boolean> visited,
                                Set<Class<?>> recordWarned,
                                List<TransWork> works) {
-        if (raw == null) {
+        if (Objects.isNull(raw)) {
             return;
         }
         if (raw instanceof Iterable<?> iterable) {
             for (Object element : iterable) {
-                if (element != null && isTranslateClass(element.getClass())) {
+                if (Objects.nonNull(element) && isTranslateClass(element.getClass())) {
                     collect(element, depth + 1, visited, recordWarned, works);
                 }
             }
@@ -361,7 +363,7 @@ public class TranslationService {
             int length = Array.getLength(raw);
             for (int i = 0; i < length; i++) {
                 Object element = Array.get(raw, i);
-                if (element != null && isTranslateClass(element.getClass())) {
+                if (Objects.nonNull(element) && isTranslateClass(element.getClass())) {
                     collect(element, depth + 1, visited, recordWarned, works);
                 }
             }
@@ -425,7 +427,7 @@ public class TranslationService {
         Long tenantId = TenantContext.getTenantId();
         Map<String, String> result = new LinkedHashMap<>();
         DisplayNameProvider provider = nameProviders.get(type);
-        if (provider == null) {
+        if (Objects.isNull(provider)) {
             log.warn("[scorpio][trans] 展示名 Provider 未注册: type={}", type);
             return result;
         }
@@ -452,7 +454,7 @@ public class TranslationService {
                     ? TransCacheKey.ofDict(tenantId, type, value)
                     : TransCacheKey.ofName(tenantId, providerKey, value);
             String cached = readCache(key);
-            if (cached != null) {
+            if (Objects.nonNull(cached)) {
                 result.put(value, cached);
             } else {
                 missed.add(value);
@@ -463,11 +465,11 @@ public class TranslationService {
 
     private void accept(@Nullable Map<String, String> found, Map<String, String> result,
                         @Nullable Long tenantId, String type, boolean dict) {
-        if (found == null || found.isEmpty()) {
+        if (Objects.isNull(found) || found.isEmpty()) {
             return;
         }
         for (Map.Entry<String, String> entry : found.entrySet()) {
-            if (entry.getKey() == null || entry.getValue() == null) {
+            if (Objects.isNull(entry.getKey()) || Objects.isNull(entry.getValue())) {
                 continue;
             }
             result.put(entry.getKey(), entry.getValue());
@@ -491,7 +493,7 @@ public class TranslationService {
     }
 
     private void fillOne(TransWork work, Map<String, String> labels) throws IllegalAccessException {
-        if (work.maskType != null && !work.maskType.isEmpty() && masker == null) {
+        if (Objects.nonNull(work.maskType) && !work.maskType.isEmpty() && Objects.isNull(masker)) {
             throw new FrameworkException(TransReason.TRANS_MASK_REQUIRED, "maskType 已配置但脱敏能力不在");
         }
         List<String> resolved = new ArrayList<>(work.sourceValues.size());
@@ -504,14 +506,14 @@ public class TranslationService {
     private @Nullable String lookup(TransWork work, String value, Map<String, String> labels) {
         String found = switch (work.route) {
             case DICT, NAME -> labels.get(value);
-            case INLINE -> work.inlineLabels == null ? null : work.inlineLabels.get(value);
+            case INLINE -> Objects.isNull(work.inlineLabels) ? null : work.inlineLabels.get(value);
             case ENUM -> enumLabel(work.enumClass, value);
         };
         return resolveUnknown(value, found);
     }
 
     private @Nullable String resolveUnknown(String value, @Nullable String label) {
-        if (label != null) {
+        if (Objects.nonNull(label)) {
             return label;
         }
         return switch (properties.getUnknownValuePolicy()) {
@@ -534,17 +536,17 @@ public class TranslationService {
         if (resolved.size() == 1) {
             return mask(work.maskType, resolved.getFirst());
         }
-        String separator = work.joinSeparator == null || work.joinSeparator.isEmpty() ? "" : work.joinSeparator;
+        String separator = Objects.isNull(work.joinSeparator) || work.joinSeparator.isEmpty() ? "" : work.joinSeparator;
         String joined = resolved.stream().filter(Objects::nonNull).collect(Collectors.joining(separator));
         return mask(work.maskType, joined);
     }
 
     private @Nullable String mask(String maskType, @Nullable String text) {
-        if (maskType == null || maskType.isEmpty() || text == null) {
+        if (Objects.isNull(maskType) || maskType.isEmpty() || Objects.isNull(text)) {
             return text;
         }
         TransMasker current = masker;
-        if (current == null) {
+        if (Objects.isNull(current)) {
             throw new FrameworkException(TransReason.TRANS_MASK_REQUIRED, "maskType 已配置但脱敏能力不在");
         }
         try {
@@ -557,7 +559,7 @@ public class TranslationService {
     }
 
     private static @Nullable String enumLabel(@Nullable Class<? extends Enum<?>> enumClass, String raw) {
-        if (enumClass == null || raw == null) {
+        if (Objects.isNull(enumClass) || Objects.isNull(raw)) {
             return null;
         }
         for (Enum<?> constant : enumClass.getEnumConstants()) {
@@ -592,7 +594,7 @@ public class TranslationService {
             if (ex instanceof FrameworkException framework) {
                 throw framework;
             }
-            String message = ex.getMessage() == null ? TransReason.TRANS_PROVIDER_FAILED.message() : ex.getMessage();
+            String message = Objects.isNull(ex.getMessage()) ? TransReason.TRANS_PROVIDER_FAILED.message() : ex.getMessage();
             throw new FrameworkException(TransReason.TRANS_PROVIDER_FAILED, message, ex);
         }
         log.warn("[scorpio][trans] Provider 批查失败（本批按未知值策略）: provider={} type={} batchSize={}",
@@ -600,18 +602,19 @@ public class TranslationService {
     }
 
     private boolean skipIsolated() {
+        // 热路径：读取 ThreadLocal，保留原始判空。
         return properties.isTenantIsolation() && TenantContext.getTenantId() == null;
     }
 
     private @Nullable String readCache(TransCacheKey key) {
-        if (cache == null) {
+        if (Objects.isNull(cache)) {
             return null;
         }
         return cache.get(key);
     }
 
     private void writeCache(TransCacheKey key, String label) {
-        if (cache == null || label == null) {
+        if (Objects.isNull(cache) || Objects.isNull(label)) {
             return;
         }
         cache.put(key, label);
@@ -643,27 +646,27 @@ public class TranslationService {
     }
 
     private static void write(TransWork work, Object filled) throws IllegalAccessException {
-        if (work.bean != null) {
-            if (work.bean.getClass().isRecord() || work.targetField == null) {
+        if (Objects.nonNull(work.bean)) {
+            if (work.bean.getClass().isRecord() || Objects.isNull(work.targetField)) {
                 return;
             }
             work.targetField.set(work.bean, filled);
             return;
         }
-        if (work.row != null && work.targetKey != null) {
+        if (Objects.nonNull(work.row) && Objects.nonNull(work.targetKey)) {
             work.row.put(work.targetKey, filled);
         }
     }
 
     private static String targetName(TransWork work) {
-        if (work.targetField != null) {
+        if (Objects.nonNull(work.targetField)) {
             return work.targetField.getName();
         }
-        return work.targetKey == null ? "?" : work.targetKey;
+        return Objects.isNull(work.targetKey) ? "?" : work.targetKey;
     }
 
     private static boolean isTranslateClass(Class<?> clazz) {
-        return clazz.getAnnotation(Translate.class) != null;
+        return Objects.nonNull(clazz.getAnnotation(Translate.class));
     }
 
     private static boolean isJdkClass(Class<?> clazz) {
@@ -672,20 +675,20 @@ public class TranslationService {
     }
 
     private static Map<String, DisplayNameProvider> registerNames(@Nullable List<DisplayNameProvider> providers) {
-        if (providers == null || providers.isEmpty()) {
+        if (Objects.isNull(providers) || providers.isEmpty()) {
             return Map.of();
         }
         Map<String, DisplayNameProvider> registry = new LinkedHashMap<>();
         for (DisplayNameProvider provider : providers) {
-            if (provider == null) {
+            if (Objects.isNull(provider)) {
                 continue;
             }
             String type = provider.type();
-            if (type == null || type.isBlank()) {
+            if (!StringUtils.hasText(type)) {
                 throw new FrameworkException(TransReason.TRANS_PROVIDER_TYPE_CONFLICT, "展示名 Provider 的 type 为空");
             }
             DisplayNameProvider previous = registry.putIfAbsent(type, provider);
-            if (previous != null) {
+            if (Objects.nonNull(previous)) {
                 throw new FrameworkException(TransReason.TRANS_PROVIDER_TYPE_CONFLICT, "展示名 Provider 类型重复: " + type);
             }
         }
@@ -734,16 +737,16 @@ public class TranslationService {
             Route route;
             String dictType = "";
             String nameType = "";
-            if (spec.enumClass() != null) {
+            if (Objects.nonNull(spec.enumClass())) {
                 route = Route.ENUM;
-            } else if (spec.inlineLabels() != null) {
+            } else if (Objects.nonNull(spec.inlineLabels())) {
                 route = Route.INLINE;
-            } else if (spec.dictType() != null && !spec.dictType().isEmpty()) {
+            } else if (Objects.nonNull(spec.dictType()) && !spec.dictType().isEmpty()) {
                 route = Route.DICT;
                 dictType = spec.dictType();
             } else {
                 route = Route.NAME;
-                nameType = spec.nameType() == null ? "" : spec.nameType();
+                nameType = Objects.isNull(spec.nameType()) ? "" : spec.nameType();
             }
             return new TransWork(null, row, null, spec.target(), values, route, dictType, nameType,
                     spec.enumClass(), spec.inlineLabels(), spec.joinSeparator(), spec.maskType(), false);

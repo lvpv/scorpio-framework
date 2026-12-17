@@ -17,28 +17,17 @@ import org.apache.ibatis.reflection.SystemMetaObject;
 import org.jspecify.annotations.NonNull;
 
 /**
- * 墓碑审计补写拦截器（14 号规格 Q-M06，超越 Forge 缺陷的原创组件）
+ * 逻辑删除时补写 {@code update_by}、{@code update_time}。
  *
- * <p><b>问题</b>：MP 原生逻辑删除是 SQL 改写——{@code removeById} 变为
- * {@code UPDATE t SET del_flag=id WHERE id=? AND del_flag=0}，<b>不走
- * MetaObjectHandler 填充</b>——墓碑行丢失 update_by/update_time（谁删的、什么时候
- * 删的，审计断链）。Forge 未处理此缺陷（其墓碑行无删除人）。</p>
+ * <p>MyBatis-Plus 把删除改写成 {@code UPDATE ... SET del_flag=id}，不经过 MetaObjectHandler，墓碑行会丢掉更新人和更新时间。
+ * 本拦截器识别命令类型为 DELETE 且 SQL 以 UPDATE 开头的语句，在 WHERE 前追加 {@code update_time = CURRENT_TIMESTAMP}；
+ * 有操作人时再追加 {@code update_by} 字面量（服务端身份，不是请求参数）。无操作人时只补时间。
+ * 操作人取值与 {@link com.lvpb.scorpio.framework.mybatis.handler.AuditMetaObjectHandler} 相同：actorUserId，否则 serviceUserId。</p>
  *
- * <p><b>机制</b>：StatementHandler 预编译前识别被逻辑删除改写的语句
- * （判定：{@code SqlCommandType==DELETE} 且 SQL 以 UPDATE 开头——物理删除不满足），
- * 在 SET 子句末尾补写：</p>
- * <ul>
- *   <li>{@code update_time = CURRENT_TIMESTAMP}（SQL 标准关键字，H2/MySQL/PG 通用）；</li>
- *   <li>{@code update_by = <操作人>}——操作人为服务端身份 Long 值<b>字面量内联</b>
- *       （非用户输入无注入面；避免操纵 parameterMappings 的复杂度）；
- *       无操作人（F2 中间态/系统内部）时只补时间。</li>
- * </ul>
- *
- * <p>操作人取值链与 {@code AuditMetaObjectHandler} 一致（单一权威源，Q-M05）。
- * 边界：仅覆盖 MP 内置逻辑删除方法的改写产物；业务自写 UPDATE 不受影响（走填充器）。
- * 14 号校准点③——实现期以 H2 实测改写正确性。</p>
+ * <p>只处理框架改写后的逻辑删除。业务自己写的 UPDATE 仍走填充器。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 public class LogicDeleteAuditInnerInterceptor implements InnerInterceptor {
@@ -70,7 +59,7 @@ public class LogicDeleteAuditInnerInterceptor implements InnerInterceptor {
         }
         BoundSql boundSql = (BoundSql) metaObject.getValue("delegate.boundSql");
         String sql = boundSql.getSql();
-        String trimmed = sql == null ? "" : sql.trim();
+        String trimmed = Objects.isNull(sql) ? "" : sql.trim();
         if (trimmed.isEmpty() || !trimmed.regionMatches(true, 0, "UPDATE", 0, "UPDATE".length())) {
             return;
         }
@@ -82,32 +71,27 @@ public class LogicDeleteAuditInnerInterceptor implements InnerInterceptor {
     }
 
     /**
-     * 在 SET 子句末尾（第一个 WHERE 之前）追加审计列。
+     * 在最后一个 WHERE 之前追加审计列。
      *
      * @param sql 逻辑删除改写后的 UPDATE 语句
      * @return 补写后的 SQL（无 WHERE 段时原样返回，防御）
      */
     private String appendAuditColumns(String sql) {
-        // 41 号遗留⑥：WHERE 定位脆弱——原 indexOfIgnoreCase 取首个 " WHERE "，
-        // SET 值含字符串字面量 " where "（如备注列）或列名含 where 子串时错切，
-        // 审计列被补进字面量中间产生语法错误。UPDATE 语句的 WHERE 子句在
-        // 结构上位于 SET 段之后——取最后一个命中（lastIndexOf 语义）越过全部
-        // SET 值再切（多级子查询里业务侧再无 WHERE 顶层出现：MP 改写产物
-        // 的 WHERE 是顶层唯一）。str × lower 双扫避免 String.toLowerCase 中间量。
+        // 取最后一个 WHERE，避免 SET 字面量里的 where 被当成子句边界。
         int whereIdx = lastIndexOfIgnoreCase(sql, " WHERE ");
         if (whereIdx < 0) {
             return sql;
         }
         StringBuilder extra = new StringBuilder(UPDATE_TIME_SQL);
         Long operator = resolveOperatorId();
-        if (operator != null) {
+        if (Objects.nonNull(operator)) {
             extra.append(UPDATE_BY_SQL_PREFIX).append(operator);
         }
         return sql.substring(0, whereIdx) + extra + sql.substring(whereIdx);
     }
 
     /**
-     * 不区分大小写的最后命中（手写——Hutool StrUtil 无对应 API）。
+     * 不区分大小写，返回最后一次出现的下标。
      *
      * @param text    原文
      * @param pattern 目标片段（非 null）
@@ -126,7 +110,7 @@ public class LogicDeleteAuditInnerInterceptor implements InnerInterceptor {
      */
     private Long resolveOperatorId() {
         ExecutionIdentity identity = ExecutionIdentityContext.getIdentity();
-        if (identity == null) {
+        if (Objects.isNull(identity)) {
             return null;
         }
         return Objects.requireNonNullElse(identity.getActorUserId(), identity.getServiceUserId());

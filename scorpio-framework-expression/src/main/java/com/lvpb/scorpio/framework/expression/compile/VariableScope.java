@@ -5,13 +5,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 变量白名单（35 号 Q4——调用方按权限裁剪后传入，随请求现算不缓存）。
+ * 变量白名单（调用方按权限裁剪后传入，随请求现算不缓存）。
  *
  * <p><b>白名单即权限边界</b>：表单场景每次渲染/提交时按当前用户权限
  * 现算字段清单——公式作者物理上看不见无权字段（引用即编译失败）。
  * 权限变化即刻生效（不用等缓存过期）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public final class VariableScope {
 

@@ -17,6 +17,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * 业务只再写 {@code sa-token.sso-client} 中心参数即可。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Data
 @ConfigurationProperties("scorpio.sso")

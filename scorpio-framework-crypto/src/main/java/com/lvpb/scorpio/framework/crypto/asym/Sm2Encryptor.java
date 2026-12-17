@@ -12,9 +12,10 @@ import com.lvpb.scorpio.framework.crypto.spi.AsymmetricEncryptor;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 国密 SM2 非对称加密器（23 号 Q1——国密栈；BouncyCastle Provider 经 hutool SmUtil）
+ * 国密 SM2 非对称加密器（国密栈，BouncyCastle Provider 经 hutool SmUtil）
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class Sm2Encryptor implements AsymmetricEncryptor {
 

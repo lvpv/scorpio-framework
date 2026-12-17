@@ -4,14 +4,15 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * id 模块配置面（37 号修订版——<b>极窄自有面</b>）。
+ * id 模块配置面（<b>极窄自有面</b>）。
  *
- * <p><b>配置分工</b>（D4 修正裁决）：CosId 的引擎配置（stores/machine/
+ * <p><b>配置分工</b>：CosId 的引擎配置（stores/machine/
  * generators/codec）<b>直接用 cosid.* 原生前缀</b>——双层桥接是自欺
  * （嵌套映射灾难+排障穿透两层+文档双份）；本配置面只承载 scorpio 特有
  * 的治理项（MP 桥开关/格式化缺省/动态注册缓存上限）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Data
 @ConfigurationProperties(prefix = "scorpio.id")

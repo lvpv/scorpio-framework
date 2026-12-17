@@ -10,9 +10,10 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>由 web 模块 Filter 在请求入口 set、出口 clear；traceId 与
  * {@link TraceContext} 同源同值（RequestInfo.traceId 即签发结果快照）。
- * 读取方法为每请求高频热路径，保留原始判空避免包装调用开销。</p>
+ * ThreadLocal 读写是每请求热路径，判空保留 {@code == null}，避免包装调用。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class RequestContext {

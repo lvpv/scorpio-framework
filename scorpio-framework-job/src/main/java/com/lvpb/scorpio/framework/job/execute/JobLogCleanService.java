@@ -10,15 +10,17 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 /**
- * 日志清理服务（30 号 Q10——留存三层裁决序 + 随调度小批物理清理）。
+ * 日志清理。留存天数按任务级、动态全局、文件缺省的顺序取值，并随调度小批删除。
  *
  * <p><b>三层判定</b>：任务级（config.logRetentionDays）&gt; 动态全局
  * （Store.globalConfig("log-retention-days")）&gt; 文件缺省（Properties）。
  * 无独立留存的任务用全局值批量删（单条 SQL）；有独立留存的按任务分组删。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class JobLogCleanService {
@@ -28,12 +30,11 @@ public class JobLogCleanService {
     private final ScorpioJobProperties properties;
 
     /**
-     * 构造注入（B-5-2：两 Store 可为 null——装配层 ObjectProvider 弱化传入，
-     * 缺席由启动防线 JOB_STORE_REQUIRED 先行拦截，本服务不再假定非空）。
+     * 存储可以先为空。缺席时启动检查以 {@code JOB_STORE_REQUIRED} 失败。
      *
-     * @param configStore 配置 Store（可空——防线收口）
-     * @param logStore    日志 Store（可空——防线收口）
-     * @param properties  配置面（文件缺省档）
+     * @param configStore 配置存储，可空
+     * @param logStore    日志存储，可空
+     * @param properties  配置，提供文件里的缺省留存天数
      */
     public JobLogCleanService(@Nullable JobConfigStore configStore, @Nullable JobLogStore logStore,
                               ScorpioJobProperties properties) {
@@ -46,7 +47,7 @@ public class JobLogCleanService {
      * 执行一轮清理（随调度跑——LIMIT 小批防长事务锁表）。
      */
     public void cleanRound() {
-        if (configStore == null || logStore == null) {
+        if (Objects.isNull(configStore) || Objects.isNull(logStore)) {
             return;
         }
         try {
@@ -57,7 +58,7 @@ public class JobLogCleanService {
             java.util.ArrayList<Long> exclude = new java.util.ArrayList<>();
             for (JobConfig config : all) {
                 Integer retentionDays = config.logRetentionDays();
-                if (retentionDays == null || retentionDays <= 0) {
+                if (Objects.isNull(retentionDays) || retentionDays <= 0) {
                     continue;
                 }
                 exclude.add(config.id());
@@ -75,10 +76,10 @@ public class JobLogCleanService {
     }
 
     /**
-     * 解析生效全局留存（动态全局 > 文件缺省——Q10 三层）。
+     * 解析生效全局留存（动态全局 > 文件缺省——三层）。
      */
     private int resolveGlobalRetention() {
-        if (configStore == null) {
+        if (Objects.isNull(configStore)) {
             return properties.getLogRetentionDays();
         }
         return configStore.globalConfig("log-retention-days")

@@ -35,6 +35,11 @@ public class SsoClientH5Endpoint {
     private final ObjectProvider<AuthSession> authSessionProvider;
     private final ObjectProvider<AuthProvider> authProviderProvider;
 
+    /**
+     * 当前是否已登录。
+     *
+     * @return 结果
+     */
     @SaIgnore
     @RequestMapping("/sso/isLogin")
     public ActionResult<Map<String, Object>> isLogin() {
@@ -47,6 +52,12 @@ public class SsoClientH5Endpoint {
         return ActionResult.success(data);
     }
 
+    /**
+     * 返回单点登录授权地址。
+     *
+     * @param clientLoginUrl 客户端登录地址
+     * @return 结果
+     */
     @SaIgnore
     @RequestMapping("/sso/getSsoAuthUrl")
     public ActionResult<String> getSsoAuthUrl(
@@ -58,11 +69,17 @@ public class SsoClientH5Endpoint {
         return ActionResult.success(serverAuthUrl);
     }
 
+    /**
+     * 用票据完成本地登录。
+     *
+     * @param ticket 票据
+     * @return 结果
+     */
     @SaIgnore
     @RequestMapping("/sso/doLoginByTicket")
     public ActionResult<Map<String, Object>> doLoginByTicket(
             @RequestParam("ticket") String ticket) {
-        if (((ticket) == null || (ticket).isBlank())) {
+        if ((!StringUtils.hasText((ticket)))) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "ticket 不能为空", null);
         }
         SaCheckTicketResult ctr = SaSsoClientProcessor.instance.checkTicket(ticket);

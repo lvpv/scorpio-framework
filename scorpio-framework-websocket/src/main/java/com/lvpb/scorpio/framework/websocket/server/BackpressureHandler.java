@@ -8,6 +8,7 @@ import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.handler.codec.http.websocketx.CloseWebSocketFrame;
 
 import java.time.Duration;
+import java.util.Objects;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -17,6 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 水位本身由 Netty {@code WriteBufferWaterMark} 安装在通道上，单位是字节。
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 public class BackpressureHandler extends ChannelInboundHandlerAdapter {
 
@@ -34,6 +36,11 @@ public class BackpressureHandler extends ChannelInboundHandlerAdapter {
         this.metrics = metrics;
     }
 
+    /**
+     * 通道WritabilityChanged。
+     *
+     * @param ctx ctx
+     */
     @Override
     public void channelWritabilityChanged(ChannelHandlerContext ctx) {
         if (ctx.channel().isWritable()) {
@@ -46,19 +53,29 @@ public class BackpressureHandler extends ChannelInboundHandlerAdapter {
         ctx.fireChannelWritabilityChanged();
     }
 
+    /**
+     * 通道Inactive。
+     *
+     * @param ctx ctx
+     */
     @Override
     public void channelInactive(ChannelHandlerContext ctx) throws Exception {
         cancelSlowClose();
         ctx.fireChannelInactive();
     }
 
+    /**
+     * 处理器Removed。
+     *
+     * @param ctx ctx
+     */
     @Override
     public void handlerRemoved(ChannelHandlerContext ctx) {
         cancelSlowClose();
     }
 
     private void scheduleSlowClose(ChannelHandlerContext ctx) {
-        if (slowClose != null && !slowClose.isDone()) {
+        if (Objects.nonNull(slowClose) && !slowClose.isDone()) {
             return;
         }
         slowClose = ctx.executor().schedule(() -> {
@@ -76,7 +93,7 @@ public class BackpressureHandler extends ChannelInboundHandlerAdapter {
 
     private void cancelSlowClose() {
         ScheduledFuture<?> current = slowClose;
-        if (current != null) {
+        if (Objects.nonNull(current)) {
             current.cancel(false);
             slowClose = null;
         }

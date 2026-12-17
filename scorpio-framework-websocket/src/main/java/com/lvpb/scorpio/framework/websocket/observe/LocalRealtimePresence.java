@@ -9,11 +9,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import org.springframework.util.StringUtils;
 
 /**
  * 在线查询。始终返回本节点快照；若有跨节点索引，额外给出 clusterOnline 判定。
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 public final class LocalRealtimePresence {
 
@@ -35,7 +37,7 @@ public final class LocalRealtimePresence {
     public Map<String, Object> snapshot() {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("scope", "local-node");
-        map.put("nodeId", index.nodeId() == null || index.nodeId().isBlank() ? "local" : index.nodeId());
+        map.put("nodeId", !StringUtils.hasText(index.nodeId()) ? "local" : index.nodeId());
         map.put("connections", registry.size());
         map.put("unauthenticated", registry.unauthenticatedSize());
         long authenticatedUsers = registry.all().stream()
@@ -50,7 +52,7 @@ public final class LocalRealtimePresence {
                 .filter(Objects::nonNull)
                 .collect(Collectors.groupingBy(RealtimePrincipal::tenantId, Collectors.counting()));
         map.put("connectionsByTenant", byTenant);
-        map.put("clusterIndexEnabled", !(index.nodeId() == null || index.nodeId().isBlank()));
+        map.put("clusterIndexEnabled", !(!StringUtils.hasText(index.nodeId())));
         return Map.copyOf(map);
     }
 

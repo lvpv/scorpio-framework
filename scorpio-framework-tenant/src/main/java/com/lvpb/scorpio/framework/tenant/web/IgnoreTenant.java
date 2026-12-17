@@ -12,6 +12,7 @@ import java.lang.annotation.Target;
  * <p>切面内部走 {@link TenantIgnoreScope}（唯一合法越租户通道）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Target({ElementType.TYPE, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)

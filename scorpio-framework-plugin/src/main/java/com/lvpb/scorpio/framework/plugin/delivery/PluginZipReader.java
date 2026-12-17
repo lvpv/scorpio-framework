@@ -6,18 +6,18 @@ import com.lvpb.scorpio.framework.plugin.exception.PluginReason;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
- * 插件 ZIP 读取器（38 号 Q6——手工解析四防线：结构/内容/限额/私有配置）。
+ * 插件 ZIP 读取器（手工解析四防线：结构/内容/限额/私有配置）。
  *
- * <p><b>手工解析优于 java.util.zip</b>（Q6 裁决理由）：JDK ZipInputStream
+ * <p><b>手工解析优于 java.util.zip</b>（理由）：JDK ZipInputStream
  * 是宽容解析（容错格式偏差）——宽容即攻击面（畸形结构可能绕过路径检查）；
- * 本读取器以 ByteBuffer 严格解析 ZIP 二进制结构（结构不符即拒——吸收
- * forge PluginZipReader 形态）。</p>
+ * 本读取器以 ByteBuffer 严格解析 ZIP 二进制结构，结构不符即拒绝。</p>
  *
  * <p><b>四防线</b>：</p>
  * <ul>
- *   <li><b>结构</b>：拒 ZIP64（EOCD 定位校验）/分卷/加密/符号链接/
+ * <li><b>结构</b>：拒 ZIP64（EOCD 定位校验）/分卷/加密/符号链接/
  *       路径穿越（../ 与绝对路径）/大小写与 NFC 冲突/保留路径（Windows）；</li>
  *   <li><b>内容</b>：CRC 逐文件对账+长度对账+目录清单交叉验证；</li>
  *   <li><b>限额</b>：包 8MiB/解压总量 32MiB/单文件 4MiB/2000 条目
@@ -27,6 +27,7 @@ import java.util.List;
  * </ul>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class PluginZipReader {
 
@@ -55,7 +56,7 @@ public final class PluginZipReader {
      * @return ZIP 结构
      */
     public static ZipStructure read(byte[] bytes, ScorpioPluginProperties.PackageLimits limits) {
-        if (limits == null) {
+        if (Objects.isNull(limits)) {
             throw invalid("ZIP 限额未配置");
         }
         return read(bytes, limits.getMaxPackageSize(), limits.getMaxTotalUnpacked(),
@@ -64,6 +65,12 @@ public final class PluginZipReader {
 
     /**
      * @return ZIP 结构
+     *
+     * @param bytes 字节
+     * @param maxPackageSize 压缩包大小上限
+     * @param maxTotalUnpacked 解压后总大小上限
+     * @param maxFileSize 单个文件大小上限
+     * @param maxEntries 条目数上限
      */
     public static ZipStructure read(byte[] bytes, long maxPackageSize, long maxTotalUnpacked,
                                     long maxFileSize, int maxEntries) {
@@ -78,7 +85,7 @@ public final class PluginZipReader {
 
     private static ZipStructure readUnchecked(byte[] bytes, long maxPackageSize, long maxTotalUnpacked,
                                               long maxFileSize, int maxEntries) {
-        if (bytes == null || bytes.length == 0) {
+        if (Objects.isNull(bytes) || bytes.length == 0) {
             throw invalid("插件包为空");
         }
         if (bytes.length > maxPackageSize) {

@@ -18,11 +18,25 @@ public class OauthAuthSettingsOverlay implements SaTokenConfigCustomizer {
     /** 晚于 {@link SaTokenProductDefaults} */
     public static final int ORDER = 100;
 
+    /**
+     * 返回顺序。数值越小越先执行。
+     *
+     * {@inheritDoc}
+     *
+     * @return 数值
+     */
     @Override
     public int getOrder() {
         return ORDER;
     }
 
+    /**
+     * 按产品规则调整 Sa-Token 配置。
+     *
+     * {@inheritDoc}
+     *
+     * @param config 配置
+     */
     @Override
     public void customize(SaTokenConfig config) {
         config.setAutoRenew(false);

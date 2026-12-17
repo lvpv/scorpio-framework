@@ -2,15 +2,20 @@ package com.lvpb.scorpio.framework.plugin.license;
 
 import com.lvpb.scorpio.framework.plugin.delivery.Ed25519Signatures;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 离线许可验签。无文件、无表。验签失败、过期或无载荷时返回社区结果。
+ *
+ * @author lvpb
+ * @since 2026-12-15
  */
 public final class LicenseVerifier {
 
@@ -46,20 +51,20 @@ public final class LicenseVerifier {
                                            @Nullable Map<String, String> trustedKeys,
                                            @Nullable String expectedInstallationId, @Nullable Instant now) {
         try {
-            if (payloadJson == null || payloadJson.isBlank()) {
+            if (!StringUtils.hasText(payloadJson)) {
                 return LicenseDecision.community("无载荷");
             }
-            if (now == null) {
+            if (Objects.isNull(now)) {
                 return LicenseDecision.community("缺少判定时间");
             }
             if (!Ed25519Signatures.verify(payloadJson.getBytes(StandardCharsets.UTF_8), signature, trustedKeys)) {
                 return LicenseDecision.community("验签失败");
             }
             LicensePayload payload = MAPPER.readValue(payloadJson, LicensePayload.class);
-            if (payload == null || payload.validUntil() == null || payload.validUntil().isBlank()) {
+            if (Objects.isNull(payload) || !StringUtils.hasText(payload.validUntil())) {
                 return LicenseDecision.community("无载荷");
             }
-            if (expectedInstallationId != null && !expectedInstallationId.isBlank()
+            if (StringUtils.hasText(expectedInstallationId)
                     && !expectedInstallationId.equals(payload.installationId())) {
                 return LicenseDecision.community("installationId 不符");
             }

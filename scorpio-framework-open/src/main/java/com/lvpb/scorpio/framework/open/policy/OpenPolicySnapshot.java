@@ -10,6 +10,7 @@ import org.springframework.beans.factory.ObjectProvider;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -17,16 +18,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 开放动态策略快照（28 号 Q3——policy 三通道模式复刻轻量版）
+ * 开放动态策略快照。
  *
- * <p><b>三通道</b>（26 号 policy 三通道同款）：Store 变更（refresh）→ RTopic
+ * <p>三条刷新路径：Store 变更（refresh）→ RTopic
  * 广播他实例（通道 scorpio:open:policy:refresh，sourceId 自过滤）→ 定时校准
  * 兜底。宽松重载（非法行 WARN 跳过）；严格启动（fail-fast）。</p>
  *
- * <p><b>backlog 备案</b>（28 号 Q3）：policy 与 open 两套"策略快照+广播刷新"——
- * 将来提炼为通用设施共用。</p>
- *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class OpenPolicySnapshot {
@@ -61,7 +60,7 @@ public class OpenPolicySnapshot {
         RTopic created = null;
         Integer registered = null;
         RedissonClient redisson = redissonProvider.getIfAvailable();
-        if (redisson != null && store != null) {
+        if (Objects.nonNull(redisson) && Objects.nonNull(store)) {
             try {
                 created = redisson.getTopic(REFRESH_CHANNEL, StringCodec.INSTANCE);
                 registered = created.addListener(String.class, (channel, message) -> {
@@ -90,7 +89,7 @@ public class OpenPolicySnapshot {
      * 严格启动加载（装配期——Store 数据非法 fail-fast）。
      */
     public void reloadStrict() {
-        if (store == null) {
+        if (Objects.isNull(store)) {
             return;
         }
         List<OpenPolicyOverride> loaded = store.listOverrides();
@@ -104,7 +103,7 @@ public class OpenPolicySnapshot {
      * @param trigger 触发源描述
      */
     public void reloadQuietly(String trigger) {
-        if (store == null) {
+        if (Objects.isNull(store)) {
             return;
         }
         try {
@@ -123,7 +122,7 @@ public class OpenPolicySnapshot {
     public void refresh() {
         reloadQuietly("手动");
         RTopic current = topic;
-        if (current != null) {
+        if (Objects.nonNull(current)) {
             try {
                 current.publish(sourceId);
             } catch (Exception e) {
@@ -137,11 +136,11 @@ public class OpenPolicySnapshot {
      */
     public void startCalibration() {
         long intervalMillis = refreshInterval.toMillis();
-        if (intervalMillis <= 0 || scheduler != null) {
+        if (intervalMillis <= 0 || Objects.nonNull(scheduler)) {
             return;
         }
         synchronized (this) {
-            if (scheduler != null) {
+            if (Objects.nonNull(scheduler)) {
                 return;
             }
             ScheduledExecutorService created = Executors.newSingleThreadScheduledExecutor(
@@ -158,10 +157,10 @@ public class OpenPolicySnapshot {
     public void close() {
         ScheduledExecutorService current = scheduler;
         scheduler = null;
-        if (current != null) {
+        if (Objects.nonNull(current)) {
             current.shutdownNow();
         }
-        if (topic != null && listenerId != null) {
+        if (Objects.nonNull(topic) && Objects.nonNull(listenerId)) {
             try {
                 topic.removeListener(listenerId);
             } catch (Exception e) {

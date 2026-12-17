@@ -12,6 +12,7 @@ import java.time.Duration;
  * simple-mode、endpoint-enabled。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Data
 @ConfigurationProperties(prefix = "scorpio.excel")

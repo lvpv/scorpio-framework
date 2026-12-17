@@ -10,12 +10,11 @@ import org.jspecify.annotations.Nullable;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
- * 领域事件注册辅助：注解解析与契约校验。
- *
- * <p>包扫描装配由 mq 自行实现（与 LOCAL 无注解合法跳过策略一致），本类不再提供 scan。</p>
+ * 领域事件注解解析与类型码查重。包扫描由 mq 模块负责。
  *
  * @author lvpb
  * @since 2026-11-27
@@ -53,8 +52,8 @@ public final class DomainEventRegistry {
      * @param eventType 事件类
      */
     public static void validate(@NonNull Class<? extends DomainEvent> eventType) {
-        if (eventType.getAnnotation(DomainEventType.class) == null
-                || (resolveEventType(eventType) == null || resolveEventType(eventType).isBlank())) {
+        if (Objects.isNull(eventType.getAnnotation(DomainEventType.class))
+                || (Objects.isNull(resolveEventType(eventType)) || resolveEventType(eventType).isBlank())) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM,
                     "事件类缺少 @DomainEventType 注解或类型码为空: " + eventType.getName(), null);
         }
@@ -69,11 +68,11 @@ public final class DomainEventRegistry {
         Map<String, Class<? extends DomainEvent>> seen = new LinkedHashMap<>();
         for (Class<? extends DomainEvent> type : eventTypes) {
             String typeCode = resolveEventType(type);
-            if (typeCode == null) {
+            if (Objects.isNull(typeCode)) {
                 continue;
             }
             Class<? extends DomainEvent> prev = seen.put(typeCode, type);
-            if (prev != null) {
+            if (Objects.nonNull(prev)) {
                 throw new BusinessException(CoreExceptionCode.INVALID_PARAM,
                         "事件类型码重复: '" + typeCode + "' 同时被 " + prev.getName()
                                 + " 与 " + type.getName() + " 使用", null);

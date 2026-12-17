@@ -19,6 +19,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import java.io.IOException;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.jspecify.annotations.NonNull;
@@ -33,6 +34,15 @@ import org.jspecify.annotations.NonNull;
  */
 public class ExecuteIdentityFilter implements Filter {
 
+    /**
+     * 处理当前请求，并继续过滤链。
+     *
+     * {@inheritDoc}
+     *
+     * @param request 请求
+     * @param response 响应
+     * @param chain 过滤链
+     */
     @Override
     public void doFilter(
             @NonNull ServletRequest request,
@@ -54,7 +64,7 @@ public class ExecuteIdentityFilter implements Filter {
 
     private void writeSessionIdentity() {
         Long userId = LoginIds.parseUserId(StpUtil.getLoginId());
-        if (userId == null) {
+        if (Objects.isNull(userId)) {
             return;
         }
         writeContexts(ActorType.USER, userId, readSessionLong(SessionKeys.TENANT_ID),
@@ -69,14 +79,14 @@ public class ExecuteIdentityFilter implements Filter {
             }
             SaApiKeyUtil.checkApiKey(token);
             ApiKeyModel model = SaApiKeyUtil.getApiKey(token);
-            if (model == null) {
+            if (Objects.isNull(model)) {
                 return;
             }
             Long userId = LoginIds.parseUserId(model.getLoginId());
-            if (userId == null) {
+            if (Objects.isNull(userId)) {
                 return;
             }
-            Object actorExtra = model.getExtraData() == null
+            Object actorExtra = Objects.isNull(model.getExtraData())
                     ? null
                     : model.getExtraData().get(AuthConstant.ACTOR_TYPE_KEY);
             ActorType actorType = ActorType.SERVICE.getType().equals(String.valueOf(actorExtra))
@@ -96,7 +106,7 @@ public class ExecuteIdentityFilter implements Filter {
             identity.actorUserId(userId);
         }
         ExecutionIdentityContext.set(identity.build());
-        if (tenantId != null) {
+        if (Objects.nonNull(tenantId)) {
             TenantContext.setTenantId(tenantId);
         }
         UserContext.set(UserInfo.builder()
@@ -109,7 +119,7 @@ public class ExecuteIdentityFilter implements Filter {
     private Long readSessionLong(String key) {
         try {
             Object value = StpUtil.getTokenSession().get(key);
-            if (value == null) {
+            if (Objects.isNull(value)) {
                 return null;
             }
             if (value instanceof Number number) {
@@ -124,7 +134,7 @@ public class ExecuteIdentityFilter implements Filter {
     private String readSessionString(String key) {
         try {
             Object value = StpUtil.getTokenSession().get(key);
-            return value == null ? null : String.valueOf(value);
+            return Objects.isNull(value) ? null : String.valueOf(value);
         } catch (Exception e) {
             return null;
         }

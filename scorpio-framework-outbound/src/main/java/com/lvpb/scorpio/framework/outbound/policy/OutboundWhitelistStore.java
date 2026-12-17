@@ -3,7 +3,7 @@ package com.lvpb.scorpio.framework.outbound.policy;
 import java.util.List;
 
 /**
- * 出站白名单 Store SPI（29 号 Q1/Q3——S-Degrade 形态、必需性跟场景启用走）。
+ * 出站白名单 Store SPI（S-Degrade 形态、必需性跟场景启用走）。
  *
  * <p><b>必需性</b>：profile 为 strict 或 platform 时，yml {@code rules} 或本 SPI
  * 至少要有一个（都没有则启动失败）。profile 为 public 时可以不提供。
@@ -13,6 +13,7 @@ import java.util.List;
  * 变更接线二选一（覆写 markChanged 转发快照 refresh 或靠校准兜底）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface OutboundWhitelistStore {
 
@@ -24,7 +25,7 @@ public interface OutboundWhitelistStore {
     List<OutboundWhitelistRule> listRules();
 
     /**
-     * 场景级白名单控制开关行（Q1——管理界面逐场景配置的读面）。
+     * 场景级白名单控制开关行（管理界面逐场景配置的读面）。
      *
      * @return 开关行集（缺省空=全部走全局缺省档）
      */

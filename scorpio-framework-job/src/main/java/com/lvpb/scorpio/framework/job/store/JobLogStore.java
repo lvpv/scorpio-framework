@@ -7,10 +7,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 任务执行日志 Store SPI（30 号 Q5/Q10——append-only 台账，框架写框架读；
- * B-5-2 削面——纯 SPI，实现归能力中心/业务）。
+ * 任务执行日志 Store SPI（append-only 台账，框架写框架读；
+ * 由使用方实现）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface JobLogStore {
 
@@ -30,7 +31,7 @@ public interface JobLogStore {
     void markRunning(Long executionId);
 
     /**
-     * 更新重试计数（退避重投后——Q7：同记录 retry_count 累计）。
+     * 更新重试计数（退避重投后——同记录 retry_count 累计）。
      *
      * @param executionId 执行 ID
      * @param retryCount  当前次数
@@ -38,7 +39,7 @@ public interface JobLogStore {
     void updateRetryCount(Long executionId, int retryCount);
 
     /**
-     * 标记终态（SUCCESS/FAILED/SKIPPED——Q8）。
+     * 标记终态（SUCCESS/FAILED/SKIPPED）。
      *
      * @param executionId 执行 ID
      * @param status      终态
@@ -51,14 +52,14 @@ public interface JobLogStore {
                       @Nullable String exceptionMsg, LocalDateTime endTime, long durationMs);
 
     /**
-     * 心跳 touch（RUNNING 态更新 heartbeat_time——append/refire 时顺带——Q8 判时锚）。
+     * 心跳 touch（RUNNING 态更新 heartbeat_time——append/refire 时顺带——判时锚）。
      *
      * @param executionId 执行 ID
      */
     void touchHeartbeat(Long executionId);
 
     /**
-     * 悬挂恢复（启动对账——RUNNING 且超时 → FAILED[Q8 UPDATE 竞争]）。
+     * 悬挂恢复（启动对账——RUNNING 且超时 → FAILED[ UPDATE 竞争]）。
      *
      * @param before 更新时间早于此的 RUNNING 判悬挂
      * @return 恢复条数
@@ -75,7 +76,7 @@ public interface JobLogStore {
     List<JobLogRecord> listRecent(@Nullable Long jobConfigId, int limit);
 
     /**
-     * 清理过期（留存三层判定归调用方分组——按任务组批量删[Q10 评审记录 8]）。
+     * 删除过期日志。留存天数由调用方算好，这里按任务分批删除。
      *
      * @param jobConfigId 任务配置 ID（该任务生效留存期的归属）
      * @param before      start_time 早于此删除
@@ -103,7 +104,7 @@ public interface JobLogStore {
     Optional<JobLogRecord> findById(Long executionId);
 
     /**
-     * 任务级留存配置批量拉取（清理任务按配置分组[Q10 三层]）。
+     * 任务级留存配置批量拉取（清理任务按配置分组[ 三层]）。
      *
      * @return 有独立留存期的配置集（logRetentionDays 非空）
      */

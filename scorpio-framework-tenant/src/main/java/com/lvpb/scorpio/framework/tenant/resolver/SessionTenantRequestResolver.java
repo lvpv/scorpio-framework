@@ -5,13 +5,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 会话链租户解析——<b>默认实现</b>（16 号规格 Q-T08 修正版）
+ * 会话链租户解析——<b>默认实现</b>
  *
- * <p>读 {@code UserContext.getTenantId()}：F3-auth 落地后登录/切换接口写入的
- * <b>权威值</b>（core UserContext.tenantId 字段的预留在此兑现）。
- * auth 未落地期间该值为 null——走 DevHeaderResolver 联调（dev-only）。</p>
+ * <p>读取 {@code UserContext.getTenantId()}，即登录或切换租户时写入的值。
+ * 尚未登录、该值为空时，开发环境可改用请求头解析器联调。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class SessionTenantRequestResolver implements TenantRequestResolver {
 

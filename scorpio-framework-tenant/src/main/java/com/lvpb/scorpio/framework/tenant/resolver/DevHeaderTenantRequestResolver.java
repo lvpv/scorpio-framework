@@ -1,17 +1,18 @@
 package com.lvpb.scorpio.framework.tenant.resolver;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
- * Dev 联调 Header 解析通道（16 号规格 Q-T08——<b>仅开发环境，生产红线</b>）
+ * Dev 联调 Header 解析通道（<b>仅开发环境，生产红线</b>）
  *
- * <p>{@code @ConditionalOnProperty(scorpio.tenant.dev-header-resolver-enabled=true)}
- * 才装配。设计用途：F3-auth 落地前的租户模拟联调。外部伪造头即越权——
- * 生产环境绝不开启（旧平台 Javadoc 安全论证：租户切换走切换接口更新登录态，
- * 微服务透传走网关注入或内部签名，而非开放外部头）。</p>
+ * <p>仅当 {@code scorpio.tenant.dev-header-resolver-enabled=true} 时装配，供开发环境模拟租户。
+ * 外部伪造请求头即可越权，生产环境不要开启。正式切租户应更新登录态，服务间透传走网关或内部签名。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class DevHeaderTenantRequestResolver implements TenantRequestResolver {
 
@@ -28,11 +29,11 @@ public class DevHeaderTenantRequestResolver implements TenantRequestResolver {
      */
     @Override
     public @Nullable Long resolve(@Nullable HttpServletRequest request) {
-        if (request == null) {
+        if (Objects.isNull(request)) {
             return null;
         }
         String header = request.getHeader(DEV_HEADER);
-        if (header == null || header.isBlank()) {
+        if (!StringUtils.hasText(header)) {
             return null;
         }
         try {

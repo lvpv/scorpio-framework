@@ -18,6 +18,7 @@ import java.util.Map;
  * JobHandler 白名单。code 来自注解 / code() / Spring Bean 名。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class JobHandlerRegistry implements SmartInitializingSingleton {
@@ -53,7 +54,7 @@ public class JobHandlerRegistry implements SmartInitializingSingleton {
      * @param featureGate 可选功能门禁
      */
     public JobHandlerRegistry(Map<String, JobHandler> beans, @Nullable JobFeatureGate featureGate) {
-        this.beans = beans == null ? Map.of() : beans;
+        this.beans = Objects.isNull(beans) ? Map.of() : beans;
         this.featureGate = featureGate;
         registerAll();
     }
@@ -74,6 +75,9 @@ public class JobHandlerRegistry implements SmartInitializingSingleton {
         registerAll();
     }
 
+    /**
+     * 全部单例就绪后执行启动检查。
+     */
     @Override
     public void afterSingletonsInstantiated() {
         if (directory.isEmpty()) {
@@ -86,12 +90,12 @@ public class JobHandlerRegistry implements SmartInitializingSingleton {
         directory.clear();
         beans.forEach((beanName, handler) -> {
             String code = JobHandlerNames.resolve(handler, beanName);
-            if (featureGate != null && !featureGate.allowRegister(handler, code)) {
+            if (Objects.nonNull(featureGate) && !featureGate.allowRegister(handler, code)) {
                 log.info("[scorpio][job] 功能未开放，跳过注册: {}", code);
                 return;
             }
             JobHandler previous = directory.putIfAbsent(code, handler);
-            if (previous != null) {
+            if (Objects.nonNull(previous)) {
                 throw new FrameworkException(JobReason.JOB_HANDLER_DUPLICATE);
             }
         });
@@ -109,14 +113,14 @@ public class JobHandlerRegistry implements SmartInitializingSingleton {
      * @return 处理器
      */
     public @Nullable JobHandler handlerOf(@Nullable String code) {
-        return code == null ? null : directory.get(code);
+        return Objects.isNull(code) ? null : directory.get(code);
     }
 
     /**
      * @param code 配置引用
      */
     public void assertRegistered(@Nullable String code) {
-        if (code == null || !directory.containsKey(code)) {
+        if (Objects.isNull(code) || !directory.containsKey(code)) {
             throw new FrameworkException(JobReason.JOB_HANDLER_NOT_FOUND);
         }
     }

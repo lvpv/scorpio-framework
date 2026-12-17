@@ -7,14 +7,13 @@ import lombok.Getter;
 import java.util.Set;
 
 /**
- * 执行身份（不可变，Q-F1-09）
+ * 一次调用的执行身份，不可变。
  *
- * <p>五元组主体模型：{@link ActorType} + actorUserId（人）/ serviceUserId（服务账号）
- * + 客户端三元组（clientId/clientCode/tokenId）+ scopes。auth 负责写入
- * {@link ExecutionIdentityContext} 并桥接 {@link UserContext}；
- * websocket / openapi / mcp 等入口共用本身份模型。</p>
+ * <p>包含 {@link ActorType}、人/服务账号用户 ID、客户端（clientId、clientCode、tokenId）和 scopes。
+ * auth 写入 {@link ExecutionIdentityContext}，并桥接 {@link UserContext}。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Getter
 @Builder

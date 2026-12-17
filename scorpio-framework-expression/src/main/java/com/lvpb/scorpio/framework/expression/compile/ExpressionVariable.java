@@ -1,9 +1,9 @@
 package com.lvpb.scorpio.framework.expression.compile;
 
 /**
- * 表达式变量（35 号 Q4——白名单条目：code+类型+可空性）。
+ * 表达式变量（白名单条目：code+类型+可空性）。
  *
- * <p><b>类型校验基础档</b>（Q4 裁决）：type 用于可空性传递与文档化——
+ * <p><b>类型校验基础档</b>：type 用于可空性传递与文档化——
  * 不做全静态推导（动态类型引擎上成本>收益；类型错误的运行期异常由
  * 错误模型结构化呈现）。</p>
  *
@@ -11,6 +11,7 @@ package com.lvpb.scorpio.framework.expression.compile;
  * @param type     值类型
  * @param nullable null 值是否合法
  * @author lvpb
+ * @since 2026-11-27
  */
 public record ExpressionVariable(
         String code,

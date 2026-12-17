@@ -1,10 +1,12 @@
 package com.lvpb.scorpio.framework.open.web;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 开放验签 URI（path + 规范化 query）。
@@ -13,6 +15,7 @@ import java.util.List;
  * 再交给 {@code SignVerificationMaterial}。不解码，避免 {@code %20} 与 {@code +} 被折叠。</p>
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 public final class OpenSignUris {
 
@@ -30,13 +33,13 @@ public final class OpenSignUris {
      * @return 入签 URI
      */
     public static String canonical(@Nullable String path, @Nullable String queryString) {
-        String safePath = (path == null || path.isBlank()) ? "/" : path;
-        if ((queryString == null || queryString.isBlank())) {
+        String safePath = (!StringUtils.hasText(path)) ? "/" : path;
+        if ((!StringUtils.hasText(queryString))) {
             return safePath;
         }
         List<String> pairs = new ArrayList<>();
         for (String part : queryString.split("&", -1)) {
-            if ((part != null && !part.isEmpty())) {
+            if ((Objects.nonNull(part) && !part.isEmpty())) {
                 pairs.add(part);
             }
         }

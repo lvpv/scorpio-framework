@@ -15,9 +15,11 @@ import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import com.lvpb.scorpio.framework.sso.constant.SsoConstants;
 import com.lvpb.scorpio.framework.sso.session.SsoClientSessionKeys;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * SSO Client 票据登录共用逻辑（协议 redirect 与 H5 doLoginByTicket 同路径）。
@@ -47,14 +49,14 @@ public final class SsoClientTicketLogin {
             @NonNull SaCheckTicketResult ctr,
             @Nullable AuthSession authSession,
             @Nullable AuthProvider authProvider) {
-        if ((authSession) == null) {
+        if (Objects.isNull((authSession))) {
             throw new BusinessException(
                     CoreExceptionCode.MIDDLEWARE_UNAVAILABLE,
                     "SSO Client 票据登录需要 AuthSession（请引入 scorpio-framework-auth）",
                     null);
         }
         Long userId = LoginIds.parseUserId(ctr.loginId);
-        if ((userId) == null) {
+        if (Objects.isNull((userId))) {
             throw new BusinessException(
                     CoreExceptionCode.TOKEN_INVALID,
                     "SSO 票据 loginId 非法：" + ctr.loginId,
@@ -62,20 +64,20 @@ public final class SsoClientTicketLogin {
         }
 
         String username = null;
-        if ((authProvider) != null) {
+        if (Objects.nonNull((authProvider))) {
             AuthUser user = authProvider.findByUserId(userId);
-            if ((user) != null && ((user.username()) != null && !(user.username()).isBlank())) {
+            if (Objects.nonNull((user)) && (StringUtils.hasText((user.username())))) {
                 username = user.username();
             }
         }
 
         Long timeout = ctr.remainTokenTimeout;
-        if ((timeout) == null || timeout == 0L) {
+        if (Objects.isNull((timeout)) || timeout == 0L) {
             timeout = null;
         }
 
         String clientId = resolveClientId();
-        String deviceId = ((ctr.deviceId) == null || (ctr.deviceId).isBlank() ? null : (ctr.deviceId));
+        String deviceId = (!StringUtils.hasText((ctr.deviceId)) ? null : (ctr.deviceId));
         SessionToken session = authSession.login(new SessionLoginRequest(
                 userId,
                 null,
@@ -93,12 +95,12 @@ public final class SsoClientTicketLogin {
                 null));
 
         var tokenSession = StpUtil.getTokenSession();
-        if (((ctr.tokenValue) != null && !(ctr.tokenValue).isBlank())) {
+        if ((StringUtils.hasText((ctr.tokenValue)))) {
             tokenSession.set(SsoClientSessionKeys.CENTER_TOKEN, ctr.tokenValue);
             // 权限回源常依赖 centerToken——登录期首轮预载可能空载，补一次
             authSession.refreshPermissions(userId);
         }
-        if (((deviceId) != null && !(deviceId).isBlank())) {
+        if ((StringUtils.hasText((deviceId)))) {
             tokenSession.set(SsoClientSessionKeys.DEVICE_ID, deviceId);
         }
 
@@ -111,10 +113,10 @@ public final class SsoClientTicketLogin {
     private static String resolveClientId() {
         try {
             SaSsoClientConfig cfg = SaSsoManager.getClientConfig();
-            if ((cfg) == null) {
+            if (Objects.isNull((cfg))) {
                 return null;
             }
-            return ((cfg.getClient()) == null || (cfg.getClient()).isBlank() ? null : (cfg.getClient()));
+            return (!StringUtils.hasText((cfg.getClient())) ? null : (cfg.getClient()));
         } catch (Exception e) {
             return null;
         }

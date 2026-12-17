@@ -1,9 +1,10 @@
 package com.lvpb.scorpio.framework.file.store;
 
 /**
- * 下载日志 Store SPI（31 号 Q9——append-only 直写，只记内容离站；B-5-3 削面：纯 SPI，实现归能力中心/业务）。
+ * 下载日志 Store SPI（append-only 直写，只记内容离站；由使用方实现）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface FileDownloadLogStore {
 
@@ -15,7 +16,7 @@ public interface FileDownloadLogStore {
     void append(FileDownloadLog log);
 
     /**
-     * 留存期物理清理（Q8 每天清）。
+     * 留存期物理清理（每天清）。
      *
      * @param before download_time 早于此删除
      * @param limit  批上限

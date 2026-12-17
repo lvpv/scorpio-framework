@@ -12,6 +12,7 @@ import lombok.Getter;
  * RequestInfo 持有本次请求的完整元信息。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Getter
 @Builder

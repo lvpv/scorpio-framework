@@ -10,6 +10,7 @@ import org.jspecify.annotations.NonNull;
  * 越租户切面：{@link IgnoreTenant} → {@link TenantIgnoreScope}。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Aspect
 public class IgnoreTenantAspect {

@@ -9,6 +9,8 @@ import com.lvpb.scorpio.framework.outbound.security.OutboundUrlNormalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import org.springframework.util.StringUtils;
 
 /**
  * yml {@code scorpio.outbound.rules} 内存白名单。算合法策略源，不需要 Redis 或数据库。
@@ -16,6 +18,7 @@ import java.util.Locale;
  * <p>行一律先规范化 host。私网与端口合法性由快照启动校验兜底。</p>
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 public final class YmlOutboundWhitelistStore implements OutboundWhitelistStore {
 
@@ -25,9 +28,14 @@ public final class YmlOutboundWhitelistStore implements OutboundWhitelistStore {
      * @param specs 配置行（可空）
      */
     public YmlOutboundWhitelistStore(List<ScorpioOutboundProperties.RuleSpec> specs) {
-        this.specs = specs == null ? List.of() : List.copyOf(specs);
+        this.specs = Objects.isNull(specs) ? List.of() : List.copyOf(specs);
     }
 
+    /**
+     * 返回列出规则。
+     *
+     * @return 结果
+     */
     @Override
     public List<OutboundWhitelistRule> listRules() {
         List<OutboundWhitelistRule> rules = new ArrayList<>();
@@ -37,29 +45,34 @@ public final class YmlOutboundWhitelistStore implements OutboundWhitelistStore {
         return List.copyOf(rules);
     }
 
+    /**
+     * 返回列出场景Controls。
+     *
+     * @return 结果
+     */
     @Override
     public List<OutboundSceneControl> listSceneControls() {
         return List.of();
     }
 
     private static OutboundWhitelistRule toRule(ScorpioOutboundProperties.RuleSpec spec) {
-        if (spec == null || (spec.getScene() == null || spec.getScene().isBlank()) || (spec.getHost() == null || spec.getHost().isBlank())) {
+        if (Objects.isNull(spec) || (!StringUtils.hasText(spec.getScene())) || (!StringUtils.hasText(spec.getHost()))) {
             throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID, "yml 规则缺少 scene 或 host");
         }
-        String protocol = (spec.getProtocol() == null || spec.getProtocol().isBlank() ? "https" : spec.getProtocol()).trim().toLowerCase(Locale.ROOT);
+        String protocol = (!StringUtils.hasText(spec.getProtocol()) ? "https" : spec.getProtocol()).trim().toLowerCase(Locale.ROOT);
         if (!"http".equals(protocol) && !"https".equals(protocol)) {
             throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID, "协议仅支持 http/https");
         }
         String host = canonicalHost(spec.getHost());
         int portStart;
         int portEnd;
-        if (spec.getPortStart() != null || spec.getPortEnd() != null) {
-            if (spec.getPortStart() == null || spec.getPortEnd() == null) {
+        if (Objects.nonNull(spec.getPortStart()) || Objects.nonNull(spec.getPortEnd())) {
+            if (Objects.isNull(spec.getPortStart()) || Objects.isNull(spec.getPortEnd())) {
                 throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID, "端口范围需同时给出起止");
             }
             portStart = spec.getPortStart();
             portEnd = spec.getPortEnd();
-        } else if (spec.getPort() != null) {
+        } else if (Objects.nonNull(spec.getPort())) {
             portStart = spec.getPort();
             portEnd = spec.getPort();
         } else {
@@ -67,7 +80,7 @@ public final class YmlOutboundWhitelistStore implements OutboundWhitelistStore {
             portStart = defaultPort;
             portEnd = defaultPort;
         }
-        String scope = (spec.getScopeType() == null || spec.getScopeType().isBlank() ? OutboundWhitelistRule.SCOPE_PLATFORM : spec.getScopeType())
+        String scope = (!StringUtils.hasText(spec.getScopeType()) ? OutboundWhitelistRule.SCOPE_PLATFORM : spec.getScopeType())
                 .trim()
                 .toUpperCase(Locale.ROOT);
         if (!OutboundWhitelistRule.SCOPE_PLATFORM.equals(scope)
@@ -76,10 +89,10 @@ public final class YmlOutboundWhitelistStore implements OutboundWhitelistStore {
         }
         Long tenantId = spec.getTenantId();
         if (OutboundWhitelistRule.SCOPE_PLATFORM.equals(scope)) {
-            if (tenantId == null) {
+            if (Objects.isNull(tenantId)) {
                 tenantId = OutboundConstants.PLATFORM_TENANT_ID;
             }
-        } else if (tenantId == null) {
+        } else if (Objects.isNull(tenantId)) {
             throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID, "TENANT 规则必须给出 tenantId");
         }
         return new OutboundWhitelistRule(tenantId, scope, spec.getScene().trim(), protocol, host,

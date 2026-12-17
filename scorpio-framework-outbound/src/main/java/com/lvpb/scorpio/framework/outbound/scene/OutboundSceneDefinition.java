@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.outbound.scene;
 
 /**
- * 出站场景定义 SPI（29 号 Q4——业务注册新场景，修 forge 问题 8 硬编码坑）。
+ * 出站场景定义 SPI（业务注册新场景）。
  *
  * <p>枚举 {@link OutboundScene} 内置六场景亦实现本接口——注册表一视同仁。
  * 业务注册即得（Spring Bean）。<b>业务实现不得返回
@@ -9,6 +9,7 @@ package com.lvpb.scorpio.framework.outbound.scene;
  * JOB_RPC / FLOW_API，注册表启动即拒。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface OutboundSceneDefinition {
 

@@ -7,20 +7,21 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * 投递路由器（39 号 Q4 降级链的公共承载——批 4 从切面提取，切面与监听器共用）。
+ * 投递路由器（降级链的公共承载——从切面提取，切面与监听器共用）。
  *
  * <p><b>路由规则</b>：DEFAULT → 预解析配置缺省值（构造期 valueOf 一次，
  * 非法配置启动期炸——显式优于隐式）；目标模式投递器在场直路由；
- * <b>缺席降级 ASYNC</b>（RELIABLE 的 mq 缺席场景——Q4 裁决"降档不降
- * 功能"）+ WARN 采样（首条与每百条）+ 计数（自知面）。</p>
+ * <b>目标投递器缺席时降为 ASYNC</b>，按采样打警告，并累计次数。</p>
  *
  * <p><b>装配契约</b>：SYNC/ASYNC 恒注册（Store 在场即装）；RELIABLE 按
  * mq 在场注册——缺席即走降级分支。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class LogDeliveryRouter {
@@ -57,7 +58,7 @@ public class LogDeliveryRouter {
     /**
      * 路由投递器。
      *
-     * <p>降级级联（批 7 测试暴露的防御缺陷修复）：目标模式缺席 → ASYNC
+     * <p>降级级联：目标模式缺席 → ASYNC
      * → 任一在场投递器（ASYNC 也缺席的非标准部署——优于返回 null 炸
      * 调用方；全空 Router 本不该被构造[Store 缺席防线]）。</p>
      *
@@ -67,7 +68,7 @@ public class LogDeliveryRouter {
     public LogDelivery route(LogDeliveryMode mode) {
         LogDeliveryMode resolved = LogDeliveryContract.resolveMode(mode, defaultOperationMode);
         LogDelivery delivery = deliveries.get(resolved);
-        if (delivery != null) {
+        if (Objects.nonNull(delivery)) {
             return delivery;
         }
         long count = degradedCount.incrementAndGet();

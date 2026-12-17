@@ -1,9 +1,10 @@
 package com.lvpb.scorpio.framework.log.annotation;
 
 /**
- * 操作类型（39 号 Q6——36 号卡 5.4 全量十五值：业务显式声明不再 URL 猜测）。
+ * 操作类型（全量十五值：业务显式声明不再 URL 猜测）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public enum OperationType {
 

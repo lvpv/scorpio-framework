@@ -10,25 +10,28 @@ import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.convert.DurationStyle;
 import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.util.StringUtils;
 
 import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 /**
- * 缓存定义合成器（24 号 Q5——类默认 + 方法覆盖的合成逻辑共享件）
+ * 缓存定义合成器（类默认 + 方法覆盖的合成逻辑共享件）
  *
  * <p><b>双消费方</b>：切面运行期合成（首次拦截幂等注册）+ 装配期 Registrar 全量
- * 预注册（启动即管理端可见——批 8 评审补齐的启动预注册缺口）——同一合成逻辑
+ * 预注册（启动即管理端可见）——同一合成逻辑
  * 单点维护。</p>
  *
- * <p><b>缓存键纪律</b>（批 8 评审真缺陷修复）：键为 {@code (Method, targetClass)}
+ * <p><b>缓存键纪律</b>：键为 {@code (Method, targetClass)}
  * 复合——同签名接口方法被多个实现类复用时，类注解（@ScorpioCacheConfig）不同
  * 不能串味（单 Method 键会把首个实现类的定义错误复用给后续实现类）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class CacheDefinitionResolver {
 
@@ -49,7 +52,7 @@ public class CacheDefinitionResolver {
                                    @Nullable CacheScope methodScope,
                                    @Nullable Boolean methodSync) {
         return cache.compute(new DefinitionKey(method, targetClass), (key, cached) -> {
-            if (cached != null) {
+            if (Objects.nonNull(cached)) {
                 return cached;
             }
             List<ScorpioCacheConfig> configs = List.copyOf(AnnotatedElementUtils
@@ -59,7 +62,7 @@ public class CacheDefinitionResolver {
                         "方法 " + method.toGenericString()
                                 + " 声明了缓存注解但类上无 @ScorpioCacheConfig 声明", null);
             }
-            String cacheName = (methodCacheName != null && !methodCacheName.isBlank())
+            String cacheName = (StringUtils.hasText(methodCacheName))
                     ? methodCacheName
                     : configs.getFirst().name();
             ScorpioCacheConfig config = configs.stream()
@@ -67,10 +70,10 @@ public class CacheDefinitionResolver {
                     .findFirst()
                     .orElseThrow(() -> new FrameworkException(CacheReason.CACHE_CONFIG_INVALID,
                             "方法注解指定的缓存名 " + cacheName + " 未在类上声明（@ScorpioCacheConfig）", null));
-            CacheScope scope = methodScope != null && methodScope != CacheScope.UNDEFINED
+            CacheScope scope = Objects.nonNull(methodScope) && methodScope != CacheScope.UNDEFINED
                     ? methodScope
                     : config.scope();
-            boolean sync = methodSync == null || methodSync;
+            boolean sync = Objects.isNull(methodSync) || methodSync;
             return CacheDefinition.of(
                     config.name(),
                     scope,

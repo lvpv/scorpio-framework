@@ -11,27 +11,27 @@ import org.springframework.beans.factory.ObjectProvider;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 策略内存快照（26 号 Q3——AtomicReference 全量快照 + 三通道刷新）
+ * 策略内存快照（AtomicReference 全量快照 + 三通道刷新）
  *
  * <p><b>形态</b>：启动全量加载 → Store 变更（{@code refresh}）→ RTopic 跨实例
  * 广播（{@code RedissonPolicyBroadcaster}，无 Redis=单实例手动/校准）→
- * 定时校准兜底（cache 三通道样板——一切刷新链的最终防线，forge 坑④⑥⑰免疫）。
- * Filter 热路径只读 {@link #current()}（不可变列表零拷贝引用——解析不查 Store，
- * 坑⑤"一次登录 4~6 条策略 SQL"免疫）。</p>
+ * 定时校准兜底（cache 三通道样板）。
+ * Filter 热路径只读 {@link #current()}。列表不可变，解析不再查 Store。</p>
  *
  * <p><b>双模校验</b>：</p>
  * <ul>
- *   <li><b>启动严格</b>（{@link #reloadStrict()}）：数据非法行 → 启动失败
- *       （26 号"启动期暴露非法数据"兜底）；Store 查询异常 → fail-open 空快照
- *       （底座暂不可用可自愈，默认 AUTH=ENABLE 安全向）</li>
- *   <li><b>运行宽松</b>（{@link #reloadQuietly(String)}）：非法行 WARN 跳过
- *       其余照常（不炸运行实例）；查询异常保留旧快照继续服务</li>
+ * <li><b>启动严格</b>（{@link #reloadStrict()}）：数据非法行 → 启动失败
+ * ；Store 查询异常 → fail-open 空快照
+ * （底座暂不可用可自愈，默认 AUTH=ENABLE 安全向）</li>
+ * <li><b>运行宽松</b>（{@link #reloadQuietly(String)}）：非法行 WARN 跳过
+ * 其余照常（不炸运行实例）；查询异常保留旧快照继续服务</li>
  * </ul>
  *
  * <p><b>线程安全</b>：AtomicReference 整体替换（读无锁、写竞态末次胜——
@@ -39,6 +39,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * 全体 try/catch 兜住）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 public class PolicySnapshot {
@@ -63,7 +64,7 @@ public class PolicySnapshot {
      *
      * @param store              Store SPI（可空——无 DB 部署全默认）
      * @param broadcasterProvider 广播器 Provider（可空解析——Redis 缺席时 NO_OP 语义，
-     *                            延迟解析打断 snapshot↔broadcaster 构造环）
+     * 延迟解析打断 snapshot↔broadcaster 构造环）
      * @param properties         配置面（校准间隔）
      */
     public PolicySnapshot(@Nullable PolicyStore store,
@@ -96,7 +97,7 @@ public class PolicySnapshot {
                 valid.add(override);
             } catch (Exception e) {
                 throw new IllegalStateException("策略覆盖行校验失败（启动 fail-fast——拒绝带非法策略数据上线）: "
-                        + "path=" + (override == null ? "null 行" : override.path())
+                        + "path=" + (Objects.isNull(override) ? "null 行" : override.path())
                         + " -> " + e.getMessage(), e);
             }
         }
@@ -115,7 +116,7 @@ public class PolicySnapshot {
             List<PolicyOverride> loaded = loadRows();
             List<PolicyOverride> valid = new ArrayList<>(loaded.size());
             for (PolicyOverride override : loaded) {
-                if (override == null) {
+                if (Objects.isNull(override)) {
                     log.warn("[scorpio][policy] 覆盖行集含 null 元素已跳过（trigger: {} | Store 实现缺陷）", trigger);
                     continue;
                 }
@@ -148,13 +149,13 @@ public class PolicySnapshot {
      * @param description 变更描述（可空——广播日志观测用）
      */
     public void refresh(@Nullable String description) {
-        reloadQuietly(description == null ? "手动刷新" : description);
+        reloadQuietly(Objects.isNull(description) ? "手动刷新" : description);
         PolicyRefreshBroadcaster broadcaster = broadcasterProvider.getIfAvailable();
-        if (broadcaster != null) {
+        if (Objects.nonNull(broadcaster)) {
             broadcaster.broadcast(description);
         }
         log.info("[scorpio][policy] 策略已刷新（trigger: {} | 覆盖行: {} 条）",
-                description == null ? "手动刷新" : description, overrides.get().size());
+                Objects.isNull(description) ? "手动刷新" : description, overrides.get().size());
     }
 
     /**
@@ -171,11 +172,11 @@ public class PolicySnapshot {
      */
     public void startCalibration() {
         long intervalSeconds = properties.getRefreshInterval().toSeconds();
-        if (intervalSeconds <= 0 || scheduler != null) {
+        if (intervalSeconds <= 0 || Objects.nonNull(scheduler)) {
             return;
         }
         synchronized (this) {
-            if (scheduler != null) {
+            if (Objects.nonNull(scheduler)) {
                 return;
             }
             ScheduledExecutorService created = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -197,17 +198,17 @@ public class PolicySnapshot {
         synchronized (this) {
             ScheduledExecutorService current = scheduler;
             scheduler = null;
-            if (current != null) {
+            if (Objects.nonNull(current)) {
                 current.shutdownNow();
             }
         }
     }
 
     private List<PolicyOverride> loadRows() {
-        if (store == null) {
+        if (Objects.isNull(store)) {
             return List.of();
         }
         List<PolicyOverride> loaded = store.listOverrides();
-        return loaded == null ? List.of() : loaded;
+        return Objects.isNull(loaded) ? List.of() : loaded;
     }
 }

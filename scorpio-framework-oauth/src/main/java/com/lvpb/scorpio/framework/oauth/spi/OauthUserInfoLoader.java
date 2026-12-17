@@ -7,6 +7,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * 开放协议 {@code /oauth2/userinfo} 声明加载。
+ *
+ * @author lvpb
+ * @since 2026-12-09
  */
 public interface OauthUserInfoLoader {
 

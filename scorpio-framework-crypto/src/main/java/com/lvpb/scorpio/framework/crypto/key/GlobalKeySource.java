@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
  * 禁止明文裸奔——加密体系红线）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class GlobalKeySource implements KeySource {
 
@@ -32,6 +33,11 @@ public class GlobalKeySource implements KeySource {
         this.properties = properties;
     }
 
+    /**
+     * 读取配置的全局密钥。未配置返回 null，由调用方拒绝加密。
+     *
+     * @return 全局密钥；未配置为 null
+     */
     @Override
     public @Nullable ResolvedKey resolve() {
         if (CryptoStrings.isBlank(properties.getGlobalKey())) {

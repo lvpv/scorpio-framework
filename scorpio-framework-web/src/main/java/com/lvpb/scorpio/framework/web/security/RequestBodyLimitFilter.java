@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -24,23 +25,16 @@ import org.springframework.util.unit.DataSize;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * 请求体大小限制 Filter（W-已6 / Q-W04 双防线）
+ * 限制请求体大小，配置项 {@code scorpio.web.max-body-size}。
  *
- * <p>防线一（Content-Length 预检）：请求头声明超限直接 HTTP 413 + 统一
- * {@link ActionResult} JSON 响应（traceId 由 TraceFilter 先序签发填充）。</p>
+ * <p>{@code Content-Length} 超限直接返回 HTTP 413 和 {@link ActionResult}。
+ * 无长度或声明不实时，读取流累计超限抛 {@link RequestBodyLimitExceededException}，由全局异常处理改判 413。</p>
  *
- * <p>防线二（LimitedInputStream 读取封顶）：无 Content-Length（分块传输）
- * 或声明造假的请求，包装输入流累计计数，累计读取超上限即抛
- * {@link RequestBodyLimitExceededException}——经消息转换器上抛后被
- * GlobalExceptionHandler 嗅探改判 413，杜绝分块绕过。</p>
- *
- * <p>边界说明：multipart 跳过（文件上传走 multipart 解析通道，其大小治理
- * 属 file 模块职责）；表单参数（x-www-form-urlencoded）解析走容器内部通道
- * 不经本包装流，由容器自身 maxPostSize 防御；getReader 直读通道未封装
- * （保持容器原生语义零漂移，Spring 消息转换器走 getInputStream 已被
- * 防线二覆盖）。</p>
+ * <p>multipart 不经过本过滤器。{@code application/x-www-form-urlencoded} 由容器 {@code maxPostSize} 限制。
+ * 本类只包装 {@code getInputStream}，不包装 {@code getReader}。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Order(RequestBodyLimitFilter.FILTER_ORDER)
 public class RequestBodyLimitFilter extends OncePerRequestFilter {
@@ -100,7 +94,7 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
      */
     private boolean isMultipart(@NonNull HttpServletRequest request) {
         String contentType = request.getContentType();
-        return contentType != null
+        return Objects.nonNull(contentType)
                 && contentType.regionMatches(true, 0, MULTIPART_PREFIX, 0, MULTIPART_PREFIX.length());
     }
 
@@ -139,9 +133,15 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
             this.maxBytes = maxBytes;
         }
 
+        /**
+         * 返回带计数的输入流。同一请求内重复调用共享计数，避免各自从零累计。
+         *
+         * @return 封顶输入流
+         * @throws IOException 读取底层流失败
+         */
         @Override
         public @NonNull ServletInputStream getInputStream() throws IOException {
-            if (limitedStream == null) {
+            if (Objects.isNull(limitedStream)) {
                 limitedStream = new LimitedServletInputStream(super.getInputStream(), maxBytes);
             }
             return limitedStream;

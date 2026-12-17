@@ -1,5 +1,6 @@
 package com.lvpb.scorpio.framework.excel.service;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
@@ -18,6 +19,7 @@ import com.lvpb.scorpio.framework.excel.task.ExcelTaskExecutor;
 import com.lvpb.scorpio.framework.excel.validate.ExcelImportRule;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -28,6 +30,7 @@ import java.util.Map;
  * 任务提交、查询、取消、恢复与过期清理。提交携带列快照和 handler / 数据源 code。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class ExcelTaskService {
@@ -73,14 +76,14 @@ public class ExcelTaskService {
     public String submitImport(@Nullable Long tenantId, @Nullable Long userId, String handlerCode,
                                String sourceFileId, List<ExcelColumnDefinition> columns,
                                @Nullable List<ExcelImportRule> rules, @Nullable Map<String, Object> params) {
-        if (handlerCode == null || handlerCode.isBlank()) {
+        if (!StringUtils.hasText(handlerCode)) {
             throw new FrameworkException(ExcelReason.EXCEL_IMPORT_HANDLER_NOT_FOUND, "导入任务缺少 handler code");
         }
         registry.requireHandler(handlerCode);
-        if ((columns == null || columns.isEmpty())) {
+        if ((Objects.isNull(columns) || columns.isEmpty())) {
             throw new FrameworkException(ExcelReason.EXCEL_COLUMN_SNAPSHOT_REQUIRED);
         }
-        if ((sourceFileId == null || sourceFileId.isBlank())) {
+        if ((!StringUtils.hasText(sourceFileId))) {
             throw new FrameworkException(ExcelReason.EXCEL_IO_FAILED, "导入任务缺少源文件");
         }
         return submit(tenantId, userId, ExcelConstants.TASK_TYPE_IMPORT, handlerCode,
@@ -103,13 +106,13 @@ public class ExcelTaskService {
     public String submitExport(@Nullable Long tenantId, @Nullable Long userId, String dataSourceCode,
                                @Nullable List<ExcelColumnDefinition> columns, @Nullable Map<String, Object> params,
                                @Nullable String sheetName, @Nullable String fileName) {
-        if (dataSourceCode == null || dataSourceCode.isBlank()) {
+        if (!StringUtils.hasText(dataSourceCode)) {
             throw new FrameworkException(ExcelReason.EXCEL_DATA_SOURCE_NOT_FOUND, "导出任务缺少数据源 code");
         }
         ExcelDataSource dataSource = registry.requireDataSource(dataSourceCode);
-        List<ExcelColumnDefinition> snapshot = (columns == null || columns.isEmpty())
+        List<ExcelColumnDefinition> snapshot = (Objects.isNull(columns) || columns.isEmpty())
                 ? dataSource.definition() : columns;
-        if ((snapshot == null || snapshot.isEmpty())) {
+        if ((Objects.isNull(snapshot) || snapshot.isEmpty())) {
             throw new FrameworkException(ExcelReason.EXCEL_COLUMN_SNAPSHOT_REQUIRED);
         }
         return submit(tenantId, userId, ExcelConstants.TASK_TYPE_EXPORT, dataSourceCode,
@@ -122,7 +125,7 @@ public class ExcelTaskService {
      *
      * @param tenantId 租户
      * @param userId   用户
-     * @param taskId   任务号
+     * @param taskId 任务号
      * @return 任务
      */
     public ExcelTask getTask(@Nullable Long tenantId, @Nullable Long userId, String taskId) {
@@ -134,7 +137,7 @@ public class ExcelTaskService {
      *
      * @param tenantId 租户
      * @param userId   用户
-     * @param taskId   任务号
+     * @param taskId 任务号
      */
     public void cancel(@Nullable Long tenantId, @Nullable Long userId, String taskId) {
         ExcelTask task = requireOwnedTask(tenantId, userId, taskId);
@@ -149,12 +152,12 @@ public class ExcelTaskService {
      *
      * @param tenantId 租户
      * @param userId   用户
-     * @param taskId   任务号
+     * @param taskId 任务号
      * @return 地址
      */
     public String presignResult(@Nullable Long tenantId, @Nullable Long userId, String taskId) {
         ExcelTask task = requireOwnedTask(tenantId, userId, taskId);
-        if (task.resultFileId() == null) {
+        if (Objects.isNull(task.resultFileId())) {
             throw new FrameworkException(ExcelReason.EXCEL_TASK_NOT_FOUND, "任务没有导出产物");
         }
         return fileChannel.presignArtifact(task.resultFileId(), Duration.ofMinutes(10));
@@ -165,12 +168,12 @@ public class ExcelTaskService {
      *
      * @param tenantId 租户
      * @param userId   用户
-     * @param taskId   任务号
+     * @param taskId 任务号
      * @return 地址
      */
     public String presignErrorReport(@Nullable Long tenantId, @Nullable Long userId, String taskId) {
         ExcelTask task = requireOwnedTask(tenantId, userId, taskId);
-        if (task.errorReportFileId() == null) {
+        if (Objects.isNull(task.errorReportFileId())) {
             throw new FrameworkException(ExcelReason.EXCEL_TASK_NOT_FOUND, "任务没有错误报告");
         }
         return fileChannel.presignArtifact(task.errorReportFileId(), Duration.ofMinutes(10));
@@ -208,7 +211,7 @@ public class ExcelTaskService {
                           @Nullable Map<String, Object> params) {
         String taskId = UUID.randomUUID().toString().replace("-", "");
         ExcelTask task = ExcelTask.pending(tenantId, taskId, taskType, bindingCode, columnsJson, rulesJson,
-                sheetName, fileName, userId, JsonUtils.toJson(params == null ? Map.of() : params),
+                sheetName, fileName, userId, JsonUtils.toJson(Objects.isNull(params) ? Map.of() : params),
                 sourceFileId, LocalDateTime.now().plus(properties.getTaskRetention()));
         taskStore.insert(task);
         taskExecutor.redispatch(tenantId, taskId);
@@ -220,14 +223,14 @@ public class ExcelTaskService {
     private ExcelTask requireOwnedTask(@Nullable Long tenantId, @Nullable Long userId, String taskId) {
         ExcelTask task = taskStore.findByTaskId(tenantId, taskId)
                 .orElseThrow(() -> new FrameworkException(ExcelReason.EXCEL_TASK_NOT_FOUND));
-        if (task.userId() != null && !task.userId().equals(userId)) {
+        if (Objects.nonNull(task.userId()) && !task.userId().equals(userId)) {
             throw new FrameworkException(ExcelReason.EXCEL_TASK_NOT_FOUND);
         }
         return task;
     }
 
     private void deleteQuietly(@Nullable String fileId) {
-        if ((fileId == null || fileId.isBlank())) {
+        if ((!StringUtils.hasText(fileId))) {
             return;
         }
         try {

@@ -4,7 +4,7 @@ import com.lvpb.scorpio.framework.websocket.auth.RealtimePrincipal;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 频道授权器 SPI（36 号 Q6——ROOM 频道的业务授权挂点）。
+ * 频道授权器 SPI（ROOM 频道的业务授权挂点）。
  *
  * <p><b>语义</b>：USER/TENANT/PLATFORM 三频道按 Principal 规则内建判定；
  * <b>ROOM 频道是业务语义最重的</b>（订单房间/聊天室/协作文档）——是否
@@ -16,6 +16,7 @@ import org.jspecify.annotations.Nullable;
  * 房间必须显式提供授权器）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface ChannelAuthorizer {
 

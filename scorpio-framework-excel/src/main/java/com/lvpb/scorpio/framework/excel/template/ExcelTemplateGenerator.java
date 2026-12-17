@@ -20,6 +20,7 @@ import org.apache.poi.ss.usermodel.DataValidationHelper;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.util.CellRangeAddressList;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
@@ -27,11 +28,13 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 导入模板。只写表头一行：必填列名追加 {@code *}，示例和说明不落单元格，避免被导入进 handler。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class ExcelTemplateGenerator {
@@ -60,11 +63,11 @@ public class ExcelTemplateGenerator {
      */
     public byte[] generate(List<ExcelColumnDefinition> columns, @Nullable List<ExcelImportRule> rules,
                            String sheetName) {
-        if ((columns == null || columns.isEmpty())) {
+        if ((Objects.isNull(columns) || columns.isEmpty())) {
             throw new FrameworkException(ExcelReason.EXCEL_COLUMNS_REQUIRED);
         }
         Map<String, ExcelImportRule> ruleMap = new HashMap<>();
-        if (rules != null) {
+        if (Objects.nonNull(rules)) {
             for (ExcelImportRule rule : rules) {
                 ruleMap.putIfAbsent(rule.fieldName(), rule);
             }
@@ -78,11 +81,11 @@ public class ExcelTemplateGenerator {
             if (displayName.isEmpty()) {
                 displayName = column.fieldName();
             }
-            if (rule != null && rule.required()) {
+            if (Objects.nonNull(rule) && rule.required()) {
                 displayName = displayName + "*";
             }
             headNames.add(displayName);
-            if ((column.dictType() != null && !column.dictType().isBlank()) && dictProvider != null) {
+            if ((StringUtils.hasText(column.dictType())) && Objects.nonNull(dictProvider)) {
                 List<String> labels = dictProvider.dropdownLabels(column.dictType());
                 if (!labels.isEmpty()) {
                     dropdowns.put(i, labels);
@@ -100,13 +103,19 @@ public class ExcelTemplateGenerator {
             builder.registerWriteHandler(new DropdownWriteHandler(dropdowns));
         }
         try (ExcelWriter writer = builder.build()) {
-            WriteSheet sheet = FesodSheet.writerSheet((sheetName == null || sheetName.isBlank() ? "导入模板" : sheetName)).build();
+            WriteSheet sheet = FesodSheet.writerSheet((!StringUtils.hasText(sheetName) ? "导入模板" : sheetName)).build();
             writer.write(List.of(), sheet);
             writer.finish();
         }
         return out.toByteArray();
     }
 
+        /**
+         * 之后工作表创建。
+         *
+         * @param writeWorkbookHolder 写入WorkbookHolder
+         * @param writeSheetHolder 写入工作表Holder
+         */
     private record DropdownWriteHandler(Map<Integer, List<String>> dropdowns) implements SheetWriteHandler {
 
         @Override

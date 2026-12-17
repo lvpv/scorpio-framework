@@ -1,10 +1,7 @@
 package com.lvpb.scorpio.framework.core.contract;
 
 /**
- * 文本加密器契约（Q-F1-16：接口上收到 core，实现位于 crypto 模块）
- *
- * <p>上收目的：防 mybatis ↔ crypto 反向依赖（R1-13）——mybatis 字段加密
- * 依赖本接口而非 crypto 模块本身，方向永远指向 core。</p>
+ * 文本加解密契约。实现由 crypto 模块提供。
  *
  * @author lvpb
  * @since 2026-11-27

@@ -10,8 +10,8 @@ import java.util.Set;
 /**
  * 用户上下文（ThreadLocal 薄槽：仅 set/get/clear + 字段便捷读）。
  *
- * <p>鉴权判定（isAdmin/hasPermission 等）不在本类——走 Sa-Token。
- * 写入由 auth / job / mq / {@link ContextSnapshot} 等框架路径负责。</p>
+ * <p>鉴权判定不在本类。写入由 auth、job、mq、{@link ContextSnapshot} 等框架路径负责。
+ * ThreadLocal 读写是每请求热路径，判空保留 {@code == null}，避免包装调用。</p>
  *
  * @author lvpb
  * @since 2026-11-27

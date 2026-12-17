@@ -14,6 +14,7 @@ import java.util.List;
  * 把 log 已有领域事件登记进 mq 注册表。mq 不依赖本模块。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 @AutoConfiguration
 @ConditionalOnClass(EventTypeContributor.class)

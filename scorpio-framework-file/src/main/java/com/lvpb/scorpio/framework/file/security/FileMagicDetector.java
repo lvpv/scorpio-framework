@@ -1,9 +1,11 @@
 package com.lvpb.scorpio.framework.file.security;
 
+import java.util.Objects;
 import org.apache.tika.Tika;
 import org.apache.tika.mime.MediaType;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * 内容魔数嗅探（Apache Tika MimeTypes——不读文件名，防扩展名伪造）。
@@ -29,10 +31,10 @@ public final class FileMagicDetector {
      */
     @NonNull
     public static String detectMime(byte @Nullable [] magicHeader) {
-        if (magicHeader == null || magicHeader.length == 0) {
+        if (Objects.isNull(magicHeader) || magicHeader.length == 0) {
             return MediaType.OCTET_STREAM.toString();
         }
         String mime = TIKA.detect(magicHeader);
-        return (mime == null || mime.isBlank() ? MediaType.OCTET_STREAM.toString() : mime);
+        return (!StringUtils.hasText(mime) ? MediaType.OCTET_STREAM.toString() : mime);
     }
 }

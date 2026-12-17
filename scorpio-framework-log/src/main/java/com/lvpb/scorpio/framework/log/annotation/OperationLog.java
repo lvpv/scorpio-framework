@@ -7,14 +7,13 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 操作日志注解（39 号 Q2——只记注解方法，修 forge 全量拦截+URL 猜类型病灶）。
+ * 操作日志注解。只记录标了本注解的方法。
  *
- * <p><b>红线分层裁决</b>（Q2 用户确认）：默认零 payload（recordRequest/
- * recordResponse 缺省 false——CONVENTIONS §7"框架默认只记元数据"）；
- * 显式声明开启后记录<b>脱敏快照</b>（业务主权——LogMasker 全字段规则+
- * 截断，记录行为本身可审计）。Header 黑名单无条件（显式声明也不可越过）。</p>
+ * <p>默认不记录请求、响应和差异。显式打开后记录脱敏并截断的快照。
+ * Header 黑名单始终生效，注解不能绕过。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
@@ -50,7 +49,7 @@ public @interface OperationLog {
     boolean recordRequest() default false;
 
     /**
-     * 记录响应结果（缺省 false——36 号决策⑧减少敏感面与体积）。
+     * 记录响应结果（缺省 false——减少敏感面与体积）。
      *
      * @return true 记录
      */

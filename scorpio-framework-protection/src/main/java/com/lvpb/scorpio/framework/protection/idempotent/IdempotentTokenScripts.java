@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.protection.idempotent;
 
 /**
- * Token 生命周期 Lua 脚本（25 号 Q3——forge 精华整套移植）
+ * Token 生命周期 Lua 脚本
  *
  * <p><b>原子性纪律</b>：校验 + 状态写入 + TTL 一体下压单 key 脚本——不在
  * Java 端拆分（拆分即竞态窗口）；单 key 操作天然兼容 Redis Cluster。</p>
@@ -12,11 +12,11 @@ package com.lvpb.scorpio.framework.protection.idempotent;
  *
  * <p>脚本入参契约（KEYS[1]=token 键，ARGV=参数）：</p>
  * <ul>
- *   <li>GENERATE：ARGV[1]=过期毫秒/ARGV[2]=当前时间戳——EXISTS 防碰撞 0；
- *       HSET createTime/status=UNUSED + EXPIRE</li>
- *   <li>VALIDATE：ARGV[1]=当前时间戳——PTTL≤0 无效（保留期后不可见）</li>
- *   <li>CONSUME：ARGV[1]=保留期毫秒/ARGV[2]=当前时间戳——PTTL≤0 拒 0；
- *       status≠UNUSED 拒 0；否则 status=CONSUMED + EXPIRE 保留期，返 1</li>
+ * <li>GENERATE：ARGV[1]=过期毫秒/ARGV[2]=当前时间戳——EXISTS 防碰撞 0；
+ * HSET createTime/status=UNUSED + EXPIRE</li>
+ * <li>VALIDATE：ARGV[1]=当前时间戳——PTTL≤0 无效（保留期后不可见）</li>
+ * <li>CONSUME：ARGV[1]=保留期毫秒/ARGV[2]=当前时间戳——PTTL≤0 拒 0；
+ * status≠UNUSED 拒 0；否则 status=CONSUMED + EXPIRE 保留期，返 1</li>
  * </ul>
  *
  * <p><b>fail-closed</b>：Redis 异常在 Java 侧捕获转
@@ -24,6 +24,7 @@ package com.lvpb.scorpio.framework.protection.idempotent;
  * （503 拒绝——正确性件不可用不放行）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public final class IdempotentTokenScripts {
 

@@ -10,7 +10,7 @@ import com.lvpb.scorpio.framework.log.model.OperationLogEntry;
 import com.lvpb.scorpio.framework.log.model.SecurityLogEntry;
 
 /**
- * 可靠投递器（39 号 Q4——RELIABLE：Outbox 落库+mq 投递，进程崩溃可恢复）。
+ * 可靠投递器（RELIABLE：Outbox 落库+mq 投递，进程崩溃可恢复）。
  *
  * <p><b>装配条件</b>：mq 在场（EventBus Bean 在场）才注册——缺席时
  * Router 的 RELIABLE 路由落空降级 ASYNC（降档不降功能）。<b>失败语义</b>：
@@ -19,6 +19,7 @@ import com.lvpb.scorpio.framework.log.model.SecurityLogEntry;
  * （RELIABLE 的账本原子性由 Outbox 事务绑定保证）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class ReliableDelivery implements LogDelivery {
 
@@ -33,21 +34,41 @@ public class ReliableDelivery implements LogDelivery {
         this.eventBus = eventBus;
     }
 
+    /**
+     * 返回模式。
+     *
+     * @return 结果
+     */
     @Override
     public LogDeliveryMode mode() {
         return LogDeliveryMode.RELIABLE;
     }
 
+    /**
+     * 投递一条领域事件或日志。
+     *
+     * @param entry 条目
+     */
     @Override
     public void deliver(OperationLogEntry entry) {
         eventBus.publishReliable(new LogOperationRecordedEvent(entry));
     }
 
+    /**
+     * 投递一条领域事件或日志。
+     *
+     * @param entry 条目
+     */
     @Override
     public void deliver(LoginLogEntry entry) {
         eventBus.publishReliable(new LogLoginRecordedEvent(entry));
     }
 
+    /**
+     * 投递一条领域事件或日志。
+     *
+     * @param entry 条目
+     */
     @Override
     public void deliver(SecurityLogEntry entry) {
         eventBus.publishReliable(new LogSecurityRecordedEvent(entry));

@@ -27,10 +27,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Objects;
 
 /**
  * 开放接口编排过滤器（身份 Filter 之后；自设自清）。
@@ -41,6 +43,7 @@ import java.time.Duration;
  * 幂等在 Filter 内做 HTTP 快照，回放直接写响应，不进 chain。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class OpenApiFilter extends OncePerRequestFilter {
 
@@ -78,12 +81,12 @@ public class OpenApiFilter extends OncePerRequestFilter {
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
                                     @NonNull FilterChain filterChain) throws ServletException, IOException {
         OpenMatch match = registry.resolve(request);
-        if (match == null) {
+        if (Objects.isNull(match)) {
             filterChain.doFilter(request, response);
             return;
         }
         OpenResolved resolved = policyResolver.resolve(match.annotation(), match.requestPath(), request.getMethod());
-        String headerAppId = (request.getHeader(ProtectionConstants.HEADER_APP_ID) == null || request.getHeader(ProtectionConstants.HEADER_APP_ID).trim().isEmpty() ? null : request.getHeader(ProtectionConstants.HEADER_APP_ID).trim());
+        String headerAppId = (Objects.isNull(request.getHeader(ProtectionConstants.HEADER_APP_ID)) || request.getHeader(ProtectionConstants.HEADER_APP_ID).trim().isEmpty() ? null : request.getHeader(ProtectionConstants.HEADER_APP_ID).trim());
         auditPublisher.openContext(headerAppId, resolved, match.requestPath(), request.getMethod(),
                 request.getRemoteAddr());
         WriteScope wrote = new WriteScope();
@@ -167,11 +170,11 @@ public class OpenApiFilter extends OncePerRequestFilter {
     }
 
     private SignAppCredentials verify(OpenApiBodyCachingRequest request, OpenMatch match) {
-        String appId = (request.getHeader(ProtectionConstants.HEADER_APP_ID) == null || request.getHeader(ProtectionConstants.HEADER_APP_ID).trim().isEmpty() ? null : request.getHeader(ProtectionConstants.HEADER_APP_ID).trim());
+        String appId = (Objects.isNull(request.getHeader(ProtectionConstants.HEADER_APP_ID)) || request.getHeader(ProtectionConstants.HEADER_APP_ID).trim().isEmpty() ? null : request.getHeader(ProtectionConstants.HEADER_APP_ID).trim());
         String timestamp = request.getHeader(ProtectionConstants.HEADER_TIMESTAMP);
         String nonce = request.getHeader(ProtectionConstants.HEADER_NONCE);
         String signature = request.getHeader(ProtectionConstants.HEADER_SIGNATURE);
-        if (appId == null || (timestamp == null || timestamp.isBlank()) || (nonce == null || nonce.isBlank()) || (signature == null || signature.isBlank())) {
+        if (Objects.isNull(appId) || (!StringUtils.hasText(timestamp)) || (!StringUtils.hasText(nonce)) || (!StringUtils.hasText(signature))) {
             throw new BusinessException(CoreExceptionCode.CLIENT_UNAUTHORIZED);
         }
         long parsedTimestamp;
@@ -192,19 +195,19 @@ public class OpenApiFilter extends OncePerRequestFilter {
         if (!resolved.rateLimit()) {
             return;
         }
-        Integer qps = resolved.qps() != null
+        Integer qps = Objects.nonNull(resolved.qps())
                 ? resolved.qps()
-                : (credentials == null ? null : credentials.rateLimitQps());
-        if (qps == null) {
+                : (Objects.isNull(credentials) ? null : credentials.rateLimitQps());
+        if (Objects.isNull(qps)) {
             return;
         }
         if (qps == 0) {
             response.setHeader("Retry-After", "1");
             throw new BusinessException(CoreExceptionCode.TOO_MANY_REQUESTS);
         }
-        String appId = credentials == null ? OpenConstants.ANONYMOUS_APP_ID : credentials.appId();
+        String appId = Objects.isNull(credentials) ? OpenConstants.ANONYMOUS_APP_ID : credentials.appId();
         RateLimitService limiter = rateLimitService.getIfAvailable();
-        if (limiter == null) {
+        if (Objects.isNull(limiter)) {
             throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
         }
         if (!limiter.tryAcquire(OpenRateLimitKeys.key(appId, match.method(), match.pattern()),
@@ -215,7 +218,7 @@ public class OpenApiFilter extends OncePerRequestFilter {
     }
 
     private void establish(@Nullable SignAppCredentials credentials, WriteScope wrote) {
-        if (credentials == null) {
+        if (Objects.isNull(credentials)) {
             return;
         }
         ExecutionIdentityContext.set(ExecutionIdentity.builder()
@@ -223,7 +226,7 @@ public class OpenApiFilter extends OncePerRequestFilter {
                 .serviceUserId(credentials.serviceUserId())
                 .build());
         wrote.identity = true;
-        if (credentials.tenantId() != null) {
+        if (Objects.nonNull(credentials.tenantId())) {
             TenantContext.setTenantId(credentials.tenantId());
             wrote.tenant = true;
         }
@@ -232,7 +235,7 @@ public class OpenApiFilter extends OncePerRequestFilter {
     private static void stamp(HttpServletRequest request, OpenResolved resolved,
                               @Nullable SignAppCredentials credentials) {
         request.setAttribute(OpenConstants.RESOLVED_ATTRIBUTE, resolved);
-        if (credentials != null) {
+        if (Objects.nonNull(credentials)) {
             request.setAttribute(OpenConstants.APP_ID_ATTRIBUTE, credentials.appId());
             request.setAttribute(ProtectionConstants.SIGN_VERIFIED_ATTRIBUTE, Boolean.TRUE);
         }
@@ -240,10 +243,10 @@ public class OpenApiFilter extends OncePerRequestFilter {
 
     private static void writeReplay(HttpServletResponse response, IdempotencySnapshot snapshot) throws IOException {
         response.setStatus(snapshot.status());
-        if ((snapshot.contentType() != null && !snapshot.contentType().isBlank())) {
+        if ((StringUtils.hasText(snapshot.contentType()))) {
             response.setContentType(snapshot.contentType());
         }
-        byte[] body = snapshot.body() == null ? new byte[0] : snapshot.body();
+        byte[] body = Objects.isNull(snapshot.body()) ? new byte[0] : snapshot.body();
         response.setContentLength(body.length);
         if (body.length > 0) {
             response.getOutputStream().write(body);
@@ -252,7 +255,7 @@ public class OpenApiFilter extends OncePerRequestFilter {
 
     private IdempotencyService idempotencyService() {
         IdempotencyService service = idempotencyService.getIfAvailable();
-        if (service == null) {
+        if (Objects.isNull(service)) {
             throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
         }
         return service;
@@ -264,7 +267,7 @@ public class OpenApiFilter extends OncePerRequestFilter {
     private IdempotencyAbort idempotency() {
         return lease -> {
             IdempotencyService service = idempotencyService.getIfAvailable();
-            if (service != null) {
+            if (Objects.nonNull(service)) {
                 service.abort(lease);
             }
         };

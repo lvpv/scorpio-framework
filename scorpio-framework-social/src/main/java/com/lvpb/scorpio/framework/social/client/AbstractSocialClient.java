@@ -9,8 +9,10 @@ import com.lvpb.scorpio.framework.social.spi.SocialClient;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * 社交连接器公共工具。
@@ -28,8 +30,8 @@ public abstract class AbstractSocialClient implements SocialClient {
      * @return 最终 URL
      */
     protected static @NonNull String urlOrDefault(@Nullable String override, @NonNull String defaults) {
-        String trimmed = override == null ? null : override.trim();
-        String resolved = trimmed == null || trimmed.isEmpty() ? defaults : trimmed;
+        String trimmed = Objects.isNull(override) ? null : override.trim();
+        String resolved = Objects.isNull(trimmed) || trimmed.isEmpty() ? defaults : trimmed;
         SocialOverrideUrlGuard.assertSafeOverride(override, resolved);
         return resolved;
     }
@@ -68,9 +70,9 @@ public abstract class AbstractSocialClient implements SocialClient {
         appendQuery(url, SocialConstants.Param.CLIENT_ID, enc(config.clientId()), false);
         appendQuery(url, SocialConstants.Param.REDIRECT_URI, enc(config.redirectUri()), true);
         appendQuery(url, SocialConstants.Param.RESPONSE_TYPE, SocialConstants.Param.RESPONSE_TYPE_CODE, true);
-        if (extraQuery != null) {
+        if (Objects.nonNull(extraQuery)) {
             for (Map.Entry<String, String> entry : extraQuery.entrySet()) {
-                if (entry.getKey() == null || entry.getKey().isBlank() || entry.getValue() == null) {
+                if (!StringUtils.hasText(entry.getKey()) || Objects.isNull(entry.getValue())) {
                     continue;
                 }
                 appendQuery(url, entry.getKey(), enc(entry.getValue()), true);
@@ -96,11 +98,11 @@ public abstract class AbstractSocialClient implements SocialClient {
      */
     @Nullable
     protected static String firstNonBlank(String... values) {
-        if (values == null) {
+        if (Objects.isNull(values)) {
             return null;
         }
         for (String value : values) {
-            if (value != null && !value.isBlank()) {
+            if (StringUtils.hasText(value)) {
                 return value.trim();
             }
         }
@@ -129,6 +131,6 @@ public abstract class AbstractSocialClient implements SocialClient {
     }
 
     private static boolean isBlank(@Nullable String value) {
-        return value == null || value.isBlank();
+        return !StringUtils.hasText(value);
     }
 }

@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
  * @param bodyDigest  首次请求体 SHA-256 hex（冲突检测）
  * @param body        响应字节
  * @author lvpb
+ * @since 2026-12-16
  */
 public record IdempotencySnapshot(
         int status,

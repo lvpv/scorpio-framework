@@ -13,6 +13,7 @@ import com.lvpb.scorpio.framework.open.policy.OpenPolicySnapshot;
 import com.lvpb.scorpio.framework.open.web.OpenApiFilter;
 import com.lvpb.scorpio.framework.open.web.OpenApiRegistry;
 import com.lvpb.scorpio.framework.open.web.OpenWhitelistPublisher;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.redisson.api.RedissonClient;
@@ -31,6 +32,7 @@ import org.springframework.context.annotation.Configuration;
  * 开放 API 签名校验与编排自动装配。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 @AutoConfiguration
@@ -82,7 +84,7 @@ public class ScorpioOpenAutoConfiguration implements SmartInitializingSingleton 
     }
 
     /**
-     * 行为裁决合成器（三裁决序：动态&gt;注解&gt;路径）。
+     * 策略合成器。优先级：动态策略、注解、配置路径。
      *
      * @param snapshot 快照
      * @return 合成器
@@ -149,7 +151,7 @@ public class ScorpioOpenAutoConfiguration implements SmartInitializingSingleton 
     }
 
     /**
-     * 启动收口：Redis 底座防线（Q8）→ 策略严格加载 → 校准启动 → 审计事件自报注册 → 自知。
+     * 启动收口：Redis 底座防线→ 策略严格加载 → 校准启动 → 审计事件自报注册 → 自知。
      */
     @Override
     public void afterSingletonsInstantiated() {
@@ -158,7 +160,7 @@ public class ScorpioOpenAutoConfiguration implements SmartInitializingSingleton 
         OpenPolicySnapshot snapshot = applicationContext.getBean(OpenPolicySnapshot.class);
         snapshot.reloadStrict();
         if (redisRequired(openApiRegistry, snapshot)
-                && applicationContext.getBeanProvider(RedissonClient.class).getIfAvailable() == null) {
+                && Objects.isNull(applicationContext.getBeanProvider(RedissonClient.class).getIfAvailable())) {
             throw new FrameworkException(OpenReason.OPEN_REDIS_REQUIRED);
         }
         snapshot.startCalibration();
@@ -169,10 +171,10 @@ public class ScorpioOpenAutoConfiguration implements SmartInitializingSingleton 
         log.info("[scorpio] open 已装配（防线: 验签+防重放+配额+身份 | 幂等: HTTP 快照 TTL {} | "
                         + "审计: {}（自报注册 {} 条） | 动态策略: {} | Redis: {}）",
                 properties.getIdempotency().getSnapshotTtl(),
-                mqPresent != null ? "mq 事件+日志双轨" : "纯日志降级（mq 缺席 WARN）",
+                Objects.nonNull(mqPresent) ? "mq 事件+日志双轨" : "纯日志降级（mq 缺席 WARN）",
                 registered,
-                applicationContext.getBeanProvider(
-                        com.lvpb.scorpio.framework.open.policy.OpenApiPolicyStore.class).getIfAvailable() != null
+                Objects.nonNull(applicationContext.getBeanProvider(
+                        com.lvpb.scorpio.framework.open.policy.OpenApiPolicyStore.class).getIfAvailable())
                         ? "在场（Store SPI）" : "缺席（纯静态形态）",
                 redisRequired(openApiRegistry, snapshot) ? "必需" : "匿名路由可缺席");
     }
@@ -201,12 +203,18 @@ public class ScorpioOpenAutoConfiguration implements SmartInitializingSingleton 
     @ConditionalOnClass(com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry.class)
     static class AuditEventBridgeConfiguration {
 
+        /**
+         * 装配该 Bean。
+         *
+         * @param registries 注册表
+         * @return 数值
+         */
         @Bean(name = "openAuditEventRegistered")
         @ConditionalOnMissingBean(name = "openAuditEventRegistered")
         public Integer openAuditEventRegistered(
                 ObjectProvider<com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry> registries) {
             com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry registry = registries.getIfAvailable();
-            if (registry == null) {
+            if (Objects.isNull(registry)) {
                 return 0;
             }
             return registry.register(

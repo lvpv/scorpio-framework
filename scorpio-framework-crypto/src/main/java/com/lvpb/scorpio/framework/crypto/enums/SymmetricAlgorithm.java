@@ -1,14 +1,16 @@
 package com.lvpb.scorpio.framework.crypto.enums;
 
+import org.springframework.util.StringUtils;
 
 /**
- * 对称加密算法枚举（23 号 Q1——国密/国际双栈混搭）
+ * 对称加密算法枚举（国密/国际双栈混搭）
  *
- * <p><b>加密模式纪律</b>（规避 forge 坑②：ECB 无 IV 同明文同密文——可被频率分析）：
+ * <p><b>加密模式纪律</b>（可被频率分析）：
  * AES 走 GCM 认证加密（12 字节随机 IV + 128 位认证标签——密文被改即解密失败）；
  * SM4 走 CBC + 随机 IV（hutool SmUtil 默认 ECB——实现层显式指定 CBC/IV 规避）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public enum SymmetricAlgorithm {
 
@@ -46,7 +48,7 @@ public enum SymmetricAlgorithm {
      * @return 算法枚举；null=未配置
      */
     public static SymmetricAlgorithm fromCode(String code) {
-        if (code == null || code.isBlank()) {
+        if (!StringUtils.hasText(code)) {
             return null;
         }
         for (SymmetricAlgorithm algorithm : values()) {

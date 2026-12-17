@@ -3,16 +3,16 @@ package com.lvpb.scorpio.framework.cache.store;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 缓存查找结果（hit 与 null 值的分界载体——24 号 Q7 运行件）
+ * 缓存查找结果（hit 与 null 值的分界载体）
  *
  * <p><b>三态语义</b>：{@code hit=true, value=null}——命中空值信封（cacheNull
  * 防穿透的占位条目，调用方直接返回 null 不再执行 loader）；{@code hit=false}——
- * 未命中（执行 loader 回填）。二者不可混淆（旧平台"DB null 不回填"的穿透坑正是
- * 没有这个分界）。</p>
+ * 未命中（执行 loader 回填）。二者不可混淆。</p>
  *
  * @param hit   是否命中（含空值命中）
  * @param value 命中值（空值命中时为 null）
  * @author lvpb
+ * @since 2026-11-27
  */
 public record CacheLookup(boolean hit, @Nullable Object value) {
 

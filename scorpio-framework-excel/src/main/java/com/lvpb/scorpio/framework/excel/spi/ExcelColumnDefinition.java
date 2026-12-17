@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
  * @param maskType     脱敏类型；非空则必须脱敏成功
  * @param longText     按长整型文本写出
  * @author lvpb
+ * @since 2026-12-02
  */
 public record ExcelColumnDefinition(
         String fieldName,

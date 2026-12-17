@@ -9,19 +9,21 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.util.AntPathMatcher;
+import org.springframework.util.StringUtils;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
- * 签名验签 Interceptor（25 号 Q4——三形态汇合点）
+ * 签名验签 Interceptor（三形态汇合点）
  *
  * <p><b>受签判定</b>（HandlerInterceptor——能同时看路径与注解，优于裸 Filter）：
  * {@code 路径域命中（sign.paths AntPath 匹配且不命中 exclude） || HandlerMethod
  * 方法/类有 @Signature}——任一命中即验签，一次通过。</p>
  *
- * <p><b>协议端点免疫</b>（22 号 §7.1 红线）：sign.paths 默认空——opt-in，
+ * <p><b>协议端点免疫</b>：sign.paths 默认空——opt-in，
  * /sso/*、/oauth2/* 天然不在域内；exclude-paths 域内豁免。</p>
  *
  * <p><b>body 读取</b>：multipart（文件上传）不验签直接放行（multipart body
@@ -31,6 +33,7 @@ import java.util.List;
  * {@link SignatureService} 抛出（web 层全局异常处理转译 HTTP 状态）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class SignatureInterceptor implements HandlerInterceptor {
 
@@ -78,7 +81,7 @@ public class SignatureInterceptor implements HandlerInterceptor {
      * 验签成功后的租户注入（verify 本身不写上下文）。已有租户不覆盖。
      */
     private void injectTenant(SignVerificationResult result) {
-        if (result.tenantId() != null && TenantContext.getTenantId() == null) {
+        if (Objects.nonNull(result.tenantId()) && Objects.isNull(TenantContext.getTenantId())) {
             TenantContext.setTenantId(result.tenantId());
         }
     }
@@ -90,12 +93,12 @@ public class SignatureInterceptor implements HandlerInterceptor {
         }
         // ② 注解（方法/类级——@Signature）
         if (handler instanceof HandlerMethod handlerMethod) {
-            if (AnnotatedElementUtils.findMergedAnnotation(
-                    handlerMethod.getMethod(), Signature.class) != null) {
+            if (Objects.nonNull(AnnotatedElementUtils.findMergedAnnotation(
+                    handlerMethod.getMethod(), Signature.class))) {
                 return true;
             }
-            return AnnotatedElementUtils.findMergedAnnotation(
-                    handlerMethod.getBeanType(), Signature.class) != null;
+            return Objects.nonNull(AnnotatedElementUtils.findMergedAnnotation(
+                    handlerMethod.getBeanType(), Signature.class));
         }
         return false;
     }
@@ -122,7 +125,7 @@ public class SignatureInterceptor implements HandlerInterceptor {
     private SignVerificationMaterial extractMaterial(HttpServletRequest request) {
         // multipart（文件上传）不验签——返回 null 拒（请求头无签名语义）
         String contentType = request.getContentType();
-        if (contentType != null && contentType.toLowerCase(java.util.Locale.ROOT).contains("multipart/")) {
+        if (Objects.nonNull(contentType) && contentType.toLowerCase(java.util.Locale.ROOT).contains("multipart/")) {
             throw new com.lvpb.scorpio.framework.core.exception.BusinessException(
                     com.lvpb.scorpio.framework.core.exception.CoreExceptionCode.CLIENT_UNAUTHORIZED);
         }
@@ -151,7 +154,7 @@ public class SignatureInterceptor implements HandlerInterceptor {
     }
 
     private long parseTimestamp(@Nullable String timestampHeader) {
-        if ((timestampHeader == null || timestampHeader.isBlank())) {
+        if (!StringUtils.hasText(timestampHeader)) {
             throw new com.lvpb.scorpio.framework.core.exception.BusinessException(
                     com.lvpb.scorpio.framework.core.exception.CoreExceptionCode.CLIENT_UNAUTHORIZED);
         }

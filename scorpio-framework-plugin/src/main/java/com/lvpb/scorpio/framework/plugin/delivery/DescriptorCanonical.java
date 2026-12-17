@@ -9,6 +9,9 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * 描述文件参与摘要时去掉 {@code signature}，使签发与验签看到同一份字节。
+ *
+ * @author lvpb
+ * @since 2026-12-15
  */
 public final class DescriptorCanonical {
 

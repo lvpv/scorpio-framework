@@ -9,6 +9,9 @@ import java.util.Map;
 
 /**
  * plugin 配置。模块总开关缺省关闭；宿主缺省关闭。
+ *
+ * @author lvpb
+ * @since 2026-12-02
  */
 @Data
 @ConfigurationProperties(prefix = "scorpio.plugin")

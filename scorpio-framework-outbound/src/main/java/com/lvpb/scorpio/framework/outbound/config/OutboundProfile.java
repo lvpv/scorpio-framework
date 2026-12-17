@@ -7,6 +7,7 @@ package com.lvpb.scorpio.framework.outbound.config;
  * {@link #PUBLIC} 须显式打开，只放行公网 HTTPS。{@link #PLATFORM} 在 strict 上再按租户行匹配。</p>
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 public enum OutboundProfile {
 

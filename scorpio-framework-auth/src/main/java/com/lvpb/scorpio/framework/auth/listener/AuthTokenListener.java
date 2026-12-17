@@ -23,6 +23,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.util.StringUtils;
 
 /**
  * Sa-Token 生命周期 → 领域事件（EventBus 或本地 Spring 事件）+ {@link AuthProvider} 审计钩子。
@@ -38,10 +39,20 @@ public class AuthTokenListener implements SaTokenListener {
     private final ApplicationEventPublisher applicationEventPublisher;
     private final AuthProvider authProvider;
 
+    /**
+     * 按账号完成登录并建立会话。
+     *
+     * {@inheritDoc}
+     *
+     * @param loginType 登录类型
+     * @param loginId 登录标识
+     * @param tokenValue 令牌值
+     * @param loginModel 登录模型
+     */
     @Override
     public void doLogin(String loginType, Object loginId, String tokenValue, SaLoginParameter loginModel) {
         Long userId = LoginIds.parseUserId(loginId);
-        if (userId == null) {
+        if (Objects.isNull(userId)) {
             return;
         }
         Long tenantId = parseExtraLong(loginModel, LoginExtraKeys.TENANT_ID);
@@ -60,76 +71,203 @@ public class AuthTokenListener implements SaTokenListener {
         safeFire(() -> authProvider.onLoginSuccess(userId, grantType, ip, ua));
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param loginType 登录类型
+     * @param loginId 登录标识
+     * @param tokenValue 令牌值
+     * @param logoutParameter 注销参数
+     */
     @Override
     public void doBeforeLogout(String loginType, Object loginId, String tokenValue,
                                SaLogoutParameter logoutParameter) {
         publishLogout(loginId, tokenValue);
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param loginType 登录类型
+     * @param loginId 登录标识
+     * @param tokenValue 令牌值
+     * @param logoutParameter 注销参数
+     */
     @Override
     public void doBeforeKickout(String loginType, Object loginId, String tokenValue,
                                 SaLogoutParameter logoutParameter) {
         publishKickout(loginId, tokenValue);
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param loginType 登录类型
+     * @param loginId 登录标识
+     * @param tokenValue 令牌值
+     * @param logoutParameter 注销参数
+     */
     @Override
     public void doBeforeReplaced(String loginType, Object loginId, String tokenValue,
                                  SaLogoutParameter logoutParameter) {
         publishReplaced(loginId, tokenValue);
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param loginType 登录类型
+     * @param loginId 登录标识
+     * @param tokenValue 令牌值
+     */
     @Override
     public void doLogout(String loginType, Object loginId, String tokenValue) {
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param loginType 登录类型
+     * @param loginId 登录标识
+     * @param tokenValue 令牌值
+     */
     @Override
     public void doKickout(String loginType, Object loginId, String tokenValue) {
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param loginType 登录类型
+     * @param loginId 登录标识
+     * @param tokenValue 令牌值
+     */
     @Override
     public void doReplaced(String loginType, Object loginId, String tokenValue) {
     }
 
+    /**
+     * 按登录标识注销。
+     *
+     * @param loginType 登录类型
+     * @param loginId 登录标识
+     * @param device 设备
+     */
     public void doLogoutByLoginId(String loginType, Object loginId, String device) {
         publishLogout(loginId, null);
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param loginType 登录类型
+     * @param loginId 登录标识
+     * @param tokenValue 令牌值
+     * @param timeout 超时
+     */
     @Override
     public void doRenewTimeout(String loginType, Object loginId, String tokenValue, long timeout) {
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param id 标识
+     */
     @Override
     public void doLogoutSession(String id) {
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param loginType 登录类型
+     * @param loginId 登录标识
+     * @param service 服务
+     * @param level 级别
+     * @param disableTime 禁用时间
+     */
     @Override
     public void doDisable(String loginType, Object loginId, String service, int level, long disableTime) {
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param loginType 登录类型
+     * @param loginId 登录标识
+     * @param service 服务
+     */
     @Override
     public void doUntieDisable(String loginType, Object loginId, String service) {
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param loginType 登录类型
+     * @param tokenValue 令牌值
+     * @param service 服务
+     * @param safeTime 安全时间
+     */
     @Override
     public void doOpenSafe(String loginType, String tokenValue, String service, long safeTime) {
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param loginType 登录类型
+     * @param tokenValue 令牌值
+     * @param service 服务
+     */
     @Override
     public void doCloseSafe(String loginType, String tokenValue, String service) {
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param id 标识
+     */
     @Override
     public void doCreateSession(String id) {
     }
 
     private void publishLogout(Object loginId, String tokenValue) {
         Long userId = LoginIds.parseUserId(loginId);
-        if (userId == null) {
+        if (Objects.isNull(userId)) {
             return;
         }
         SessionSnapshot snap = readSessionSnapshot(tokenValue, userId);
-        String ip = ((RequestContext.getClientIp()) == null || (RequestContext.getClientIp()).isEmpty() ? null : (RequestContext.getClientIp()));
-        String ua = ((RequestContext.getUserAgent()) == null || (RequestContext.getUserAgent()).isEmpty() ? null : (RequestContext.getUserAgent()));
+        String ip = (Objects.isNull((RequestContext.getClientIp())) || (RequestContext.getClientIp()).isEmpty() ? null : (RequestContext.getClientIp()));
+        String ua = (Objects.isNull((RequestContext.getUserAgent())) || (RequestContext.getUserAgent()).isEmpty() ? null : (RequestContext.getUserAgent()));
         safeFire(() -> publish(new AuthUserLogoutEvent(
                 userId,
                 snap.tenantId(),
@@ -144,13 +282,13 @@ public class AuthTokenListener implements SaTokenListener {
 
     private void publishKickout(Object loginId, String tokenValue) {
         Long userId = LoginIds.parseUserId(loginId);
-        if (userId == null) {
+        if (Objects.isNull(userId)) {
             return;
         }
         // 必须在清会话前读被踢 token 的 TokenSession（并发登录踢旧票时当前上下文无用户名）
         SessionSnapshot snap = readSessionSnapshot(tokenValue, userId);
-        String ip = ((RequestContext.getClientIp()) == null || (RequestContext.getClientIp()).isEmpty() ? null : (RequestContext.getClientIp()));
-        String ua = ((RequestContext.getUserAgent()) == null || (RequestContext.getUserAgent()).isEmpty() ? null : (RequestContext.getUserAgent()));
+        String ip = (Objects.isNull((RequestContext.getClientIp())) || (RequestContext.getClientIp()).isEmpty() ? null : (RequestContext.getClientIp()));
+        String ua = (Objects.isNull((RequestContext.getUserAgent())) || (RequestContext.getUserAgent()).isEmpty() ? null : (RequestContext.getUserAgent()));
         safeFire(() -> publish(new AuthUserKickoutEvent(
                 userId,
                 snap.tenantId(),
@@ -165,12 +303,12 @@ public class AuthTokenListener implements SaTokenListener {
 
     private void publishReplaced(Object loginId, String tokenValue) {
         Long userId = LoginIds.parseUserId(loginId);
-        if (userId == null) {
+        if (Objects.isNull(userId)) {
             return;
         }
         SessionSnapshot snap = readSessionSnapshot(tokenValue, userId);
-        String ip = ((RequestContext.getClientIp()) == null || (RequestContext.getClientIp()).isEmpty() ? null : (RequestContext.getClientIp()));
-        String ua = ((RequestContext.getUserAgent()) == null || (RequestContext.getUserAgent()).isEmpty() ? null : (RequestContext.getUserAgent()));
+        String ip = (Objects.isNull((RequestContext.getClientIp())) || (RequestContext.getClientIp()).isEmpty() ? null : (RequestContext.getClientIp()));
+        String ua = (Objects.isNull((RequestContext.getUserAgent())) || (RequestContext.getUserAgent()).isEmpty() ? null : (RequestContext.getUserAgent()));
         safeFire(() -> publish(new AuthUserReplacedEvent(
                 userId,
                 snap.tenantId(),
@@ -198,13 +336,13 @@ public class AuthTokenListener implements SaTokenListener {
         String clientType = null;
         try {
             cn.dev33.satoken.session.SaSession session = null;
-            if ((tokenValue != null && !tokenValue.isBlank())) {
+            if ((StringUtils.hasText(tokenValue))) {
                 session = cn.dev33.satoken.stp.StpUtil.getTokenSessionByToken(tokenValue);
             }
-            if (session == null) {
+            if (Objects.isNull(session)) {
                 session = cn.dev33.satoken.stp.StpUtil.getTokenSession();
             }
-            if (session != null) {
+            if (Objects.nonNull(session)) {
                 tenantId = toLong(session.get(SessionKeys.TENANT_ID));
                 username = emptyToNull(String.valueOf(
                         Objects.requireNonNullElse(session.get(SessionKeys.USERNAME), "")));
@@ -218,11 +356,11 @@ public class AuthTokenListener implements SaTokenListener {
         } catch (Exception ignored) {
             // 会话已失效时降级 AuthProvider
         }
-        if ((username == null || username.isBlank())) {
+        if ((!StringUtils.hasText(username))) {
             try {
                 var user = authProvider.findByUserId(userId);
-                if (user != null) {
-                    username = ((user.username()) == null || (user.username()).isEmpty() ? null : (user.username()));
+                if (Objects.nonNull(user)) {
+                    username = (Objects.isNull((user.username())) || (user.username()).isEmpty() ? null : (user.username()));
                 }
             } catch (Exception ignored) {
                 // ignore
@@ -233,7 +371,7 @@ public class AuthTokenListener implements SaTokenListener {
 
     @Nullable
     private static Long toLong(@Nullable Object raw) {
-        if (raw == null) {
+        if (Objects.isNull(raw)) {
             return null;
         }
         if (raw instanceof Number number) {
@@ -257,7 +395,7 @@ public class AuthTokenListener implements SaTokenListener {
     @Nullable
     private static Long parseExtraLong(SaLoginParameter loginModel, String key) {
         Object raw = loginModel.getExtra(key);
-        if (raw == null) {
+        if (Objects.isNull(raw)) {
             return null;
         }
         if (raw instanceof Number number) {
@@ -273,10 +411,10 @@ public class AuthTokenListener implements SaTokenListener {
     @Nullable
     private static String extraText(SaLoginParameter loginModel, String key) {
         Object raw = loginModel.getExtra(key);
-        if (raw == null) {
+        if (Objects.isNull(raw)) {
             return null;
         }
-        return ((String.valueOf(raw).trim()) == null || (String.valueOf(raw).trim()).isEmpty() ? null : (String.valueOf(raw).trim()));
+        return (Objects.isNull((String.valueOf(raw).trim())) || (String.valueOf(raw).trim()).isEmpty() ? null : (String.valueOf(raw).trim()));
     }
 
     private void safeFire(Runnable action) {
@@ -288,6 +426,6 @@ public class AuthTokenListener implements SaTokenListener {
     }
 
     private static String emptyToNull(String value) {
-        return value == null || value.isEmpty() || "null".equals(value) ? null : value;
+        return Objects.isNull(value) || value.isEmpty() || "null".equals(value) ? null : value;
     }
 }

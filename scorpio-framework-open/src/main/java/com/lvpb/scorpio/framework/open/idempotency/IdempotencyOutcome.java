@@ -1,5 +1,6 @@
 package com.lvpb.scorpio.framework.open.idempotency;
 
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.redisson.api.RLock;
 
@@ -7,6 +8,7 @@ import org.redisson.api.RLock;
  * 一次幂等开始的结果：回放快照，或持有锁等待业务执行后提交。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 public final class IdempotencyOutcome {
 
@@ -35,7 +37,7 @@ public final class IdempotencyOutcome {
      * @return true 回放
      */
     public boolean replay() {
-        return replay != null;
+        return Objects.nonNull(replay);
     }
 
     /**
@@ -53,7 +55,7 @@ public final class IdempotencyOutcome {
      * @return true 持锁
      */
     public boolean holdingLock() {
-        return lock != null;
+        return Objects.nonNull(lock);
     }
 
     @Nullable String snapshotKey() {
@@ -63,7 +65,7 @@ public final class IdempotencyOutcome {
     void releaseLock() {
         RLock current = lock;
         lock = null;
-        if (current == null) {
+        if (Objects.isNull(current)) {
             return;
         }
         try {

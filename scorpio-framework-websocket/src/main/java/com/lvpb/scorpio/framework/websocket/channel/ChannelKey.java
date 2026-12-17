@@ -1,10 +1,11 @@
 package com.lvpb.scorpio.framework.websocket.channel;
 
 import com.lvpb.scorpio.framework.websocket.constant.WebsocketConstants;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 频道 key（36 号 Q6——五频道模型的解析与构造）。
+ * 频道 key（五频道模型的解析与构造）。
  *
  * <p><b>五频道</b>：USER:{tenantId}:{userId}（私有）/ ROOM:{tenantId}:{roomId}
  * （房间）/ TENANT:{tenantId}（租户广播）/ PLATFORM（平台广播）/
@@ -16,6 +17,7 @@ import org.jspecify.annotations.Nullable;
  * @param target   目标（userId/roomId/deviceId——TENANT/PLATFORM 为 null）
  * @param raw      原始 key
  * @author lvpb
+ * @since 2026-12-02
  */
 public record ChannelKey(
         Type type,
@@ -25,6 +27,9 @@ public record ChannelKey(
 
     /**
      * 频道类型。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     public enum Type {
         /**
@@ -56,7 +61,7 @@ public record ChannelKey(
      * @return 频道 key；null=无法识别
      */
     public static @Nullable ChannelKey parse(String raw) {
-        if (raw == null || raw.isEmpty()) {
+        if (Objects.isNull(raw) || raw.isEmpty()) {
             return null;
         }
         if (WebsocketConstants.CHANNEL_PREFIX_PLATFORM.equals(raw)) {

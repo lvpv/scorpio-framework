@@ -6,6 +6,7 @@ import org.springframework.core.env.Environment;
  * 可靠档判定：只认 {@code scorpio.mq.profile=reliable}。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 final class ReliableProfileSupport {
 

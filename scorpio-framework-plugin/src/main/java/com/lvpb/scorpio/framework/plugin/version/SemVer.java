@@ -3,10 +3,11 @@ package com.lvpb.scorpio.framework.plugin.version;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.plugin.exception.PluginReason;
 
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * SemVer 版本（38 号 Q2——严格 2.0.0 语义解析）。
+ * SemVer 版本（严格 2.0.0 语义解析）。
  *
  * <p>只取 major.minor.patch 三段（pre-release/build metadata 不进插件版本
  * 协议——插件的灰度语义归 system 的渠道管理，版本本身保持简单可比）。</p>
@@ -15,6 +16,7 @@ import java.util.regex.Pattern;
  * @param minor 次版本
  * @param patch 修订号
  * @author lvpb
+ * @since 2026-12-02
  */
 public record SemVer(int major, int minor, int patch) implements Comparable<SemVer> {
 
@@ -28,7 +30,7 @@ public record SemVer(int major, int minor, int patch) implements Comparable<SemV
      * @return SemVer
      */
     public static SemVer parse(String text) {
-        if (text == null || !PATTERN.matcher(text).matches()) {
+        if (Objects.isNull(text) || !PATTERN.matcher(text).matches()) {
             throw new FrameworkException(PluginReason.PLUGIN_DESCRIPTOR_VALIDATION_FAILED, "非法 SemVer: " + text);
         }
         String[] parts = text.split("\\.");
@@ -44,7 +46,7 @@ public record SemVer(int major, int minor, int patch) implements Comparable<SemV
      * @return 是否为三段 SemVer
      */
     public static boolean isValid(String text) {
-        if (text == null || !PATTERN.matcher(text).matches()) {
+        if (Objects.isNull(text) || !PATTERN.matcher(text).matches()) {
             return false;
         }
         try {
@@ -55,6 +57,14 @@ public record SemVer(int major, int minor, int patch) implements Comparable<SemV
         }
     }
 
+    /**
+     * 比较先后顺序。
+     *
+     * {@inheritDoc}
+     *
+     * @param other 另一方
+     * @return 数值
+     */
     @Override
     public int compareTo(SemVer other) {
         if (major != other.major) {
@@ -66,6 +76,13 @@ public record SemVer(int major, int minor, int patch) implements Comparable<SemV
         return Integer.compare(patch, other.patch);
     }
 
+    /**
+     * 返回可读文本。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String toString() {
         return major + "." + minor + "." + patch;

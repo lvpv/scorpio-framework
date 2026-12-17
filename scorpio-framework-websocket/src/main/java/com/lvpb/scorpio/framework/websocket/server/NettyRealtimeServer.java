@@ -30,8 +30,10 @@ import io.netty.handler.timeout.IdleStateHandler;
 import io.netty.util.concurrent.DefaultThreadFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.SmartLifecycle;
+import org.springframework.util.StringUtils;
 
 import java.net.SocketAddress;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -39,6 +41,7 @@ import java.util.concurrent.TimeUnit;
  * 写缓冲水位按配置的字节数安装；不可写时暂停读，持续不可写则慢关闭。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class NettyRealtimeServer implements SmartLifecycle {
@@ -97,15 +100,18 @@ public class NettyRealtimeServer implements SmartLifecycle {
                                RealtimeSessionIndex sessionIndex) {
         this.properties = properties;
         this.authenticator = authenticator;
-        this.channelAuthorizer = channelAuthorizer == null
+        this.channelAuthorizer = Objects.isNull(channelAuthorizer)
                 ? ChannelAuthorizer.DENY_ALL : channelAuthorizer;
         this.registry = registry;
         this.router = router;
         this.types = types;
         this.metrics = metrics;
-        this.sessionIndex = sessionIndex == null ? new NoOpRealtimeSessionIndex() : sessionIndex;
+        this.sessionIndex = Objects.isNull(sessionIndex) ? new NoOpRealtimeSessionIndex() : sessionIndex;
     }
 
+    /**
+     * 按生命周期启动。
+     */
     @Override
     public void start() {
         int low = properties.getLowWaterMark();
@@ -170,13 +176,16 @@ public class NettyRealtimeServer implements SmartLifecycle {
         }
     }
 
+    /**
+     * 按生命周期停止。
+     */
     @Override
     public void stop() {
-        if (!running && serverChannel == null && bossGroup == null && workerGroup == null) {
+        if (!running && Objects.isNull(serverChannel) && Objects.isNull(bossGroup) && Objects.isNull(workerGroup)) {
             return;
         }
         running = false;
-        if (serverChannel != null) {
+        if (Objects.nonNull(serverChannel)) {
             serverChannel.close().awaitUninterruptibly(2000);
             serverChannel = null;
         }
@@ -193,14 +202,24 @@ public class NettyRealtimeServer implements SmartLifecycle {
      * @return 监听地址
      */
     public SocketAddress localAddress() {
-        return serverChannel == null ? null : serverChannel.localAddress();
+        return Objects.isNull(serverChannel) ? null : serverChannel.localAddress();
     }
 
+    /**
+     * 当前是否处于运行中。
+     *
+     * @return 是否满足
+     */
     @Override
     public boolean isRunning() {
         return running;
     }
 
+    /**
+     * 返回生命周期阶段。
+     *
+     * @return 数值
+     */
     @Override
     public int getPhase() {
         return SmartLifecycle.DEFAULT_PHASE - 100;
@@ -208,19 +227,19 @@ public class NettyRealtimeServer implements SmartLifecycle {
 
     private String bindHost() {
         String host = properties.getHost();
-        if (host == null || host.isBlank()) {
+        if (!StringUtils.hasText(host)) {
             return "0.0.0.0";
         }
         return host.trim();
     }
 
     private void shutdownGroups() {
-        if (bossGroup != null) {
+        if (Objects.nonNull(bossGroup)) {
             bossGroup.shutdownGracefully(0, 2000, TimeUnit.MILLISECONDS)
                     .awaitUninterruptibly(2000, TimeUnit.MILLISECONDS);
             bossGroup = null;
         }
-        if (workerGroup != null) {
+        if (Objects.nonNull(workerGroup)) {
             workerGroup.shutdownGracefully(0, 2000, TimeUnit.MILLISECONDS)
                     .awaitUninterruptibly(2000, TimeUnit.MILLISECONDS);
             workerGroup = null;

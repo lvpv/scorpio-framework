@@ -1,5 +1,6 @@
 package com.lvpb.scorpio.framework.file.service;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import com.lvpb.scorpio.framework.core.context.TenantContext;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * HMAC 短票。票内含 fileId、tenantId、purpose、exp、audienceVersion、keyId，另加委托位。
@@ -34,6 +36,7 @@ import org.jspecify.annotations.Nullable;
  * 密钥轮换时上一把密钥在过期前仍可验。</p>
  *
  * @author lvpb
+ * @since 2026-12-13
  */
 public class FileTicketService {
 
@@ -59,7 +62,7 @@ public class FileTicketService {
         this.properties = properties;
         this.currentSecret = material(properties.getPresignHmacSecret(), true);
         this.currentKeyId = keyIdOf(this.currentSecret);
-        if ((properties.getPresignHmacSecretPrevious() != null && !properties.getPresignHmacSecretPrevious().isBlank())) {
+        if ((StringUtils.hasText(properties.getPresignHmacSecretPrevious()))) {
             this.previousSecret = material(properties.getPresignHmacSecretPrevious(), false);
             this.previousKeyId = keyIdOf(this.previousSecret);
         } else {
@@ -78,6 +81,8 @@ public class FileTicketService {
      * @param audienceVersion  签发时的受众版本
      * @param keyId            密钥标识
      * @param delegated        是否委托票（附着文件）
+     * @author lvpb
+     * @since 2026-12-13
      */
     public record FileTicket(
             String fileId,
@@ -107,12 +112,12 @@ public class FileTicketService {
     public Map<String, String> issueBrowseTickets(Collection<String> fileIds, String urlPrefix) {
         Long tenantId = requireTenant();
         Map<String, String> urls = new LinkedHashMap<>();
-        if (fileIds == null) {
+        if (Objects.isNull(fileIds)) {
             return urls;
         }
         FileAccessContext context = currentContext();
         for (String fileId : fileIds) {
-            if ((fileId == null || fileId.isBlank())) {
+            if ((!StringUtils.hasText(fileId))) {
                 continue;
             }
             Optional<FileMetadata> found = metadataStore.findByFileId(tenantId, fileId.trim())
@@ -126,7 +131,7 @@ public class FileTicketService {
             }
             if (metadata.audience() == FileAudience.PUBLIC) {
                 String pub = publicUrl(metadata);
-                if (pub != null) {
+                if (Objects.nonNull(pub)) {
                     urls.put(metadata.fileId(), pub);
                 }
                 continue;
@@ -161,13 +166,13 @@ public class FileTicketService {
     public Map<String, String> issueDelegatedTickets(Collection<String> fileIds, ReadPurpose purpose,
                                                      String urlPrefix) {
         Long tenantId = requireTenant();
-        ReadPurpose effective = purpose == null ? ReadPurpose.BROWSE : purpose;
+        ReadPurpose effective = Objects.isNull(purpose) ? ReadPurpose.BROWSE : purpose;
         Map<String, String> urls = new LinkedHashMap<>();
-        if (fileIds == null) {
+        if (Objects.isNull(fileIds)) {
             return urls;
         }
         for (String fileId : fileIds) {
-            if ((fileId == null || fileId.isBlank())) {
+            if ((!StringUtils.hasText(fileId))) {
                 continue;
             }
             FileMetadata metadata = metadataStore.findByFileId(tenantId, fileId.trim())
@@ -185,7 +190,7 @@ public class FileTicketService {
      * @return 票；无效 empty
      */
     public Optional<FileTicket> verify(@Nullable String token) {
-        if ((token == null || token.isBlank())) {
+        if ((!StringUtils.hasText(token))) {
             return Optional.empty();
         }
         int dot = token.lastIndexOf('.');
@@ -197,10 +202,10 @@ public class FileTicketService {
         String secret = null;
         if (hmac(body, currentSecret).equals(sig)) {
             secret = currentSecret;
-        } else if (previousSecret != null && hmac(body, previousSecret).equals(sig)) {
+        } else if (Objects.nonNull(previousSecret) && hmac(body, previousSecret).equals(sig)) {
             secret = previousSecret;
         }
-        if (secret == null) {
+        if (Objects.isNull(secret)) {
             return Optional.empty();
         }
         String payload;
@@ -228,7 +233,7 @@ public class FileTicketService {
         if (secret == currentSecret && !currentKeyId.equals(keyId)) {
             return Optional.empty();
         }
-        if (secret == previousSecret && (previousKeyId == null || !previousKeyId.equals(keyId))) {
+        if (secret == previousSecret && (Objects.isNull(previousKeyId) || !previousKeyId.equals(keyId))) {
             return Optional.empty();
         }
         ReadPurpose purpose;
@@ -253,7 +258,7 @@ public class FileTicketService {
      * @return URL 或 null
      */
     public @Nullable String publicUrl(FileMetadata metadata) {
-        if (metadata == null || metadata.deleted() || metadata.audience() != FileAudience.PUBLIC) {
+        if (Objects.isNull(metadata) || metadata.deleted() || metadata.audience() != FileAudience.PUBLIC) {
             return null;
         }
         return properties.resolvedPublicPrefix() + "/" + metadata.fileId() + "/content";
@@ -267,11 +272,11 @@ public class FileTicketService {
      * @return 令牌
      */
     public String issueRaw(FileMetadata metadata, ReadPurpose purpose) {
-        return issueToken(metadata, purpose == null ? ReadPurpose.DOWNLOAD : purpose, false);
+        return issueToken(metadata, Objects.isNull(purpose) ? ReadPurpose.DOWNLOAD : purpose, false);
     }
 
     private String issueToken(FileMetadata metadata, ReadPurpose purpose, boolean delegated) {
-        Duration ttl = properties.getPresignedUrlTtl() == null
+        Duration ttl = Objects.isNull(properties.getPresignedUrlTtl())
                 ? Duration.ofMinutes(5) : properties.getPresignedUrlTtl();
         if (ttl.compareTo(Duration.ofHours(1)) > 0) {
             ttl = Duration.ofHours(1);
@@ -291,11 +296,11 @@ public class FileTicketService {
     }
 
     private static String urlPrefix(String urlPrefix) {
-        return (urlPrefix == null || urlPrefix.isBlank() ? DEFAULT_TICKET_PREFIX : urlPrefix);
+        return (!StringUtils.hasText(urlPrefix) ? DEFAULT_TICKET_PREFIX : urlPrefix);
     }
 
     private static String material(@Nullable String configured, boolean randomIfBlank) {
-        if ((configured != null && !configured.isBlank())) {
+        if ((StringUtils.hasText(configured))) {
             return FileConstants.PRESIGN_HMAC_SALT + ":" + configured;
         }
         if (!randomIfBlank) {
@@ -315,7 +320,7 @@ public class FileTicketService {
 
     private static Long requireTenant() {
         Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
+        if (Objects.isNull(tenantId)) {
             throw new FrameworkException(FileReason.FILE_TENANT_REQUIRED);
         }
         return tenantId;
@@ -323,12 +328,12 @@ public class FileTicketService {
 
     private static FileAccessContext currentContext() {
         Set<String> permissions = UserContext.getPermissions();
-        List<String> list = permissions == null ? List.of() : List.copyOf(permissions);
+        List<String> list = Objects.isNull(permissions) ? List.of() : List.copyOf(permissions);
         Set<String> roles = UserContext.getRoleKeys();
         boolean admin = list.contains("file:admin")
                 || list.contains("*")
                 || list.contains(UserInfo.PERMISSION_ALL)
-                || (roles != null && (roles.contains(UserInfo.ROLE_SUPER_ADMIN) || roles.contains("admin")));
+                || (Objects.nonNull(roles) && (roles.contains(UserInfo.ROLE_SUPER_ADMIN) || roles.contains("admin")));
         return new FileAccessContext(TenantContext.getTenantId(), UserContext.getUserId(), admin, null, list);
     }
 

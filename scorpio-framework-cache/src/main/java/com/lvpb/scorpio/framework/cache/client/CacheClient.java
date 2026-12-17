@@ -9,21 +9,22 @@ import java.time.Duration;
 import java.util.function.Supplier;
 
 /**
- * 缓存编程门面（24 号 Q1/Q10——受管通道 11 + KV 直通 6，共 17 方法）
+ * 缓存编程门面（受管通道 11 + KV 直通 6，共 17 方法）
  *
  * <p><b>双通道定位</b>：受管通道与注解层共享同一内核（定义注册/身份/key/store/
  * 单飞——语义零分叉），面向复杂场景业务与多视角编排（租户覆盖+全局兜底）；
  * KV 直通面向下游模块（protection nonce / websocket 路由 / 限流计数）——
- * <b>String only</b>，对象一律走受管通道（Q10 裁决）。</p>
+ * <b>String only</b>，对象一律走受管通道。</p>
  *
- * <p><b>类型语义</b>：受管读取的类型以<b>注册定义为准</b>（Q7 声明类型——valueType
+ * <p><b>类型语义</b>：受管读取的类型以<b>注册定义为准</b>（valueType
  * 注册时校验），type 参数仅作编译期泛型锚定；同 cacheName 多方法返回类型不一致
  * 会在注册期 fail-fast（同名同类型校验）。</p>
  *
  * <p><b>注册纪律</b>：受管通道的 cacheName 必须先注册（注解声明或 {@link #register}），
- * 未注册即用 fail-fast 拒绝（免疫旧平台"裸 key 直写"撞 key 事故）。</p>
+ * 未注册即用 fail-fast 拒绝。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public interface CacheClient {
 
@@ -103,7 +104,7 @@ public interface CacheClient {
      * 身份视图（后台任务无登录态时的显式身份——返回绑定身份的视图，非 ThreadLocal）。
      *
      * <p>二元重载覆盖 GLOBAL/TENANT/TENANT_USER 三档；TENANT_USER_ORG 档将因
-     * 缺 org 材料穿透（Q4-Ext——需要组织维度视角请用三元重载）。</p>
+     * 缺 org 材料穿透（需要组织维度视角请用三元重载）。</p>
      *
      * @param tenantId 租户 ID（null=无租户材料——TENANT 档将穿透）
      * @param userId   用户 ID（可 null）
@@ -112,7 +113,7 @@ public interface CacheClient {
     CacheClient withIdentity(@Nullable Long tenantId, @Nullable Long userId);
 
     /**
-     * 身份视图（含激活组织——Q4-Ext 多组织工作台场景）。
+     * 身份视图（含激活组织）。
      *
      * @param tenantId 租户 ID
      * @param userId   用户 ID
@@ -183,7 +184,7 @@ public interface CacheClient {
     void delete(String key);
 
     /**
-     * 续期（key 不存在返回 false——语义不丢失，修 forge -2 归零坑）。
+     * 续期（key 不存在返回 false）。
      *
      * @param key 裸 key
      * @param ttl 新有效期
@@ -202,9 +203,6 @@ public interface CacheClient {
     long increment(String key, Duration ttl);
 
     /*
-     * 门面便捷异常（未注册/定义冲突等受管通道误用的统一表达——FrameworkException 别名）。
-     *
-     * @author lvpb
-     * 备注：受管通道误用统一抛 FrameworkException（CacheReason）
+     * 未注册或定义冲突时，受管通道抛 FrameworkException（CacheReason）。
      */
 }

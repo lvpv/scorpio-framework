@@ -2,13 +2,13 @@ package com.lvpb.scorpio.framework.crypto.desensitize;
 
 import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
 
-
 /**
- * 手机号（前 3 后 4：138****8000）脱敏策略（23 号 Q8——内置八策略之一，注册制收集，算法对齐 forge 生产语义）。
+ * 手机号（前 3 后 4：138****8000）脱敏策略。
  *
  * <p>长度不足护栏：显式原样返回（不依赖掩码工具的越界兜底——显式优于隐式）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class PhoneDesensitizeStrategy implements DesensitizeStrategy {
 

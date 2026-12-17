@@ -6,6 +6,7 @@ import java.util.Optional;
  * Blob 台账 SPI（L1 零表；持久实现由平台 / IdP JDBC 提供）。
  *
  * @author lvpb
+ * @since 2026-12-13
  */
 public interface FileBlobStore {
 

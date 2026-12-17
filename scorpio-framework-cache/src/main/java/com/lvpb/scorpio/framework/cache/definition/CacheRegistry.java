@@ -15,24 +15,26 @@ import org.redisson.api.RedissonClient;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
+import org.springframework.util.StringUtils;
 
 /**
  * 缓存注册表枢纽（定义注册 fail-fast + 运行时句柄 + 五计数可观测）
  *
- * <p><b>注册校验</b>（Q5/Q7 fail-fast 纪律）：缓存名模式 / MULTI 强制
- * localTtl≤redisTtl / 同名十字段全等幂等·不等抛冲突（免疫旧平台"同名吞配置"
- * 类型污染与 forge"定义冲突启动炸弹"的模糊性——确定性异常码表达）。</p>
+ * <p><b>注册校验</b>：缓存名模式 / MULTI 强制
+ * localTtl≤redisTtl / 同名十字段全等幂等·不等抛冲突（确定性异常码表达）。</p>
  *
  * <p><b>运行时句柄</b>：注册即按 mode 建缓存 store（REDIS/MULTI/LOCAL 三态），
  * 句柄内联六计数 LongAdder（hits/identityPenetrations/loaderMisses/puts/evictions/
- * failures——身份穿透与正常未命中分列，Q4 可观测裁决）。</p>
+ * failures）。</p>
  *
  * <p><b>底座缺席</b>：Redisson 可空——REDIS 读恒 miss 写 no-op、MULTI 降级纯 L1
- * （fail-open 宪法——装配日志已明示，运行期不抛错）。</p>
+ * （装配日志已明示，运行期不抛错）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class CacheRegistry {
 
@@ -65,7 +67,7 @@ public class CacheRegistry {
         validateScope(definition);
         validateMultiTtl(definition);
         return runtimes.compute(definition.name(), (name, existing) -> {
-            if (existing != null) {
+            if (Objects.nonNull(existing)) {
                 if (!existing.definition().equals(definition)) {
                     throw new FrameworkException(CacheReason.CACHE_DEFINITION_CONFLICT,
                             "缓存名 " + name + " 已注册不同定义——请核对 @ScorpioCacheConfig 声明"
@@ -86,7 +88,7 @@ public class CacheRegistry {
      */
     public CacheRuntime runtime(String name) {
         CacheRuntime runtime = runtimes.get(name);
-        if (runtime == null) {
+        if (Objects.isNull(runtime)) {
             throw new FrameworkException(CacheReason.CACHE_NAME_UNREGISTERED,
                     "缓存名 " + name + " 未注册——请先以 @ScorpioCacheConfig 声明或 CacheClient.register()", null);
         }
@@ -111,7 +113,7 @@ public class CacheRegistry {
     }
 
     private void validateName(CacheDefinition definition) {
-        if ((definition.name() == null || definition.name().isBlank())
+        if ((!StringUtils.hasText(definition.name()))
                 || !CacheConstants.CACHE_NAME_PATTERN.matcher(definition.name()).matches()) {
             throw new FrameworkException(CacheReason.CACHE_CONFIG_INVALID,
                     "缓存名 " + definition.name() + " 不合法（须 [a-zA-Z0-9] 开头 2~128 位）", null);
@@ -121,7 +123,7 @@ public class CacheRegistry {
     private void validateMultiTtl(CacheDefinition definition) {
         if (definition.mode() == CacheMode.MULTI
                 && definition.localTtl().compareTo(definition.redisTtl()) > 0) {
-            // 最坏陈旧窗口上界=localTtl——上界失控即启动拒绝（24 号 Q3 防线三）
+            // 最坏陈旧窗口上界=localTtl——上界失控即启动拒绝
             throw new FrameworkException(CacheReason.CACHE_CONFIG_INVALID,
                     "MULTI 缓存 " + definition.name() + " localTtl(" + definition.localTtl()
                             + ") 不得超过 redisTtl(" + definition.redisTtl() + ")", null);
@@ -185,7 +187,7 @@ public class CacheRegistry {
         }
 
         /**
-         * 身份穿透计数（缺身份不缓存——与正常 miss 分列，Q4 可观测）。
+         * 身份穿透计数（缺身份不缓存）。
          */
         public void recordIdentityPenetration() {
             identityPenetrations.increment();

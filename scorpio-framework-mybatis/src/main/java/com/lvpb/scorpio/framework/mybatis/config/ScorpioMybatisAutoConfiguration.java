@@ -11,6 +11,7 @@ import com.lvpb.scorpio.framework.mybatis.interceptor.CountOnePaginationInnerInt
 import com.lvpb.scorpio.framework.mybatis.interceptor.EncryptedFieldRegistry;
 import com.lvpb.scorpio.framework.mybatis.interceptor.FieldCryptoInterceptor;
 import com.lvpb.scorpio.framework.mybatis.interceptor.LogicDeleteAuditInnerInterceptor;
+import java.util.Objects;
 import javax.sql.DataSource;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -23,9 +24,14 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 
 /**
- * MyBatis-Plus 拦截器与审计字段自动装配。
+ * MyBatis-Plus 审计填充与拦截器装配。
+ *
+ * <p>拦截器顺序：租户行、数据权限、分页、逻辑删除审计、乐观锁。对应 Bean 不存在则跳过。
+ * 业务若自行提供 {@code MybatisPlusInterceptor}，须保证行级改写在分页之前。
+ * 声明了 {@code @EncryptedField} 但没有 {@link TextEncryptor} 时拒绝启动。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 @AutoConfiguration
@@ -48,7 +54,7 @@ public class ScorpioMybatisAutoConfiguration implements SmartInitializingSinglet
     }
 
     /**
-     * 审计填充器（让位策略：业务自定义 MetaObjectHandler 时静默退位，Q-M05）。
+     * 审计填充器。业务自己提供 MetaObjectHandler 时本实现让位。
      *
      * @return 审计填充器
      */
@@ -59,8 +65,7 @@ public class ScorpioMybatisAutoConfiguration implements SmartInitializingSinglet
     }
 
     /**
-     * 拦截器编排（顺序即契约，见类 Javadoc；业务完全接管时让位——但须自行保证
-     * "行级改写先于分页"的顺序，建议做法是继承本方法调 super 风格重排而非从零装配）。
+     * 组装拦截器。业务已有 {@code MybatisPlusInterceptor} 时不注册。顺序见类说明。
      *
      * @return 拦截器编排器
      */
@@ -70,12 +75,8 @@ public class ScorpioMybatisAutoConfiguration implements SmartInitializingSinglet
             org.springframework.beans.factory.ObjectProvider<com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor> tenantInterceptorProvider,
             org.springframework.beans.factory.ObjectProvider<com.baomidou.mybatisplus.extension.plugins.inner.DataPermissionInterceptor> dataPermissionInterceptorProvider) {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
-        // ① 租户行级改写（F3-tenant 收集模式：Bean 在场即插入，行级先于分页——16 号 Q-T04④；
-        //    ObjectProvider 安全收集——仅引 mybatis 无 tenant 时零干预）
+        // 租户、数据权限的 Bean 不存在则跳过，且必须排在分页之前。
         tenantInterceptorProvider.ifAvailable(interceptor::addInnerInterceptor);
-        // ② F4-dataPermission 收集位（19 号 Q7 裁决序：tenant → datapermission → 分页；
-        //    仅引 mybatis 无 datapermission 时零干预——预留位兑现：AND 追加逻辑等价、
-        //    无 tenant 部署链自动变短且 datapermission 独立运转）
         dataPermissionInterceptorProvider.ifAvailable(interceptor::addInnerInterceptor);
         interceptor.addInnerInterceptor(new CountOnePaginationInnerInterceptor());
         interceptor.addInnerInterceptor(new LogicDeleteAuditInnerInterceptor());
@@ -83,10 +84,8 @@ public class ScorpioMybatisAutoConfiguration implements SmartInitializingSinglet
         return interceptor;
     }
 
-    // ==================== 字段加密（23 号 Q3 裁决 A——依赖仅指 core，与 crypto 互不相识） ====================
-
     /**
-     * 加密字段注册表（拦截缓存 + 迁移枚举源——启动期 seed 后全量可见）。
+     * 加密字段注册表。启动预热后可枚举已声明的加密列。
      *
      * @return 注册表
      */
@@ -97,13 +96,11 @@ public class ScorpioMybatisAutoConfiguration implements SmartInitializingSinglet
     }
 
     /**
-     * 字段加密拦截器（ParameterHandler 写加密 + ResultSetHandler 读解密）。
-     * <b>在此处解析 Provider 而非 @ConditionalOnBean</b>——Bean 方法体求值时全部
-     * Bean 定义已注册，免自动装配顺序陷阱；无实现时 encryptor=null 透传零干预
-     * （有字段无实现的组合由启动断言 S-Fail 拒绝）。
+     * 字段加密拦截器：写入加密，读出解密。在方法体内取 {@link TextEncryptor}，避免装配顺序导致漏检。
+     * 没有实现时原样放行；已声明加密字段却没有实现时，启动阶段拒绝。
      *
      * @param registry          注册表
-     * @param encryptorProvider 加密器 Provider（多个实现时 getIfAvailable 启动即炸——确定性红线）
+     * @param encryptorProvider 加密器；多个实现时启动失败
      * @return 拦截器
      */
     @Bean
@@ -114,7 +111,7 @@ public class ScorpioMybatisAutoConfiguration implements SmartInitializingSinglet
     }
 
     /**
-     * 单例就绪后、流量前：数据源 fail-fast + 字段加密 seed/S-Fail 断言 + 启动自知日志。
+     * 单例就绪后检查数据源，并预热加密字段。没有数据源，或有加密字段却没有加密器时，拒绝启动。
      */
     @Override
     public void afterSingletonsInstantiated() {
@@ -127,22 +124,20 @@ public class ScorpioMybatisAutoConfiguration implements SmartInitializingSinglet
     }
 
     /**
-     * 字段加密 seed + S-Fail 断言：注册表从 MyBatis Configuration 预热全量实体后，
-     * "有加密字段但无 core.TextEncryptor 实现"即拒启动（防注解在而加密不在的
-     * 静默裸奔——23 号 Q3 红线）。
+     * 预热加密字段。有加密字段但没有 {@link TextEncryptor} 时拒绝启动。
      *
-     * @return 自知日志描述（无字段/在场列数状态）
+     * @return 启动日志中的加密状态描述
      */
     private String seedAndAssertFieldCrypto() {
         EncryptedFieldRegistry registry = applicationContext.getBean(EncryptedFieldRegistry.class);
         org.apache.ibatis.session.SqlSessionFactory sessionFactory = applicationContext
                 .getBeanProvider(org.apache.ibatis.session.SqlSessionFactory.class)
                 .getIfAvailable();
-        if (sessionFactory != null) {
+        if (Objects.nonNull(sessionFactory)) {
             registry.seedFrom(sessionFactory.getConfiguration());
         }
         TextEncryptor encryptor = applicationContext.getBeanProvider(TextEncryptor.class).getIfAvailable();
-        if (registry.hasAnyEncryptedFields() && encryptor == null) {
+        if (registry.hasAnyEncryptedFields() && Objects.isNull(encryptor)) {
             throw new FrameworkException(MybatisReason.ENCRYPTOR_REQUIRED);
         }
         int columns = registry.allEncryptedFields().size();

@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * 任务/日志主键。避免 hutool Snowflake 在受限环境解析本机地址失败。
  *
  * @author lvpb
+ * @since 2026-12-14
  */
 public final class JobIds {
 

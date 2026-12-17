@@ -10,12 +10,15 @@ import com.lvpb.scorpio.framework.websocket.session.RealtimeSessionRegistry;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import org.springframework.util.StringUtils;
 
 /**
  * 本地路由器。只投本节点会话。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class LocalRealtimeRouter implements RealtimeRouter {
 
@@ -31,11 +34,19 @@ public class LocalRealtimeRouter implements RealtimeRouter {
         this.metrics = metrics;
     }
 
+    /**
+     * 路由To会话。
+     *
+     * @param tenantId 租户标识
+     * @param userId 用户标识
+     * @param sessionId 会话标识
+     * @param frame 帧
+     */
     @Override
     public void routeToSession(Long tenantId, Long userId, String sessionId, RealtimeFrame frame) {
-        if (sessionId != null) {
+        if (Objects.nonNull(sessionId)) {
             RealtimeSession session = registry.findBySessionId(sessionId);
-            if (session == null || !session.isActive()) {
+            if (Objects.isNull(session) || !session.isActive()) {
                 metrics.undelivered();
                 return;
             }
@@ -54,6 +65,12 @@ public class LocalRealtimeRouter implements RealtimeRouter {
         }
     }
 
+    /**
+     * 路由To通道。
+     *
+     * @param channelKey 通道键
+     * @param frame 帧
+     */
     @Override
     public void routeToChannel(String channelKey, RealtimeFrame frame) {
         Collection<RealtimeSession> sessions = registry.findByChannel(channelKey);
@@ -64,11 +81,23 @@ public class LocalRealtimeRouter implements RealtimeRouter {
         }
     }
 
+    /**
+     * kick。
+     *
+     * @param tenantId 租户标识
+     * @param userId 用户标识
+     * @param reason 原因
+     */
     @Override
     public void kick(Long tenantId, Long userId, String reason) {
         closeLocal(tenantId, userId, reason);
     }
 
+    /**
+     * 返回模式。
+     *
+     * @return 文本
+     */
     @Override
     public String mode() {
         return "local";
@@ -82,7 +111,7 @@ public class LocalRealtimeRouter implements RealtimeRouter {
         if (sessions.isEmpty()) {
             return;
         }
-        String why = reason == null || reason.isBlank() ? "kicked" : reason;
+        String why = !StringUtils.hasText(reason) ? "kicked" : reason;
         RealtimeFrame frame = RealtimeFrame.message(
                 WebsocketConstants.TYPE_AUTH_KICKOUT,
                 ChannelKey.user(tenantId, userId).raw(),

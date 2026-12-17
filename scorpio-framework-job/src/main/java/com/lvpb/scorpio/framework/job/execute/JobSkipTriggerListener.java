@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
  * SKIP_IF_RUNNING：同 JobKey 正在跑则 veto，不排队、不依赖 Redis 锁。
  *
  * @author lvpb
+ * @since 2026-12-14
  */
 @Slf4j
 public class JobSkipTriggerListener implements TriggerListener {
@@ -30,27 +31,57 @@ public class JobSkipTriggerListener implements TriggerListener {
         this.applicationContext = applicationContext;
     }
 
+    /**
+     * 返回读取名称。
+     *
+     * @return 文本
+     */
     @Override
     public String getName() {
         return "scorpio-job-skip";
     }
 
+    /**
+     * 触发Fired。
+     *
+     * @param trigger 触发
+     * @param context 上下文
+     */
     @Override
     public void triggerFired(Trigger trigger, JobExecutionContext context) {
         // no-op
     }
 
+    /**
+     * 触发Misfired。
+     *
+     * @param trigger 触发
+     */
     @Override
     public void triggerMisfired(Trigger trigger) {
         // no-op
     }
 
+    /**
+     * 触发完成。
+     *
+     * @param trigger 触发
+     * @param context 上下文
+     * @param triggerInstructionCode 触发Instruction编码
+     */
     @Override
     public void triggerComplete(Trigger trigger, JobExecutionContext context,
                                 Trigger.CompletedExecutionInstruction triggerInstructionCode) {
         // no-op
     }
 
+    /**
+     * 是否否决这次任务执行。
+     *
+     * @param trigger 触发
+     * @param context 上下文
+     * @return 是否满足
+     */
     @Override
     public boolean vetoJobExecution(Trigger trigger, JobExecutionContext context) {
         String policy = context.getMergedJobDataMap().getString("concurrentPolicy");

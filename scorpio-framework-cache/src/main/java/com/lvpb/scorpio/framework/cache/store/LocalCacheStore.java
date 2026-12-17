@@ -5,19 +5,20 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Expiry;
 import com.lvpb.scorpio.framework.cache.definition.CacheDefinition;
 import org.jspecify.annotations.Nullable;
-
+import java.util.Objects;
 
 /**
- * 纯进程内 L1 存储（Caffeine 逐条目 Expiry——24 号 Q3 LOCAL 模式）
+ * 纯进程内 L1 存储（Caffeine 逐条目 Expiry）
  *
  * <p><b>逐条目 TTL</b>：自定义 Expiry 读信封 localTtlNanos——空值信封短 TTL 与
- * 普通值长 TTL 共存一个结构（forge LocalCacheHandle 同款）；<b>读不续命</b>
+ * 普通值长 TTL 共存一个结构；<b>读不续命</b>
  * （expireAfterRead 返回永续——L1 语义为固定窗口非滑动窗口）。</p>
  *
  * <p><b>空值占位</b>：Caffeine 不容 null 值——cacheNull 场景 nullValue=true 信封
  * 对象占位，读出还原 null 语义（hit(null)，CacheLookup 分界）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class LocalCacheStore implements CacheStore {
 
@@ -46,7 +47,7 @@ public class LocalCacheStore implements CacheStore {
     @Override
     public CacheLookup get(String key) {
         CacheEntry<Object> entry = localCache.getIfPresent(key);
-        if (entry == null) {
+        if (Objects.isNull(entry)) {
             return CacheLookup.miss();
         }
         return CacheLookup.hit(entry.nullValue() ? null : entry.value());
@@ -67,7 +68,7 @@ public class LocalCacheStore implements CacheStore {
     }
 
     /**
-     * 条件回填（P1-22：L2 读回填 L1 防覆盖并发写——已有值不覆盖）。
+     * 条件回填。L2 命中写入 L1 时不覆盖已有值。
      *
      * @param key       逻辑 key
      * @param value     值
@@ -115,21 +116,47 @@ public class LocalCacheStore implements CacheStore {
      */
     private static final class EntryTtlExpiry implements Expiry<String, CacheEntry<Object>> {
 
+        /**
+         * 新建条目后的剩余存活时间，取信封上的 TTL。
+         *
+         * @param key 键
+         * @param entry 信封
+         * @param currentTime 当前时间，纳秒
+         * @return 剩余纳秒
+         */
         @Override
         public long expireAfterCreate(String key, CacheEntry<Object> entry, long currentTime) {
             return entry.localTtlNanos();
         }
 
+        /**
+         * 更新后仍取信封上的 TTL，读取不续期。
+         *
+         * @param key 键
+         * @param entry 信封
+         * @param currentTime 当前时间，纳秒
+         * @param currentDuration 当前剩余时间
+         * @return 剩余纳秒
+         */
         @Override
         public long expireAfterUpdate(String key, CacheEntry<Object> entry,
                                       long currentTime, long currentDuration) {
             return entry.localTtlNanos();
         }
 
+        /**
+         * 读取不续期。
+         *
+         * @param key 键
+         * @param entry 信封
+         * @param currentTime 当前时间，纳秒
+         * @param currentDuration 当前剩余时间
+         * @return 当前剩余纳秒
+         */
         @Override
         public long expireAfterRead(String key, CacheEntry<Object> entry,
                                     long currentTime, long currentDuration) {
-            // 读不续命（L1 固定窗口语义——forge 同款）
+            // 读不续命（L1 固定窗口语义）
             return currentDuration;
         }
     }

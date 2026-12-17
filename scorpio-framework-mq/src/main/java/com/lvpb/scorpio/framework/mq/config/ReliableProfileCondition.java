@@ -8,6 +8,7 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
  * {@code scorpio.mq.profile=reliable}。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 class ReliableProfileCondition implements Condition {
 

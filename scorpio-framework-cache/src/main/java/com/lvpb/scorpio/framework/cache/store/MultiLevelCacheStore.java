@@ -8,23 +8,25 @@ import org.redisson.api.RTopic;
 import org.redisson.api.RedissonClient;
 import org.redisson.api.listener.StatusListener;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
- * 双级存储 MULTI（24 号 Q3——L1 Caffeine + L2 RMapCache + RTopic 失效广播三防线）
+ * 双级存储 MULTI（L1 Caffeine + L2 RMapCache + RTopic 失效广播三防线）
  *
  * <p><b>读写路径</b>：读 L1 命中直返（0 网络）→ L2 命中回填 L1 → 双 miss；
  * 写 L2 先行 → L1 → 发布失效（write-invalidate——他实例旧 L1 清除）。</p>
  *
- * <p><b>三防线</b>（缺一不可——forge 生产实证）：① sourceId 自过滤（自己的失效
+ * <p><b>三防线</b>（缺一不可）：① sourceId 自过滤（自己的失效
  * 已本地处理）；② 重连清空 L1（RTopic 订阅期断线重连瞬间清本地——兜住断线窗口
  * 丢消息，StatusListener.onSubscribe）；③ localTtl≤redisTtl 上界（注册期校验
  * fail-fast——最坏陈旧窗口=localTtl）。</p>
  *
  * <p><b>底座缺席降级</b>：RedissonClient null → L2 no-op、无广播——退化为纯 L1
- * 形态（本地继续干活，fail-open 宪法）。</p>
+ * 形态。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class MultiLevelCacheStore implements CacheStore {
 
@@ -42,6 +44,7 @@ public class MultiLevelCacheStore implements CacheStore {
      * @param channel    广播通道名（{物理前缀}:invalidations——per-cache 通道）
      * @param mapName    L2 结构名
      * @param codec      参数化信封 codec（L2 用）
+     * @param messageMapper 失效消息的 JSON 映射
      * @param definition 缓存定义
      */
     public MultiLevelCacheStore(@Nullable RedissonClient redisson, String channel,
@@ -51,11 +54,9 @@ public class MultiLevelCacheStore implements CacheStore {
         this.l1 = new LocalCacheStore(definition);
         this.l2 = new RedisCacheStore(redisson, mapName, codec, definition);
         this.sourceId = UUID.randomUUID().toString();
-        if (redisson != null) {
-            // 消息通道独立 codec：消息类型编译期固定，CacheMessageCodec 直按消息类型编解码
-            //（批 7 集测实证：TypedCacheCodec 的参数化信封 schema 不适配消息形态——
-            //  消息字段会被信封 schema 吞掉致广播失效；官方 Jackson3Codec implements
-            //  JsonCodec 非 Codec 接口不能进 getTopic）
+        if (Objects.nonNull(redisson)) {
+            // 失效消息单独编码。信封 schema 会吞掉消息字段，导致广播失效。
+            // Jackson3Codec 实现的是 JsonCodec，不能传给 getTopic。
             RTopic createdTopic = null;
             Integer messageListener = null;
             Integer statusListener = null;
@@ -66,7 +67,7 @@ public class MultiLevelCacheStore implements CacheStore {
                 messageListener = createdTopic.addListener(CacheInvalidationMessage.class,
                         (channelName, message) -> {
                             if (!sourceId.equals(message.sourceId())) {
-                                if (message.key() == null) {
+                                if (Objects.isNull(message.key())) {
                                     l1.clear();
                                 } else {
                                     l1.evict(message.key());
@@ -75,18 +76,28 @@ public class MultiLevelCacheStore implements CacheStore {
                         });
                 // 防线②：订阅期重连清空 L1（断线窗口丢消息的兜底）
                 statusListener = createdTopic.addListener(new StatusListener() {
+                    /**
+                     * 订阅或重连成功后清空本地缓存，避免断线期间漏掉失效消息。
+                     *
+                     * @param subscribedChannel 通道名
+                     */
                     @Override
                     public void onSubscribe(String subscribedChannel) {
                         l1.clear();
                     }
 
+                    /**
+                     * 退订回调。不改变本地缓存。
+                     *
+                     * @param unsubscribedChannel 通道名
+                     */
                     @Override
                     public void onUnsubscribe(String unsubscribedChannel) {
                         // 生命周期末态无需处理
                     }
                 });
             } catch (Exception e) {
-                // 订阅失败降级（批 8 评审 fail-open）：无广播仍可 L1/L2 工作——
+                // 订阅失败降级：无广播仍可 L1/L2 工作——
                 // 最坏他实例陈旧至 localTtl（TTL 上界防线兜底），不炸定义注册/业务调用
                 messageListener = null;
                 statusListener = null;
@@ -116,10 +127,8 @@ public class MultiLevelCacheStore implements CacheStore {
         CacheLookup remote = l2.get(key);
         if (remote.hit()) {
             // 回填 L1（信封 TTL 按定义——null 值用 nullTtl 占位）。
-            // P1-22 修复：putIfAbsent 条件回填——此前无条件 put 会用 L2 读到的
-            // 旧值覆盖并发 put 刚写入 L1 的新值（publish 自过滤不失效本实例），
-            // 本实例此后持续读旧值直至 localTtl 过期
-            l1.putIfAbsent(key, remote.value(), remote.value() == null);
+            // 条件回填 L1，避免用较旧的 L2 值覆盖本实例刚写入的值。
+            l1.putIfAbsent(key, remote.value(), Objects.isNull(remote.value()));
         }
         return remote;
     }
@@ -165,13 +174,13 @@ public class MultiLevelCacheStore implements CacheStore {
      */
     @Override
     public void close() {
-        // 退订（批 8 评审——forge 坑 15"监听器不反注册"免疫：先移除监听再释放）
-        if (topic != null) {
+        // 退订
+        if (Objects.nonNull(topic)) {
             try {
-                if (messageListenerId != null) {
+                if (Objects.nonNull(messageListenerId)) {
                     topic.removeListener(messageListenerId);
                 }
-                if (statusListenerId != null) {
+                if (Objects.nonNull(statusListenerId)) {
                     topic.removeListener(statusListenerId);
                 }
             } catch (Exception e) {
@@ -183,7 +192,7 @@ public class MultiLevelCacheStore implements CacheStore {
     }
 
     private void publish(CacheInvalidationMessage message) {
-        if (topic == null) {
+        if (Objects.isNull(topic)) {
             return;
         }
         try {

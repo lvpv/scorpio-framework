@@ -18,6 +18,7 @@ import org.redisson.client.codec.StringCodec;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -25,7 +26,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Redis Stream 投递通道（追加裁决——任意实例消费者拉取，消费者与认领者分离）
+ * Redis Stream 投递通道（任意实例消费者拉取，消费者与认领者分离）
  *
  * <p>XADD 成功不算 Outbox DELIVERED。监听器异常不 XACK，消息留在 PEL。
  * 未知类型或反序列化失败写入 {@code {stream}:dead} 后再 XACK 原消息，避免 PEL 被毒消息堵住。</p>
@@ -36,6 +37,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 实例部署（如转码 worker），控制端认领的事件要流转过去。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class RedisStreamTransport implements EventTransport, AutoCloseable {
@@ -71,12 +73,8 @@ public class RedisStreamTransport implements EventTransport, AutoCloseable {
             // 直接 ERR requires the key to exist，本批全量回归实测暴露）
             stream().createGroup(StreamCreateGroupArgs.name(MqConstants.STREAM_GROUP).makeStream());
         } catch (RedisException e) {
-            // 41 号遗留⑥（三A-P2）：createGroup 吞异常——原 catch(Exception) 把
-            // 连接失败等真实故障也当"组已存在"静默忽略，随后消费循环对不存在的
-            // 组空转。只吞 BUSYGROUP（幂等初始化语义——Redisson 4.8 实测 XGROUP
-            // 冲突抛 RedisException 带 BUSYGROUP 消息前缀，非 RedisBusyException
-            // 类型），其余异常如实抛出（装配失败快暴露优于消费静默失联）。
-            if (e.getMessage() == null || !e.getMessage().startsWith("BUSYGROUP")) {
+            // 只忽略消费组已存在（消息以 BUSYGROUP 开头）。连接失败等其它异常继续抛出。
+            if (Objects.isNull(e.getMessage()) || !e.getMessage().startsWith("BUSYGROUP")) {
                 throw e;
             }
             log.info("[scorpio][mq] Stream 消费组已存在（幂等初始化）");
@@ -98,12 +96,17 @@ public class RedisStreamTransport implements EventTransport, AutoCloseable {
     @Override
     public void deliver(DomainEvent event) {
         EventPayloadCodec.requireEventType(event);
-        // trimNonStrict 上限：消费组已 ACK 的旧消息裁剪防通道无界增长（批 8 自评审——
+        // trimNonStrict 上限：消费组已 ACK 的旧消息裁剪防通道无界增长（自
         // 原实现只 ACK 不裁剪，长期运行 Stream 膨胀）
         stream().add(StreamAddArgs.entry(ENTRY_KEY, EventPayloadCodec.serialize(event))
                 .trimNonStrict().maxLen(streamMaxLen).noLimit());
     }
 
+    /**
+     * 投递方法返回时，Outbox 是否已经完成。
+     *
+     * @return 是否满足
+     */
     @Override
     public boolean completesOutboxOnReturn() {
         return false;
@@ -122,7 +125,7 @@ public class RedisStreamTransport implements EventTransport, AutoCloseable {
                 Map<StreamMessageId, Map<String, String>> messages = stream().readGroup(
                         MqConstants.STREAM_GROUP, consumerName,
                         StreamReadGroupArgs.neverDelivered());
-                if ((messages == null || messages.isEmpty())) {
+                if ((Objects.isNull(messages) || messages.isEmpty())) {
                     TimeUnit.MILLISECONDS.sleep(500);
                     continue;
                 }
@@ -166,12 +169,12 @@ public class RedisStreamTransport implements EventTransport, AutoCloseable {
     }
 
     private DomainEvent readEvent(@Nullable String payload) {
-        if (payload == null) {
+        if (Objects.isNull(payload)) {
             throw new IllegalStateException("空载荷");
         }
         String eventType = EventPayloadCodec.extractEventType(payload);
         Class<? extends DomainEvent> type = registry.resolve(eventType);
-        if (type == null) {
+        if (Objects.isNull(type)) {
             throw new IllegalStateException("未知事件类型: " + eventType);
         }
         try {
@@ -184,7 +187,7 @@ public class RedisStreamTransport implements EventTransport, AutoCloseable {
     }
 
     private void deadLetter(@Nullable String payload) {
-        String body = payload == null ? "" : payload;
+        String body = Objects.isNull(payload) ? "" : payload;
         redisson.<String, String>getStream(MqConstants.STREAM_DEAD_CHANNEL, StringCodec.INSTANCE)
                 .add(StreamAddArgs.entry(ENTRY_KEY, body).trimNonStrict().maxLen(streamMaxLen).noLimit());
     }
@@ -203,7 +206,7 @@ public class RedisStreamTransport implements EventTransport, AutoCloseable {
     @Override
     public void close() {
         running.set(false);
-        if (consumerLoop != null) {
+        if (Objects.nonNull(consumerLoop)) {
             consumerLoop.shutdownNow();
         }
     }

@@ -1,9 +1,10 @@
 package com.lvpb.scorpio.framework.protection.idempotent;
 
 /**
- * 幂等策略（25 号 Q3——三档拦截姿态）
+ * 幂等策略（三档拦截姿态）
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public enum IdempotentStrategy {
 

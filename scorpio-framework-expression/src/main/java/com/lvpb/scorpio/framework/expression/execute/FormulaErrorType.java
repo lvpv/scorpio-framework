@@ -1,9 +1,10 @@
 package com.lvpb.scorpio.framework.expression.execute;
 
 /**
- * 公式错误类型（35 号 Q6 裁决五枚举——用户确认命名）。
+ * 公式错误类型（用户确认命名）。
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public enum FormulaErrorType {
 

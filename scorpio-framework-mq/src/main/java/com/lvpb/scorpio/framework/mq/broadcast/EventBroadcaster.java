@@ -3,7 +3,7 @@ package com.lvpb.scorpio.framework.mq.broadcast;
 import com.lvpb.scorpio.framework.core.event.DomainEvent;
 
 /**
- * 事件广播器（27 号 Q6——RTopic 实现，Redis 缺席自动降级本地一发）
+ * 事件广播器（RTopic 实现，Redis 缺席自动降级本地一发）
  *
  * <p>事件 JSON 按 {@code scorpio:mq:broadcast:{eventType}} 发布。
  * 发布失败必须抛出，由 EventBus 本机补发恰好一次。本接口不自己再发本地事件。</p>
@@ -12,6 +12,7 @@ import com.lvpb.scorpio.framework.core.event.DomainEvent;
  * Bean 覆盖换通道实现。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @FunctionalInterface
 public interface EventBroadcaster {

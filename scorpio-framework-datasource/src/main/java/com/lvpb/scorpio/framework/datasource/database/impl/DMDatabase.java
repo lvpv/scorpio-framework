@@ -7,7 +7,7 @@ import com.lvpb.scorpio.framework.datasource.database.AbstractDatabase;
  * 达梦（DM）数据库实现
  *
  * @author lvpb
- * @date 2026-09-08
+ * @since 2026-09-08
  */
 public class DMDatabase extends AbstractDatabase {
 
@@ -20,32 +20,77 @@ public class DMDatabase extends AbstractDatabase {
     /** 默认驱动 */
     private static final String DEFAULT_DRIVER = "dm.jdbc.driver.DmDriver";
 
+    /**
+     * 返回数据库类型。
+     *
+     * {@inheritDoc}
+     *
+     * @return 结果
+     */
     @Override
     public DbType getDbType() {
         return DbType.DM;
     }
 
+    /**
+     * 返回默认 JDBC 驱动类名。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String getDefaultDriver() {
         return DEFAULT_DRIVER;
     }
 
+    /**
+     * 返回默认端口。
+     *
+     * {@inheritDoc}
+     *
+     * @return 数值
+     */
     @Override
     public int getDefaultPort() {
         return DEFAULT_PORT;
     }
 
+    /**
+     * 按主机、端口和库名拼接 JDBC URL。
+     *
+     * {@inheritDoc}
+     *
+     * @param host 主机
+     * @param port 端口
+     * @param dbName 库名称
+     * @return 文本
+     */
     @Override
     public String getConnUrl(String host, int port, String dbName) {
         int actualPort = port == 0 ? DEFAULT_PORT : port;
         return "jdbc:dm://" + host + ":" + actualPort + "/" + dbName;
     }
 
+    /**
+     * 返回检测连接是否可用的 SQL。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String getValidationQuery() {
         return "SELECT 1";
     }
 
+    /**
+     * 返回查询表清单的 SQL。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String getTablesSql() {
         // 达梦兼容 Oracle 的 ALL_TABLES 视图
@@ -58,6 +103,14 @@ public class DMDatabase extends AbstractDatabase {
                 + "ORDER BY t.TABLE_NAME";
     }
 
+    /**
+     * 返回查询表字段的 SQL。
+     *
+     * {@inheritDoc}
+     *
+     * @param tableName 表名称
+     * @return 文本
+     */
     @Override
     public String getFieldsSql(String tableName) {
         return "SELECT COLUMN_NAME AS fieldName, DATA_TYPE AS dataType, "
@@ -72,16 +125,39 @@ public class DMDatabase extends AbstractDatabase {
                 + "ORDER BY COLUMN_ID";
     }
 
+    /**
+     * 返回本方言识别的 JDBC URL 前缀。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String getUrlPrefix() {
         return URL_PREFIX;
     }
 
+    /**
+     * 返回创建数据库的 SQL。
+     *
+     * {@inheritDoc}
+     *
+     * @param databaseName 数据库名称
+     * @return 文本
+     */
     @Override
     public String createDatabaseSql(String databaseName) {
         return "CREATE SCHEMA \"" + databaseName + "\"";
     }
 
+    /**
+     * 返回删除数据库的 SQL。
+     *
+     * {@inheritDoc}
+     *
+     * @param databaseName 数据库名称
+     * @return 文本
+     */
     @Override
     public String dropDatabaseSql(String databaseName) {
         return "DROP SCHEMA \"" + databaseName + "\" CASCADE";

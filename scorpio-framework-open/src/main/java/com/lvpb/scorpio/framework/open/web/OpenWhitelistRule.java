@@ -8,6 +8,7 @@ package com.lvpb.scorpio.framework.open.web;
  * @param method  HTTP 方法或 *
  * @param pattern Spring / PathPattern 路径
  * @author lvpb
+ * @since 2026-12-16
  */
 public record OpenWhitelistRule(String method, String pattern) {
 }

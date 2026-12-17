@@ -3,17 +3,18 @@ package com.lvpb.scorpio.framework.cache.store;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 缓存存储通道接口（24 号 Q3——三实现统一契约）
+ * 缓存存储通道接口（三实现统一契约）
  *
  * <p>实现方：{@link RedisCacheStore}（纯 L2）/ {@link LocalCacheStore}（纯 L1）/
  * {@link MultiLevelCacheStore}（双级+广播）。读写全部经信封 {@link CacheEntry}，
  * TTL 按 {@code CacheDefinition} 内聚计算（put 不传 TTL——定义单源纪律）。</p>
  *
- * <p><b>损坏自愈</b>（Q7）：get 遇 Jackson 反序列化异常（类型演进不兼容）→
+ * <p><b>损坏自愈</b>：get 遇 Jackson 反序列化异常（类型演进不兼容）→
  * 删除损坏条目 + 返回 miss（调用方走 loader 重建）；连接类异常上抛由切面按
  * fail-open 处理（不自愈误删——损坏与失联语义分界）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public interface CacheStore {
 

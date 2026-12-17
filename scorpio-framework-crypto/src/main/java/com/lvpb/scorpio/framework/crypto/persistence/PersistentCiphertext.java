@@ -7,20 +7,20 @@ import com.lvpb.scorpio.framework.crypto.enums.SymmetricAlgorithm;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 持久化密文格式解析（FPC1——23 号 Q4 裁决 B）
+ * 持久化密文格式解析（FPC1）
  *
  * <p><b>FPC1 格式</b>：{@code FPC1:{ALGO}:{keyId}:{payload}}（冒号四段——
  * payload 为 Base64(iv ‖ cipher)，与算法层密文形态一致）。</p>
  *
  * <p><b>分类语义</b>（inspect 按当前密钥 keyId 对照）：</p>
  * <ul>
- *   <li>{@link Format#EMPTY} —— 空值（DB 空列，原样保留）</li>
- *   <li>{@link Format#LEGACY} —— 非 FPC1 前缀值：须先 reencrypt 迁移，热路径不可读</li>
- *   <li>{@link Format#ACTIVE} —— keyId 与当前密钥一致的版本化密文</li>
- *   <li>{@link Format#STALE_KEY} —— 格式合法但 keyId 非当前（轮换后未迁移的行）</li>
- *   <li>{@link Format#UNKNOWN} —— 格式非法（段数/算法/keyId/载荷校验不过）</li>
- * </ul>
+ * <li>{@link Format#EMPTY} —— 空值（DB 空列，原样保留）</li>
+ * <li>{@link Format#LEGACY} —— 非 FPC1 前缀值：须先 reencrypt 迁移，热路径不可读</li>
+ * <li>{@link Format#ACTIVE} —— keyId 与当前密钥一致的版本化密文</li>
+ * <li>{@link Format#STALE_KEY} —— 格式合法但 keyId 非当前（轮换后未迁移的行）</li>
+ * <li>{@link Format#UNKNOWN} —— 格式非法（段数/算法/keyId/载荷校验不过）</li>
  *
+ * </ul>
  * <p>不可变解析结果，线程安全。</p>
  *
  * @param format       分类
@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
  * @param payload      密文载荷（LEGACY 值即原值；其余为第四段）
  * @param failureReason UNKNOWN 的失败原因（其余 null）
  * @author lvpb
+ * @since 2026-11-27
  */
 public record PersistentCiphertext(
         Format format,

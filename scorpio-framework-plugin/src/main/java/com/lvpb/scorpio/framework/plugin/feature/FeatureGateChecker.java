@@ -3,9 +3,13 @@ package com.lvpb.scorpio.framework.plugin.feature;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.plugin.exception.PluginReason;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.util.StringUtils;
 
 /**
  * Job / MQ 调用的无状态判定。空白功能码表示没有声明，直接放行。
+ *
+ * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public final class FeatureGateChecker {
@@ -20,7 +24,7 @@ public final class FeatureGateChecker {
      * @return false 表示不要注册
      */
     public static boolean shouldRegister(FeatureGate featureGate, String featureCode, String targetName) {
-        if (featureCode == null || featureCode.isBlank()) {
+        if (!StringUtils.hasText(featureCode)) {
             return true;
         }
         if (featureGate.isEnabled(featureCode)) {
@@ -36,7 +40,7 @@ public final class FeatureGateChecker {
      * @param targetName  任务名
      */
     public static void checkBeforeExecute(FeatureGate featureGate, String featureCode, String targetName) {
-        if (featureCode == null || featureCode.isBlank()) {
+        if (!StringUtils.hasText(featureCode)) {
             return;
         }
         if (!featureGate.isEnabled(featureCode)) {

@@ -17,11 +17,13 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import java.time.Duration;
+import java.util.Objects;
 
 /**
  * Redisson 在类路径上时提供 Redis 路由工厂。类不存在时本配置不会被加载。
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 @AutoConfiguration
 @ConditionalOnClass(name = "org.redisson.api.RedissonClient")
@@ -38,7 +40,7 @@ public class RedisRealtimeRouterConfiguration {
         return new ClusterRouterFactory() {
             @Override
             public boolean clientAvailable() {
-                return redisson.getIfAvailable() != null;
+                return Objects.nonNull(redisson.getIfAvailable());
             }
 
             @Override

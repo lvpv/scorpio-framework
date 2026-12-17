@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Bean;
  * MQ 模块 Micrometer 指标装配。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 @AutoConfiguration(before = ScorpioMqAutoConfiguration.class)
 @ConditionalOnClass(MeterRegistry.class)

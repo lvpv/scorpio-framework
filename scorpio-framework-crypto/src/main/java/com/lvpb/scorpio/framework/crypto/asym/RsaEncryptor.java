@@ -10,9 +10,10 @@ import com.lvpb.scorpio.framework.crypto.spi.AsymmetricEncryptor;
 import org.jspecify.annotations.Nullable;
 
 /**
- * RSA 非对称加密器（23 号 Q1——国际栈；hutool RSA 实现）
+ * RSA 非对称加密器（国际栈，hutool RSA 实现）
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class RsaEncryptor implements AsymmetricEncryptor {
 

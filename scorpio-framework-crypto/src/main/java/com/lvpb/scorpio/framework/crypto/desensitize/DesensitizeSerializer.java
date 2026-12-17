@@ -7,14 +7,15 @@ import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.BeanProperty;
 import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.ValueSerializer;
+import java.util.Objects;
 
 /**
  * 脱敏序列化器（Jackson 3——ValueSerializer 内建 createContextual）
  *
  * <p><b>工厂注入姿势</b>：静态持有器（PasswordHasherDelegate 同款先例）——
  * 装配类启动期 {@link #hold} 后全 JVM 序列化生效；<b>不定制任何 ObjectMapper</b>
- * （ forge 属性源 setAttribute 姿势弃用——JsonUtils 单例/业务 mapper/网关层
- * 任意通道零改造通吃，坑⑫互斥问题天然不存在）。</p>
+ * （JsonUtils 单例/业务 mapper/网关层
+ * 任意通道零改造都能用，不改任何 ObjectMapper）。</p>
  *
  * <p><b>失败语义 fail-mask</b>：脱敏链路任何异常输出 {@code ***}——<b>永不裸奔
  * 原文</b>（脱敏是防泄露设施，异常时掩码比报错更安全且不破坏序列化）。</p>
@@ -23,6 +24,7 @@ import tools.jackson.databind.ValueSerializer;
  * 显式退出即特性整体退出——加密同规，文档明示防误解）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 public class DesensitizeSerializer extends ValueSerializer<String> {
@@ -76,11 +78,11 @@ public class DesensitizeSerializer extends ValueSerializer<String> {
      */
     @Override
     public void serialize(String value, JsonGenerator generator, SerializationContext context) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             generator.writeNull();
             return;
         }
-        if (annotation == null || boundFactory == null || !annotation.enabled()) {
+        if (Objects.isNull(annotation) || Objects.isNull(boundFactory) || !annotation.enabled()) {
             // 未装配/未启用：原样输出（模块开关语义——类注解同述）
             generator.writeString(value);
             return;
@@ -89,7 +91,7 @@ public class DesensitizeSerializer extends ValueSerializer<String> {
             generator.writeString(boundFactory.desensitize(annotation, value));
         } catch (Exception e) {
             log.error("[scorpio] 脱敏失败 fail-mask（type={}，字段值长度 {}）：{}",
-                    annotation.type(), (value == null ? 0 : value.length()), e.getMessage());
+                    annotation.type(), (Objects.isNull(value) ? 0 : value.length()), e.getMessage());
             generator.writeString(MASK_FALLBACK);
         }
     }
@@ -103,12 +105,12 @@ public class DesensitizeSerializer extends ValueSerializer<String> {
     @Override
     public ValueSerializer<?> createContextual(SerializationContext context,
                                                @Nullable BeanProperty property) {
-        if (property == null) {
+        if (Objects.isNull(property)) {
             return this;
         }
         Desensitize found = property.getAnnotation(Desensitize.class);
         DesensitizeStrategyFactory current = factory;
-        if (found == null || current == null) {
+        if (Objects.isNull(found) || Objects.isNull(current)) {
             return this;
         }
         return new DesensitizeSerializer(found, current);

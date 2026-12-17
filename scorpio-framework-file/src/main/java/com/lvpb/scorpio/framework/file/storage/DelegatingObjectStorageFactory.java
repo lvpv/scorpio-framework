@@ -11,6 +11,7 @@ import java.util.List;
  * 按 storageType 转给已注册工厂。新增类型只加工厂，不改文件服务。
  *
  * @author lvpb
+ * @since 2026-12-13
  */
 public final class DelegatingObjectStorageFactory implements ObjectStorageFactory {
 
@@ -23,11 +24,22 @@ public final class DelegatingObjectStorageFactory implements ObjectStorageFactor
         this.delegates = List.copyOf(delegates);
     }
 
+    /**
+     * 返回存储类型。
+     *
+     * @return 文本
+     */
     @Override
     public String storageType() {
         return "*";
     }
 
+    /**
+     * 返回创建。
+     *
+     * @param config 配置
+     * @return 结果
+     */
     @Override
     public ObjectStorage create(StorageConfig config) {
         for (ObjectStorageFactory factory : delegates) {

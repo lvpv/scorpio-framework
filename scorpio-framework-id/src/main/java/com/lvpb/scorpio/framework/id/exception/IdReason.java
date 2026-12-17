@@ -36,6 +36,8 @@ public enum IdReason implements FrameworkReason {
     }
 
     /**
+     * 失败原因所属模块的短名。
+     *
      * @return 模块短名
      */
     @Override
@@ -44,7 +46,9 @@ public enum IdReason implements FrameworkReason {
     }
 
     /**
-     * @return 稳定原因名（枚举常量名）
+     * 稳定原因名，取枚举常量名。
+     *
+     * @return 原因名
      */
     @Override
     public String reason() {
@@ -52,6 +56,8 @@ public enum IdReason implements FrameworkReason {
     }
 
     /**
+     * 给人和日志看的说明。
+     *
      * @return 可读说明
      */
     @Override

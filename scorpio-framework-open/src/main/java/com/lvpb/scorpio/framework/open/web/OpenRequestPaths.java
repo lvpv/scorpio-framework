@@ -1,11 +1,14 @@
 package com.lvpb.scorpio.framework.open.web;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Objects;
+import org.springframework.util.StringUtils;
 
 /**
  * 开放匹配用的请求路径（去掉 contextPath 与分号参数，不含 query）。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 public final class OpenRequestPaths {
 
@@ -20,7 +23,7 @@ public final class OpenRequestPaths {
      */
     public static String lookup(HttpServletRequest request) {
         String uri = request.getRequestURI();
-        if (uri == null) {
+        if (Objects.isNull(uri)) {
             return "/";
         }
         int query = uri.indexOf('?');
@@ -32,10 +35,10 @@ public final class OpenRequestPaths {
             uri = uri.substring(0, semi);
         }
         String contextPath = request.getContextPath();
-        if ((contextPath != null && !contextPath.isBlank()) && uri.startsWith(contextPath)) {
+        if ((StringUtils.hasText(contextPath)) && uri.startsWith(contextPath)) {
             uri = uri.substring(contextPath.length());
         }
-        if ((uri == null || uri.isEmpty())) {
+        if ((Objects.isNull(uri) || uri.isEmpty())) {
             return "/";
         }
         return uri.startsWith("/") ? uri : "/" + uri;

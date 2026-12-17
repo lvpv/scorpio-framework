@@ -6,7 +6,7 @@ import com.lvpb.scorpio.framework.plugin.exception.PluginReason;
 import java.util.List;
 
 /**
- * ZIP 结构（38 号 Q6——解析产物：条目清单与描述文件字节）。
+ * ZIP 结构（解析产物：条目清单与描述文件字节）。
  *
  * <p>条目记录中央目录的六要素（名称/压缩方法/CRC/压缩尺寸/原尺寸/
  * 本地头偏移）——内容提取（{@link #extract}）按本地头定位并做
@@ -15,6 +15,7 @@ import java.util.List;
  *
  * @param entries 条目清单
  * @author lvpb
+ * @since 2026-12-02
  */
 public record ZipStructure(List<ZipEntry> entries) {
 
@@ -31,7 +32,7 @@ public record ZipStructure(List<ZipEntry> entries) {
     /**
      * 提取条目内容（本地头定位+偏移跳过+长度读取+CRC 对账——内容防线）。
      *
-     * <p><b>支持方法</b>：0（STORED——明文直读）与 8（DEFLATED——
+     * <p><b>支持方法</b>：0（STORED——明文直读）与 8（DEFLATED
      * {@link java.util.zip.Inflater} 解压，解压后做 CRC+长度对账）。
      * 其他方法拒（LZMA/PPMD 等 ZIP 高压缩面不在插件包合理形态内）。</p>
      *

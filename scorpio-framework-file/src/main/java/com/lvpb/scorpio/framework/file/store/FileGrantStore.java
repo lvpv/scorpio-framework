@@ -9,6 +9,7 @@ import java.util.List;
  * Grant 台账 SPI（最小：写入 + 按当前主体判一个动作）。
  *
  * @author lvpb
+ * @since 2026-12-13
  */
 public interface FileGrantStore {
 

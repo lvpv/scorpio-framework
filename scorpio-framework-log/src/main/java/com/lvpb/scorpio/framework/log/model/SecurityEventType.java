@@ -1,9 +1,10 @@
 package com.lvpb.scorpio.framework.log.model;
 
 /**
- * 安全事件类型（39 号 Q5——首期编程式 API 写入面；事件源接入登记缺口）。
+ * 安全事件类型。由编程式 API 写入。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public enum SecurityEventType {
 

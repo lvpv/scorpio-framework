@@ -10,12 +10,13 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDateTime;
 
 /**
- * 出站审计事件（29 号 Q6——mq RELIABLE 发布，scorpio.outbound.audit 分立）。
+ * 出站审计事件（mq RELIABLE 发布，scorpio.outbound.audit 分立）。
  *
  * <p><b>红线</b>：URL 只记 path 不记 query；永不记请求体/响应体/
  * Authorization/Cookie/签名头。消费者：业务 system 层订阅落审计表。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @EqualsAndHashCode(callSuper = true)
 @Data
@@ -29,6 +30,22 @@ public class OutboundAuditEvent extends DomainEvent {
     public OutboundAuditEvent() {
     }
 
+    /**
+     * 出站审计事件。
+     *
+     * @param scene 场景
+     * @param method 方法
+     * @param scheme 协议
+     * @param host 主机
+     * @param port 端口
+     * @param path 路径
+     * @param statusCode 状态编码
+     * @param result 结果
+     * @param failureReason 失败原因
+     * @param durationMs 耗时毫秒
+     * @param tenantId 租户标识
+     * @param occurredAt occurredAt
+     */
     public OutboundAuditEvent(String scene, String method, String scheme, String host,
                               Integer port, String path, @Nullable Integer statusCode,
                               String result, @Nullable String failureReason, long durationMs,

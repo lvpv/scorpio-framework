@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.crypto.desensitize;
 
 /**
- * 脱敏类型常量（23 号 Q8——内置 9 种 + SPI 扩展位）
+ * 脱敏类型常量（内置 9 种 + SPI 扩展位）
  *
  * <p><b>String + 常量约定而非枚举</b>（4.1 纪律：策略注册表扩展点用常量不用
  * 枚举——枚举封死业务扩展）：业务自定义类型（光路编码/设备编号等）定义己方
@@ -12,6 +12,7 @@ package com.lvpb.scorpio.framework.crypto.desensitize;
  * 定制保留规则），注册同码策略 Bean 则覆盖该行为。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public final class DesensitizeConstants {
 
@@ -62,7 +63,7 @@ public final class DesensitizeConstants {
 
     /**
      * 隐藏后 N 位（从尾部起算——变长安全；N 经注解 hideLast / 门面 Option 传入；
-     * 注册同码策略 Bean 可覆盖参数化兜底）——2026-11-02 低代码双通道扩展（Q8-Ext）
+     * 注册同码策略 Bean 可覆盖参数化兜底）——2026-11-02 低代码双通道扩展
      */
     public static final String HIDE_SUFFIX = "HIDE_SUFFIX";
 

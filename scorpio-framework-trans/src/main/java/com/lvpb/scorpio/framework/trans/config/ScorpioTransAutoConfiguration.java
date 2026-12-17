@@ -30,11 +30,13 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 只读展示翻译自动装配。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 @AutoConfiguration(
@@ -115,11 +117,16 @@ public class ScorpioTransAutoConfiguration implements SmartInitializingSingleton
         return new DictChangedListener(services.getIfAvailable(), caches.getIfAvailable());
     }
 
+    /**
+     * 全部单例就绪后做启动检查或注册。
+     *
+     * {@inheritDoc}
+     */
     @Override
     public void afterSingletonsInstantiated() {
         Object cacheBean = applicationContext.getBeanProvider(TransCache.class).getIfAvailable();
         String cacheMode;
-        if (cacheBean == null) {
+        if (Objects.isNull(cacheBean)) {
             cacheMode = "未装配";
         } else if (cacheBean instanceof InProcessTransCache) {
             cacheMode = "进程内";
@@ -129,7 +136,7 @@ public class ScorpioTransAutoConfiguration implements SmartInitializingSingleton
         long dicts = applicationContext.getBeanProvider(DictLabelProvider.class).orderedStream().count();
         long names = applicationContext.getBeanProvider(DisplayNameProvider.class).orderedStream().count();
         boolean excelBridge = applicationContext.containsBean("transDictProviderAdapter");
-        boolean mask = applicationContext.getBeanProvider(TransMasker.class).getIfAvailable() != null;
+        boolean mask = Objects.nonNull(applicationContext.getBeanProvider(TransMasker.class).getIfAvailable());
         log.info("[scorpio] trans 已装配（缓存: {} | 字典 Provider: {} | 展示名: {} | excel 桥: {} | 脱敏: {} | 策略: {}·{} | 租户隔离: {}）",
                 cacheMode,
                 dicts,
@@ -222,12 +229,12 @@ public class ScorpioTransAutoConfiguration implements SmartInitializingSingleton
          */
         @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
         public void onDictChanged(DictChangedEvent event) {
-            if (translationService != null) {
+            if (Objects.nonNull(translationService)) {
                 translationService.clearDictCache();
-            } else if (cache != null) {
+            } else if (Objects.nonNull(cache)) {
                 cache.clearDict();
             }
-            log.debug("[scorpio][trans] 字典变更已清字典缓存: type={}", event == null ? null : event.dictType());
+            log.debug("[scorpio][trans] 字典变更已清字典缓存: type={}", Objects.isNull(event) ? null : event.dictType());
         }
     }
 }

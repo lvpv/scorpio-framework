@@ -7,36 +7,24 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * 安全响应头 Filter（Q-W03 / W-已7）
+ * 写入安全响应头。配置见 {@code scorpio.web.security-headers.*}；单项置空即关闭，{@code enabled=false} 时不注册。
  *
- * <p>生产 Web 安全基线，六项可配置（值来自 {@code scorpio.web.security-headers.*}，
- * 置空串关闭单项；{@code enabled=false} 时自动装配整体不注册本 Filter）：</p>
- * <ul>
- *   <li>{@code X-Content-Type-Options: nosniff}——阻止 MIME 嗅探</li>
- *   <li>{@code X-Frame-Options: SAMEORIGIN}——点击劫持防护（同源 iframe 放行，
- *       Knife4j 文档页内嵌兼容）</li>
- *   <li>{@code Referrer-Policy}——Referrer 降级泄露防护</li>
- *   <li>{@code Permissions-Policy}——敏感能力（相机/麦克风/定位）默认全禁</li>
- *   <li>{@code Content-Security-Policy: frame-ancestors 'self'}——冻结结论：
- *       默认仅防嵌入，不扩大 CSP 面以免误伤业务</li>
- *   <li>{@code Strict-Transport-Security}——<b>仅 HTTPS 请求</b>下发
- *       （明文下发给中间人改写 HSTS 的攻击留门）</li>
- * </ul>
- *
- * <p>查重纪律（W-已7）：一律 {@code setIfMissing}——响应已存在同名头
- * （SB 4 内置 SecurityFilterChain/业务先行设置）不覆写，避免重复头。</p>
- *
- * <p>附加：{@code /auth/**} 路径追加 {@code Cache-Control: no-store}——
- * 认证响应（token/会话）禁止中间层缓存。</p>
+ * <p>默认包含 {@code X-Content-Type-Options}、{@code X-Frame-Options}（SAMEORIGIN，允许同源 iframe）、
+ * {@code Referrer-Policy}、{@code Permissions-Policy}、{@code Content-Security-Policy}（仅 {@code frame-ancestors 'self'}）。
+ * {@code Strict-Transport-Security} 只在 HTTPS 请求下发。响应里已有同名头时不覆盖。
+ * {@code /auth/**} 追加 {@code Cache-Control: no-store}。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Order(SecurityHeaderFilter.FILTER_ORDER)
 public class SecurityHeaderFilter extends OncePerRequestFilter {
@@ -137,10 +125,10 @@ public class SecurityHeaderFilter extends OncePerRequestFilter {
     }
 
     /**
-     * setIfMissing（W-已7 查重）：响应已含同名头不覆写；值空白视为关闭该项。
+     * 响应已有同名头，或值为空白时，不写入。
      */
     private void setIfMissing(@NonNull HttpServletResponse response, @NonNull String name, @Nullable String value) {
-        if ((value == null || value.isBlank()) || response.containsHeader(name)) {
+        if (!StringUtils.hasText(value) || response.containsHeader(name)) {
             return;
         }
         response.setHeader(name, value);
@@ -152,7 +140,7 @@ public class SecurityHeaderFilter extends OncePerRequestFilter {
     private boolean isAuthPath(@NonNull HttpServletRequest request) {
         String path = request.getRequestURI();
         String contextPath = request.getContextPath();
-        if ((contextPath != null && !contextPath.isEmpty()) && path.startsWith(contextPath)) {
+        if ((Objects.nonNull(contextPath) && !contextPath.isEmpty()) && path.startsWith(contextPath)) {
             path = path.substring(contextPath.length());
         }
         return path.startsWith(AUTH_PATH_PREFIX) || AUTH_PATH_EXACT.equals(path);

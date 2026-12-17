@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 只读字典标签。无增删改。
@@ -20,6 +21,7 @@ import java.util.Map;
  * <p>实现方不感知缓存。{@code tenantId} 为 null 表示无租户，不得改写成 1。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface DictLabelProvider {
 
@@ -44,15 +46,15 @@ public interface DictLabelProvider {
      */
     default Map<String, String> labelsOf(String dictType, Collection<String> values, @Nullable Long tenantId) {
         Map<String, String> result = new LinkedHashMap<>();
-        if (values == null || values.isEmpty()) {
+        if (Objects.isNull(values) || values.isEmpty()) {
             return result;
         }
         for (String value : values) {
-            if (value == null) {
+            if (Objects.isNull(value)) {
                 continue;
             }
             String label = labelOf(dictType, value, tenantId);
-            if (label != null) {
+            if (Objects.nonNull(label)) {
                 result.put(value, label);
             }
         }

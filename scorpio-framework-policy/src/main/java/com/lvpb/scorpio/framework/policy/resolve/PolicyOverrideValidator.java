@@ -5,11 +5,13 @@ import com.lvpb.scorpio.framework.policy.constant.PolicyConstants;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import com.lvpb.scorpio.framework.policy.model.PolicyOverride;
 import com.lvpb.scorpio.framework.policy.model.PolicyState;
+import java.util.Objects;
+import org.springframework.util.StringUtils;
 
 /**
- * 覆盖行校验器（26 号 Q4——安全红线写入端硬拦 + 格式校验）
+ * 覆盖行校验器（安全红线写入端硬拦 + 格式校验）
  *
- * <p><b>安全红线</b>（02 号裁决）：通配路径（{@code /**} 或 {@code /*}）不可
+ * <p><b>安全红线</b>：通配路径（{@code /**} 或 {@code /*}）不可
  * 将 AUTH 置为 DISABLE——通配改免登录=批量裸奔不可接受。Store 实现的写入路径
  * （add/edit）必须调用 {@link #validate(PolicyOverride)}——框架装配期全量
  * 校验兜底（启动期暴露非法数据）。</p>
@@ -18,6 +20,7 @@ import com.lvpb.scorpio.framework.policy.model.PolicyState;
  * （或 null 等价）或合法 HTTP 方法大写。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public final class PolicyOverrideValidator {
 
@@ -32,18 +35,18 @@ public final class PolicyOverrideValidator {
      * {@code IllegalStateException} 携行定位），批量入口无消费点即死面。</p>
      *
      * @param override 覆盖行（null 抛 INVALID——Store 返回集含 null 元素是实现缺陷，
-     *                 不以 NPE 形态暴露）
+     * 不以 NPE 形态暴露）
      * @throws BusinessException POLICY_OVERRIDE_FORBIDDEN（红线）或 POLICY_OVERRIDE_INVALID（格式/null）
      */
     public static void validate(PolicyOverride override) {
-        if (override == null) {
+        if (Objects.isNull(override)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
         }
-        if ((override.path() == null || override.path().isBlank()) || !override.path().startsWith("/")) {
+        if ((!StringUtils.hasText(override.path())) || !override.path().startsWith("/")) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
         }
-        String method = (override.method() != null && !override.method().isBlank()) ? override.method().toUpperCase() : null;
-        if (method != null && !PolicyConstants.METHOD_ALL.equals(method) && !isValidHttpMethod(method)) {
+        String method = (StringUtils.hasText(override.method())) ? override.method().toUpperCase() : null;
+        if (Objects.nonNull(method) && !PolicyConstants.METHOD_ALL.equals(method) && !isValidHttpMethod(method)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
         }
         if (isWildcardRoot(override.path()) && override.auth() == PolicyState.DISABLE) {

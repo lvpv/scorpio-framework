@@ -8,9 +8,9 @@ import java.time.LocalDateTime;
 /**
  * Excel 任务。列与规则以 JSON 快照随任务走，执行时不再查配置表。
  *
- * @param id                主键（内存实现为进程内序号）
+ * @param id 主键（内存实现为进程内序号）
  * @param tenantId          租户；无租户时为 null
- * @param taskId            任务号
+ * @param taskId 任务号
  * @param taskType          IMPORT / EXPORT
  * @param bindingCode       导入 handler code 或导出数据源 code
  * @param columnsJson       列快照 JSON
@@ -36,6 +36,7 @@ import java.time.LocalDateTime;
  * @param createTime        创建
  * @param updateTime        更新
  * @author lvpb
+ * @since 2026-12-02
  */
 public record ExcelTask(
         @Nullable Long id,

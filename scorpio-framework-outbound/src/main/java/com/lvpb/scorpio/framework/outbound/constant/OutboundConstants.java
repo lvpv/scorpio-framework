@@ -1,9 +1,10 @@
 package com.lvpb.scorpio.framework.outbound.constant;
 
 /**
- * outbound 模块常量（29 号规格——key 空间与协议契约的单一事实源）。
+ * outbound 模块常量（key 空间与协议契约的单一事实源）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class OutboundConstants {
 
@@ -36,8 +37,17 @@ public final class OutboundConstants {
      * 出站签名头四件（与 protection 验签面镜像——X-App-Id/X-Timestamp/X-Nonce/X-Signature）
      */
     public static final String HEADER_APP_ID = "X-App-Id";
+    /**
+     * 请求头：时间戳。
+     */
     public static final String HEADER_TIMESTAMP = "X-Timestamp";
+    /**
+     * 请求头：随机串。
+     */
     public static final String HEADER_NONCE = "X-Nonce";
+    /**
+     * 请求头：签名。
+     */
     public static final String HEADER_SIGNATURE = "X-Signature";
 
     /**

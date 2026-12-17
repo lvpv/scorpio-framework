@@ -13,13 +13,14 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 多维空间占用查询门面（31 号 Q4-Ext——统计支持面，业务层搭自己的统计页面）。
+ * 多维空间占用查询门面（统计支持面，业务层搭自己的统计页面）。
  *
  * <p><b>分层定位</b>：统计功能归业务层，framework 提供查询支持——usageOfXxx
  * 聚合查询 + listFilesXxx 维度检索 + 多租户用户查询归调用方组合（cache 四档
  * 身份已有归属关系，框架不建全局用户表）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class FileUsageQueryService {
 

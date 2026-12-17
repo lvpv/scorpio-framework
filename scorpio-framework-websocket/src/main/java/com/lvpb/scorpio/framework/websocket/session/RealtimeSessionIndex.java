@@ -11,6 +11,7 @@ import java.util.Set;
  * 不再对用户消息打满广播。频道广播仍走全集群主题（频道索引后置）。</p>
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 public interface RealtimeSessionIndex {
 

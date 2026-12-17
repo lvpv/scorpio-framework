@@ -1,12 +1,13 @@
 package com.lvpb.scorpio.framework.crypto.enums;
 
 /**
- * 加密能力三分类（23 号规格 Q1——按用途独立配置混搭的载体）
+ * 加密能力三分类（按用途独立配置混搭的载体）
  *
  * <p>分类与配置面一一对应：scorpio.crypto.symmetric-algorithm / asymmetric-algorithm / hash-algorithm
  * 三项独立配置、任意混搭（SM4+RSA+SM3 完全合法——用户裁定无"栈"抽象层）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public enum CryptoCategory {
 
@@ -15,7 +16,7 @@ public enum CryptoCategory {
      */
     SYMMETRIC("symmetric-algorithm"),
     /**
-     * 非对称加密（可逆——密钥协商/签名场景用；Q5 裁决协商将来做，算法层先备）
+     * 非对称加密（可逆，密钥协商/签名场景用）
      */
     ASYMMETRIC("asymmetric-algorithm"),
     /**

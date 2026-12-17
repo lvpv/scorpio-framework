@@ -4,22 +4,15 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * 事件总线契约（Q-F1-13：接口在 core，实现在 scorpio-framework-mq）
+ * 事件总线契约。实现 Bean 在 {@code scorpio-framework-mq}；未引入该模块时没有可注入实现。
  *
- * <p><b>重要</b>：本接口的 Spring Bean 实现位于 {@code scorpio-framework-mq}
- * 模块（SpringEventBus）。<b>未引入 mq 模块时，注入本接口将无 Bean</b>——
- * 请补引 {@code scorpio-framework-mq} 依赖。可靠投递还要
- * {@code scorpio.mq.profile=reliable} 和 {@code OutboxStore}。未引入、档位未开或没有 Store 时，
- * {@link #publishReliable(DomainEvent)} 得到
- * {@code CoreExceptionCode.EVENT_RELIABLE_NOT_SUPPORTED}（10000005001L）。
- * 观测类调用方（日志、开放审计、出站审计）在这个码上降级，不打断业务。</p>
- *
- * <p>事务后语义（publish/publishBroadcast 在事务提交后真正发送）由 mq 实现。</p>
- *
- * <p>防雷：本接口为 5 方法冻结契约，已删除的假能力方法（如 publishAndCollect）
- * 禁止复活，由 ArchUnit 契约测试守护。</p>
+ * <p>{@link #publish(DomainEvent)} 与 {@link #publishBroadcast(DomainEvent)} 在事务提交后发送。
+ * {@link #publishReliable(DomainEvent)} 还要 {@code scorpio.mq.profile=reliable} 和 {@code OutboxStore}。
+ * 未满足时得到 {@code CoreExceptionCode.EVENT_RELIABLE_NOT_SUPPORTED}（10000005001L）。
+ * 日志、审计等观测调用方遇到该码应降级，不要打断业务。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public interface EventBus {
 

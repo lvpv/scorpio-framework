@@ -10,20 +10,17 @@ import org.redisson.api.RateType;
 import org.redisson.api.RedissonClient;
 
 import java.time.Duration;
+import java.util.Objects;
 
 /**
- * 限流门面（25 号 Q6——编程式消费面 + 双坑治理）
+ * 限流门面，供注解切面和编程调用使用。
  *
- * <p>消费方：@RateLimit 切面（注解面）/ TokenController 自防护（批 3 回补）/
- * openapi 网关将来编程消费（L3）。</p>
+ * <p>额度或窗口变化时覆盖桶配置，并按窗口的四倍设置过期，让空闲桶消失。</p>
  *
- * <p><b>桶治理</b>：setRate 直接覆盖（41 号遗留⑥修复——原 trySetRate 仅
- * 首次生效使运行期收紧永不生效）→ 每次补 expire(window×4)——动态桶
- * （#ip）空闲消亡、静态桶数量=方法数有界。</p>
- *
- * <p><b>fail-closed</b>：Redis 异常 → 503 拒绝（Q6 裁决——Redis 命脉推理链）。</p>
+ * <p>Redis 异常时拒绝请求。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class RateLimitService {
 
@@ -52,19 +49,13 @@ public class RateLimitService {
      * @return true 获取成功；false 超限
      */
     public boolean tryAcquire(String bucketKey, int permits, Duration window) {
-        if (redisson == null) {
-            // fail-closed：限流不可用即拒绝（Q6 矩阵——不给病流量放行）
+        if (Objects.isNull(redisson)) {
+            // fail-closed：限流不可用即拒绝（不给病流量放行）
             throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
         }
         try {
             RRateLimiter limiter = redisson.getRateLimiter(bucketKey);
-            // 41 号遗留⑥（三B-P2）：收紧滞后 fail-open——原 trySetRate 仅首次
-            // 生效，运行期调小 permits/window（策略收紧）后旧桶仍按旧参数放行。
-            // 修法（两步）：①trySetRate 先试（桶缺席时创建，返回 true）；
-            // ②返回 false（桶已在）时读 getConfig() 对比当前参数——有变化才
-            // setRate 覆盖（Redisson setRate 重置桶状态并全节点生效，收紧/
-            // 调松立即生效）。参数未变时绝不 setRate——setRate 会重置已消费
-            // 额度（同参数反复 set = 限流失效无限放行，本批回归实测暴露）。
+            // 桶已存在且额度或窗口变了才覆盖；参数未变时不重置已消费额度。
             boolean created = limiter.trySetRate(RateType.OVERALL, permits,
                     window.toMillis(), RateIntervalUnit.MILLISECONDS);
             if (!created && rateConfigChanged(limiter, permits, window)) {
@@ -79,7 +70,7 @@ public class RateLimitService {
     }
 
     /**
-     * 桶参数变化判定（41 号遗留⑥修复辅助——setRate 门控）。
+     * 桶参数变化判定。
      *
      * <p>读 Redisson 桶当前配置与目标参数对比；读取异常（桶刚过期被删等
      * 竞态）按"未变化"处理——下次调用 trySetRate 重建，不影响正确性。</p>

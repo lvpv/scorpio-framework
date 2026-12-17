@@ -5,12 +5,13 @@ import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 
 import java.time.Duration;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
- * 锁门面默认实现（25 号 Q7——Redisson watchdog / 本地降级双通道）
+ * 锁门面默认实现（Redisson watchdog / 本地降级双通道）
  *
  * <p><b>watchdog 纪律</b>：{@code tryLock(waitTime, unit)} <b>不带
  * leaseTime</b>——Redisson watchdog 自动续期（锁随持锁线程存活——方法多长
@@ -20,6 +21,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * ReentrantLock>}——单实例互斥语义完整闭合（同 JVM 天然串行）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class DefaultLockManager implements LockManager {
 
@@ -35,14 +37,18 @@ public class DefaultLockManager implements LockManager {
         this.redisson = redisson;
     }
 
+    /**
+     * 在等待时间内获取锁。没有 Redis 时用进程内锁。不设置租约，由看门狗续期。
+     *
+     * @param key 锁键
+     * @param waitTime 最长等待
+     * @return 是否拿到锁
+     */
     @Override
     public boolean tryLock(String key, Duration waitTime) {
-        if (redisson == null) {
-            // 41 号遗留⑥（三B-P2）：本地降级忽略 waitTime——原 tryLock() 无参
-            // 即时返回，与 Redisson 分支的 tryLock(waitTime) 语义不一致
-            // （配置了等待时间的调用在本地形态被静默砍成零等待）。补齐同语义
-            // 有界等待（超时 false）。
-            if (waitTime == null || waitTime.isNegative() || waitTime.isZero()) {
+        if (Objects.isNull(redisson)) {
+            // 没有 Redis 时按等待时间做有界等待，超时返回 false。
+            if (Objects.isNull(waitTime) || waitTime.isNegative() || waitTime.isZero()) {
                 return localLock(key).tryLock();
             }
             try {
@@ -62,17 +68,18 @@ public class DefaultLockManager implements LockManager {
         }
     }
 
+    /**
+     * 释放当前线程持有的锁。
+     *
+     * @param key 锁键
+     */
     @Override
     public void unlock(String key) {
-        if (redisson == null) {
+        if (Objects.isNull(redisson)) {
             ReentrantLock local = localLocks.get(key);
-            if (local != null && local.isHeldByCurrentThread()) {
+            if (Objects.nonNull(local) && local.isHeldByCurrentThread()) {
                 local.unlock();
-                // 41 号遗留⑥（三B-P2）：键空间无界——业务键（订单号等）一次性
-                // 使用后 ReentrantLock 永驻 map（长运行进程内存缓慢泄漏）。
-                // 解锁后清理：仅当无持有人且无等待者时移除；存在竞争窗口时
-                // （另一线程刚 computeIfAbsent 拿到引用尚未 tryLock）该键
-                // 留待下一轮解锁清理——最终收敛，不泄漏。
+                // 无人等待时移除本地锁，避免键一直留在表里。
                 if (!local.hasQueuedThreads()) {
                     localLocks.remove(key, local);
                 }

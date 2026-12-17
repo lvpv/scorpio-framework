@@ -4,6 +4,9 @@ import java.util.Map;
 
 /**
  * 包签名验证。无签名、未知 keyId、验签失败都拒绝。
+ *
+ * @author lvpb
+ * @since 2026-12-02
  */
 public interface PackageSignatureVerifier {
 

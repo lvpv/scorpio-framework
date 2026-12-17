@@ -6,13 +6,15 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
- * 驱动准入白名单注册表（15 号规格 Q-D04，用户裁决动态化修正）
+ * 驱动准入白名单注册表
  *
  * <p><b>运行时注册表</b>（唯一校验真源），条目为三元组
  * {@code (type / driverClass / urlPrefix)}：</p>
@@ -20,21 +22,26 @@ import org.jspecify.annotations.Nullable;
  *   <li><b>空即放行、配置即执法</b>：注册表整体为空 = 不校验（零配置不拦）；
  *       非空 = 任何驱动加载与数据源注册必须命中同一三元组；</li>
  *   <li><b>双轨来源</b>：静态种子（yml 预置类型名，装配类经 DatabaseRegistry
- *       补全三元组灌入）+ 动态登记（管理端 register API——新驱动接入零发版）；</li>
+ * 补全三元组灌入）+ 动态登记（管理端 register API——新驱动接入零发版）；</li>
  *   <li><b>持久化归平台业务</b>：本注册表为框架内存态，低代码平台把白名单存
  *       业务表并在启动时灌回（与租户注册表同模式）；</li>
  *   <li>双命中校验（url 前缀 + 驱动类命中<b>同一</b>条目——防拼装绕过）。</li>
  * </ul>
  *
- * <p>校验点（15 号 Q-D04）：{@code DriverLoader.loadDriver}（驱动类命中）与
+ * <p>校验点：{@code DriverLoader.loadDriver}（驱动类命中）与
  * {@code addDataSource}（url+驱动类双命中，含 F3 租户库动态建源走同一闸）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class DriverWhitelistRegistry {
 
     /**
      * 白名单条目（type + driverClass + urlPrefix 三元组）
+     *
+     * @param type 类型
+     * @param driverClass 驱动类名
+     * @param urlPrefix URL 前缀
      */
     public record Entry(String type, String driverClass, String urlPrefix) {
     }
@@ -83,7 +90,7 @@ public class DriverWhitelistRegistry {
     }
 
     /**
-     * 双命中校验（数据源注册入口校验：url 与驱动类须命中同一三元组——
+     * 双命中校验（数据源注册入口校验：url 与驱动类须命中同一三元组
      * 防"mysql 前缀 + oracle 驱动类"的拼装绕过）。
      *
      * @param url         JDBC URL
@@ -94,7 +101,7 @@ public class DriverWhitelistRegistry {
         if (isEmpty()) {
             return;
         }
-        String normalizedUrl = (url == null ? "" : url).toLowerCase(Locale.ROOT);
+        String normalizedUrl = (Objects.isNull(url) ? "" : url).toLowerCase(Locale.ROOT);
         boolean hit = entries.values().stream()
                 .anyMatch(entry -> normalizedUrl.startsWith(entry.urlPrefix())
                         && entry.driverClass().equals(driverClass));
@@ -128,7 +135,7 @@ public class DriverWhitelistRegistry {
      * @return 命中条目列表
      */
     public List<Entry> matchByUrl(@Nullable String url) {
-        if ((url == null || url.isBlank())) {
+        if ((!StringUtils.hasText(url))) {
             return Collections.emptyList();
         }
         String normalizedUrl = url.toLowerCase(Locale.ROOT);

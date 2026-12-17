@@ -26,6 +26,7 @@ import org.jspecify.annotations.Nullable;
  * @param traceId       链路标识
  * @param loginTime     登录时间
  * @author lvpb
+ * @since 2026-12-02
  */
 public record LoginLogEntry(
         @Nullable Long id,

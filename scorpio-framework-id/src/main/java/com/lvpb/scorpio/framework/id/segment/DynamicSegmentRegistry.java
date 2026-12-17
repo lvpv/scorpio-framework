@@ -17,11 +17,8 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 动态号段注册表（37 号修订版核心增值——动态 bizKey 懒构造）。
+ * 动态号段注册表（动态 bizKey 懒构造）。
  *
- * <p><b>实证通道</b>（反编译 cosid-core-5.0.0）：SegmentGenerator /
- * PeriodicSegmentGenerator 的构造器 public 且 reserve key 完全由调用方
- * 拼装——绕过 CosIdRuntime 启动期冻结表（D17），运行期直接 new。
  * 低代码表单的流水号字段是运行期动态出现的（设计器随时加字段），本注册表
  * 以 {@code computeIfAbsent} 懒构造承载该动态性。</p>
  *
@@ -29,12 +26,13 @@ import java.util.concurrent.atomic.AtomicInteger;
  * （周期场景追加 period 段）——RangeStore 的存储端 CAS（S1 不变式）保证
  * 同 key 区间不重叠，跨租户/跨 bizKey 天然隔离。</p>
  *
- * <p><b>生命周期代价声明</b>（37 号修订版）：直接 new 的 generator 不在
+ * <p><b>生命周期代价声明</b>：直接 new 的 generator 不在
  * runtime 生命周期内（不参与 close 报告最后时间戳）——号段生成器无租约
  * 语义，泄漏代价仅待补充 Future 与队列对象（无唯一性风险）；本注册表自建
  * shutdown 清理。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 public class DynamicSegmentRegistry {
@@ -61,6 +59,12 @@ public class DynamicSegmentRegistry {
         this.properties = properties;
         // 补充执行器（守护虚拟线程——CosId 缺省同款形态；数量小：每 generator 一个补充任务）
         this.refillExecutor = Executors.newThreadPerTaskExecutor(new ThreadFactory() {
+            /**
+             * 为号段补充任务创建虚拟线程。
+             *
+             * @param runnable 补充任务
+             * @return 未启动的虚拟线程
+             */
             @Override
             public Thread newThread(Runnable runnable) {
                 Thread thread = Thread.ofVirtual()
@@ -143,11 +147,7 @@ public class DynamicSegmentRegistry {
     }
 
     private void checkCapacity() {
-        // 41 号遗留⑥（三A-P2）注：本方法在 computeIfAbsent 的映射函数内调用，
-        // ConcurrentHashMap 保证同 key 的创建互斥——非原子点在"不同 key 并发
-        // 首创建成批涌入"：size() 读数竞争可能放行略超上限的生成器（软上限
-        // 语义——租户键规模治理而非硬安全边界，可接受；上限兜底仍有效：
-        // 超出的少量生成器在下一次检查点被拒）。
+        // 不同键并发创建时，数量检查是软上限，超出的少量会在下一次被拒绝。
         if (size() >= properties.getDynamicRegistryMaxSize()) {
             throw new IllegalStateException("动态号段注册表超上限: "
                     + properties.getDynamicRegistryMaxSize()
@@ -156,10 +156,7 @@ public class DynamicSegmentRegistry {
     }
 
     /**
-     * 停机守卫（41 号遗留⑥ 三A-P2：shutdown 后 computeIfAbsent 再进会拿
-     * 已 close 的生成器取号——CosId 生成器 close 后 generate 行为未定义
-     * （可能 NPE/可能返回脏值）。停机即拒绝：调用方 fail-fast 得到明确
-     * 异常优于静默脏号）。
+     * 停机后拒绝继续发号。
      */
     private void assertNotShutdown() {
         if (shutdown.get()) {

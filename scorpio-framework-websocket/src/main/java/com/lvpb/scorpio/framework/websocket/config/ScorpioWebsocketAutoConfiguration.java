@@ -32,12 +32,14 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
  * WebSocket 实时通道自动装配。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 @AutoConfiguration(afterName = {
@@ -149,7 +151,7 @@ public class ScorpioWebsocketAutoConfiguration implements SmartInitializingSingl
         if (!useRedis(factory)) {
             if (properties.routerMode() == WebsocketRouterMode.AUTO) {
                 log.warn("[scorpio][websocket] router=auto 且 RedissonClient 缺席，使用本地路由");
-            } else if (factory != null && factory.clientAvailable()) {
+            } else if (Objects.nonNull(factory) && factory.clientAvailable()) {
                 log.info("[scorpio][websocket] router=local，不使用已存在的 RedissonClient");
             }
             return new LocalRealtimeRouter(registry, metrics);
@@ -174,16 +176,19 @@ public class ScorpioWebsocketAutoConfiguration implements SmartInitializingSingl
                                                    RealtimeTypeRegistry types,
                                                    WebsocketMetrics metrics,
                                                    ObjectProvider<RealtimeAuthenticator> authenticators) {
-        return new RealtimePushService(router, types, metrics, authenticators.getIfAvailable() != null);
+        return new RealtimePushService(router, types, metrics, Objects.nonNull(authenticators.getIfAvailable()));
     }
 
+    /**
+     * 全部单例就绪后执行启动检查。
+     */
     @Override
     public void afterSingletonsInstantiated() {
         RealtimeRouter router = applicationContext.getBean(RealtimeRouter.class);
         RealtimePushService push = applicationContext.getBean(RealtimePushService.class);
         RealtimeAuthenticator authenticator = applicationContext
                 .getBeanProvider(RealtimeAuthenticator.class).getIfAvailable();
-        if (authenticator == null) {
+        if (Objects.isNull(authenticator)) {
             log.warn("[scorpio][websocket] 已装配但未监听端口：没有 RealtimeAuthenticator，推送调用将失败 | 路由 {} | {}",
                     router.mode(), push.stats());
             return;
@@ -195,7 +200,7 @@ public class ScorpioWebsocketAutoConfiguration implements SmartInitializingSingl
 
     private boolean useRedis(ClusterRouterFactory factory) {
         WebsocketRouterMode mode = properties.routerMode();
-        boolean client = factory != null && factory.clientAvailable();
+        boolean client = Objects.nonNull(factory) && factory.clientAvailable();
         if (mode == WebsocketRouterMode.REDIS && !client) {
             throw new FrameworkException(WebsocketReason.WEBSOCKET_REDIS_CLIENT_REQUIRED,
                     "scorpio.websocket.router=redis 但没有可用的 RedissonClient");
@@ -205,6 +210,9 @@ public class ScorpioWebsocketAutoConfiguration implements SmartInitializingSingl
 
     /**
      * 有认证器才监听端口。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnBean(RealtimeAuthenticator.class)
@@ -234,7 +242,7 @@ public class ScorpioWebsocketAutoConfiguration implements SmartInitializingSingl
                                                        RealtimeSessionIndex sessionIndex,
                                                        ScorpioWebsocketProperties wsProperties) {
             ChannelAuthorizer authorizer = authorizers.getIfAvailable();
-            if (authorizer == null) {
+            if (Objects.isNull(authorizer)) {
                 authorizer = ChannelAuthorizer.DENY_ALL;
             }
             return new NettyRealtimeServer(wsProperties, authenticator, authorizer,

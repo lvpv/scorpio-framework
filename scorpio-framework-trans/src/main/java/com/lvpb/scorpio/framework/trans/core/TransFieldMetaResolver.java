@@ -11,12 +11,14 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 翻译字段元数据。显式 target 优先；末尾 Id/Code 剥掉加 Name；其余追加 Name。
  * 未知值策略不做字段级覆盖。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public final class TransFieldMetaResolver {
@@ -67,14 +69,14 @@ public final class TransFieldMetaResolver {
     private static List<TransFieldMeta> doResolve(Class<?> clazz) {
         List<TransFieldMeta> metas = new ArrayList<>();
         Class<?> current = clazz;
-        while (current != null && current != Object.class) {
+        while (Objects.nonNull(current) && current != Object.class) {
             for (Field field : current.getDeclaredFields()) {
                 TranslateField annotation = field.getAnnotation(TranslateField.class);
-                if (annotation == null) {
+                if (Objects.isNull(annotation)) {
                     continue;
                 }
                 TransFieldMeta meta = buildMeta(clazz, field, annotation);
-                if (meta != null) {
+                if (Objects.nonNull(meta)) {
                     metas.add(meta);
                 }
             }
@@ -96,7 +98,7 @@ public final class TransFieldMetaResolver {
         String targetName = annotation.target().isEmpty()
                 ? deriveTarget(sourceField.getName()) : annotation.target();
         Field targetField = findField(root, targetName);
-        if (targetField == null) {
+        if (Objects.isNull(targetField)) {
             log.warn("[scorpio][trans] 翻译目标字段不存在（跳过该字段）: {}.{} → {}",
                     root.getSimpleName(), sourceField.getName(), targetName);
             return null;
@@ -109,7 +111,7 @@ public final class TransFieldMetaResolver {
 
     private static Field findField(Class<?> clazz, String name) {
         Class<?> current = clazz;
-        while (current != null && current != Object.class) {
+        while (Objects.nonNull(current) && current != Object.class) {
             try {
                 return current.getDeclaredField(name);
             } catch (NoSuchFieldException ignored) {

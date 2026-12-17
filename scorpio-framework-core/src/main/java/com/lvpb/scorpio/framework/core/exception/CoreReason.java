@@ -24,16 +24,19 @@ public enum CoreReason implements FrameworkReason {
         this.message = message;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String module() {
         return "core";
     }
 
+    /** {@inheritDoc} */
     @Override
     public String reason() {
         return name();
     }
 
+    /** {@inheritDoc} */
     @Override
     public String message() {
         return message;

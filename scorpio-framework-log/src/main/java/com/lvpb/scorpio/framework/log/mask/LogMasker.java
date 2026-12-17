@@ -6,6 +6,7 @@ import com.lvpb.scorpio.framework.log.annotation.MaskType;
 import com.lvpb.scorpio.framework.log.config.ScorpioLogProperties;
 import com.lvpb.scorpio.framework.log.constant.LogConstants;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InaccessibleObjectException;
@@ -15,13 +16,14 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
 /**
- * 日志脱敏器（39 号 Q3——三层规则）。
+ * 日志脱敏器（三层规则）。
  *
  * <p><b>三层</b>：层 1 字段名黑名单（密码/token 等全遮 {@code ***}）+
  * 层 1.5 字段名约定（mobile/email 等）+ 层 2 {@code @LogMask}；
@@ -29,6 +31,7 @@ import java.util.stream.Collectors;
  * crypto 缺席时部分脱敏降级为全遮（审计红线不泄原文）。层 3 截断。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class LogMasker {
 
@@ -82,7 +85,7 @@ public final class LogMasker {
      * @return true 已绑定
      */
     public static boolean isDesensitizeBound() {
-        return desensitizeFn != null;
+        return Objects.nonNull(desensitizeFn);
     }
 
     /**
@@ -93,7 +96,7 @@ public final class LogMasker {
      * @return 脱敏 JSON；null 输入返回 null
      */
     public static String mask(@Nullable Object value, ScorpioLogProperties properties) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             return null;
         }
         String json = JsonUtils.toJson(normalize(value));
@@ -101,7 +104,7 @@ public final class LogMasker {
     }
 
     private static Object normalize(Object value) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             return null;
         }
         if (value instanceof Map<?, ?> map) {
@@ -110,7 +113,7 @@ public final class LogMasker {
                 String key = String.valueOf(entry.getKey());
                 Object entryValue = entry.getValue();
                 MaskType byName = resolveNameMaskType(key);
-                if (byName != null && entryValue instanceof String text) {
+                if (Objects.nonNull(byName) && entryValue instanceof String text) {
                     result.put(key, applyMaskType(byName, text));
                 } else if (isSensitiveName(key)) {
                     result.put(key, LogConstants.MASK_TEXT);
@@ -156,7 +159,7 @@ public final class LogMasker {
             Map<String, MaskType> fields = new LinkedHashMap<>();
             for (Field field : c.getDeclaredFields()) {
                 LogMask mask = field.getAnnotation(LogMask.class);
-                if (mask != null) {
+                if (Objects.nonNull(mask)) {
                     fields.put(field.getName(), mask.value());
                 }
             }
@@ -164,7 +167,7 @@ public final class LogMasker {
         });
         Class<?> current = clazz;
         Set<String> seen = new HashSet<>();
-        while (current != null && current != Object.class) {
+        while (Objects.nonNull(current) && current != Object.class) {
             for (Field field : current.getDeclaredFields()) {
                 if (java.lang.reflect.Modifier.isStatic(field.getModifiers())
                         || !seen.add(field.getName())) {
@@ -173,14 +176,14 @@ public final class LogMasker {
                 try {
                     field.setAccessible(true);
                     Object fieldValue = field.get(value);
-                    if (fieldValue != null && isOpaquePayload(fieldValue)) {
+                    if (Objects.nonNull(fieldValue) && isOpaquePayload(fieldValue)) {
                         map.put(field.getName(), "<" + fieldValue.getClass().getSimpleName() + ">");
                         continue;
                     }
                     MaskType byFieldName = resolveNameMaskType(field.getName());
                     if (maskFields.containsKey(field.getName()) && fieldValue instanceof String text) {
                         map.put(field.getName(), applyMaskType(maskFields.get(field.getName()), text));
-                    } else if (byFieldName != null && fieldValue instanceof String text) {
+                    } else if (Objects.nonNull(byFieldName) && fieldValue instanceof String text) {
                         map.put(field.getName(), applyMaskType(byFieldName, text));
                     } else if (isSensitiveName(field.getName())) {
                         map.put(field.getName(), LogConstants.MASK_TEXT);
@@ -201,11 +204,11 @@ public final class LogMasker {
      * crypto 门槛不足原样返回时，审计侧仍全遮（不泄原文）。
      */
     private static String applyMaskType(MaskType type, String text) {
-        if ((text == null || text.isBlank())) {
+        if ((!StringUtils.hasText(text))) {
             return text;
         }
         String masked = invokeCrypto(type.name(), text);
-        if (masked == null) {
+        if (Objects.isNull(masked)) {
             return LogConstants.MASK_TEXT;
         }
         if (masked.equals(text)) {
@@ -217,7 +220,7 @@ public final class LogMasker {
 
     private static @Nullable String invokeCrypto(String type, String text) {
         BiFunction<String, String, String> fn = desensitizeFn;
-        if (fn == null) {
+        if (Objects.isNull(fn)) {
             return null;
         }
         try {
@@ -228,14 +231,14 @@ public final class LogMasker {
     }
 
     private static @Nullable MaskType resolveNameMaskType(String name) {
-        if ((name == null || name.isBlank())) {
+        if ((!StringUtils.hasText(name))) {
             return null;
         }
         return NAME_MASK_TYPES.get(name.toLowerCase(Locale.ROOT).replace("-", "").replace("_", ""));
     }
 
     private static boolean isSensitiveName(String name) {
-        if ((name == null || name.isBlank())) {
+        if ((!StringUtils.hasText(name))) {
             return false;
         }
         String lower = name.toLowerCase(Locale.ROOT).replace("-", "");
@@ -251,7 +254,7 @@ public final class LogMasker {
     }
 
     private static String truncate(String text, int maxLength) {
-        if (text == null || text.length() <= maxLength) {
+        if (Objects.isNull(text) || text.length() <= maxLength) {
             return text;
         }
         return text.substring(0, maxLength) + LogConstants.TRUNCATED_SUFFIX;

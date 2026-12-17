@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * JSON 单点工具（Jackson 3）。中性序列化，<b>不做</b> JS 安全 Long 改写
@@ -45,6 +46,12 @@ public final class JsonUtils {
         return module;
     }
 
+    /**
+     * 序列化为 JSON。失败抛 {@link ServerException}。
+     *
+     * @param obj 对象，可为 null
+     * @return JSON 文本
+     */
     public static String toJson(@Nullable Object obj) {
         try {
             return OBJECT_MAPPER.writeValueAsString(obj);
@@ -53,15 +60,31 @@ public final class JsonUtils {
         }
     }
 
+    /**
+     * 按类型反序列化。空白或 JSON {@code null} 返回 null。
+     *
+     * @param json JSON 文本，可为 null
+     * @param type 目标类型
+     * @param <T>  目标类型
+     * @return 对象；空白输入为 null
+     */
     public static <T> @Nullable T fromJson(@Nullable String json, @NonNull Class<T> type) {
-        if ((json == null || json.isBlank()) || "null".equals((json == null ? null : json.trim()))) {
+        if (Objects.isNull(json) || json.isBlank() || "null".equals(json.trim())) {
             return null;
         }
         return readValue(json, OBJECT_MAPPER.constructType(type));
     }
 
+    /**
+     * 按泛型反序列化。空白或 JSON {@code null} 返回 null。
+     *
+     * @param json    JSON 文本，可为 null
+     * @param typeRef 目标泛型
+     * @param <T>     目标类型
+     * @return 对象；空白输入为 null
+     */
     public static <T> @Nullable T fromJson(@Nullable String json, @NonNull TypeReference<T> typeRef) {
-        if ((json == null || json.isBlank()) || "null".equals((json == null ? null : json.trim()))) {
+        if (Objects.isNull(json) || json.isBlank() || "null".equals(json.trim())) {
             return null;
         }
         return readValue(json, OBJECT_MAPPER.constructType(typeRef));
@@ -76,15 +99,21 @@ public final class JsonUtils {
         }
     }
 
+    /**
+     * 反序列化为 Map。空白或 JSON {@code null} 返回空 Map。
+     *
+     * @param json JSON 文本，可为 null
+     * @return 保持键顺序的 Map，不为 null
+     */
     public static Map<String, Object> toMap(@Nullable String json) {
-        if ((json == null || json.isBlank()) || "null".equals((json == null ? null : json.trim()))) {
+        if (Objects.isNull(json) || json.isBlank() || "null".equals(json.trim())) {
             return new LinkedHashMap<>();
         }
         try {
             Map<String, Object> map = OBJECT_MAPPER.readValue(json,
                     new TypeReference<LinkedHashMap<String, Object>>() {
                     });
-            return map == null ? new LinkedHashMap<>() : map;
+            return Objects.isNull(map) ? new LinkedHashMap<>() : map;
         } catch (JacksonException ex) {
             throw new ServerException(CoreExceptionCode.INTERNAL_ERROR,
                     "JSON 转换 Map 失败: " + ex.getOriginalMessage(), ex);

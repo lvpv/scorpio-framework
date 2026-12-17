@@ -10,10 +10,11 @@ import org.redisson.api.listener.MessageListener;
 import org.redisson.api.listener.StatusListener;
 import org.redisson.client.codec.StringCodec;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
- * RTopic 策略刷新广播器（26 号 Q3——cache 三通道样板移植）
+ * RTopic 策略刷新广播器（cache 三通道样板移植）
  *
  * <p><b>本类仅在 Redisson 在场时经条件装配加载</b>（policy 对 cache 为 optional
  * 依赖——本类任何 redisson 类型引用都不得外泄到无守卫的装配面）。</p>
@@ -27,6 +28,7 @@ import java.util.UUID;
  * 时首段为 sourceId 不受影响）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 public class RedissonPolicyBroadcaster implements PolicyRefreshBroadcaster {
@@ -58,11 +60,21 @@ public class RedissonPolicyBroadcaster implements PolicyRefreshBroadcaster {
                     (MessageListener<String>) (channelName, message) -> onMessage(message));
             // 防线②：订阅（含重连）即重载——断线窗口丢消息的兜底
             statusListener = createdTopic.addListener(new StatusListener() {
+                /**
+                 * 订阅或重连后重新加载快照，补上断线期间丢失的刷新。
+                 *
+                 * @param subscribedChannel 通道名
+                 */
                 @Override
                 public void onSubscribe(String subscribedChannel) {
                     snapshot.reloadQuietly("广播订阅/重连");
                 }
 
+                /**
+                 * 退订回调。不重新加载快照。
+                 *
+                 * @param unsubscribedChannel 通道名
+                 */
                 @Override
                 public void onUnsubscribe(String unsubscribedChannel) {
                     // 生命周期末态无需处理
@@ -89,29 +101,29 @@ public class RedissonPolicyBroadcaster implements PolicyRefreshBroadcaster {
     @Override
     public void broadcast(@Nullable String description) {
         RTopic current = topic;
-        if (current == null) {
+        if (Objects.isNull(current)) {
             return;
         }
         try {
-            current.publish(sourceId + "|" + (description == null ? "" : description));
+            current.publish(sourceId + "|" + (Objects.isNull(description) ? "" : description));
         } catch (Exception e) {
             log.warn("[scorpio][policy] 刷新广播失败（本实例已重载——他实例最坏延迟至定时校准）: {}", e.getMessage());
         }
     }
 
     /**
-     * 生命周期收尾（装配 destroyMethod——先移除监听再释放，forge"监听不反注册"免疫）。
+     * 生命周期收尾（装配 destroyMethod）。
      */
     public void close() {
         RTopic current = topic;
-        if (current == null) {
+        if (Objects.isNull(current)) {
             return;
         }
         try {
-            if (messageListenerId != null) {
+            if (Objects.nonNull(messageListenerId)) {
                 current.removeListener(messageListenerId);
             }
-            if (statusListenerId != null) {
+            if (Objects.nonNull(statusListenerId)) {
                 current.removeListener(statusListenerId);
             }
         } catch (Exception e) {

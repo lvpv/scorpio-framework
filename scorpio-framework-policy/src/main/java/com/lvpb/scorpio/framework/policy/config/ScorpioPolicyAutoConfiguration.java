@@ -19,11 +19,13 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import java.util.Objects;
 
 /**
  * 接口策略解析与快照自动装配。
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 @AutoConfiguration
@@ -99,17 +101,16 @@ public class ScorpioPolicyAutoConfiguration implements SmartInitializingSingleto
     @Override
     public void afterSingletonsInstantiated() {
         PolicySnapshot snapshot = applicationContext.getBean(PolicySnapshot.class);
-        // 启动初始加载（非法覆盖行在此暴露——26 号"启动期暴露非法数据"兜底；
-        // Store 查询异常已在快照内 fail-open 留空待校准自愈）
+        // 启动时加载覆盖。查询失败则先按空快照运行，等下一次校准。
         snapshot.reloadStrict();
         snapshot.startCalibration();
         PolicyStore store = applicationContext.getBeanProvider(PolicyStore.class).getIfAvailable();
         PolicyRefreshBroadcaster broadcaster =
                 applicationContext.getBeanProvider(PolicyRefreshBroadcaster.class).getIfAvailable();
-        boolean broadcastOn = broadcaster != null && broadcaster != PolicyRefreshBroadcaster.NO_OP;
+        boolean broadcastOn = Objects.nonNull(broadcaster) && broadcaster != PolicyRefreshBroadcaster.NO_OP;
         log.info("[scorpio] policy 已装配（Store: {} | 广播: {} | 覆盖行: {} 条 | 定时校准: {} | "
                         + "默认五维: auth={} tenant={} rateLimit={} encrypt={} log={}）",
-                store != null
+                Objects.nonNull(store)
                         ? "在场（SPI: " + store.getClass().getSimpleName() + "）"
                         : "缺席（零覆盖行——全接口走默认策略）",
                 broadcastOn
@@ -149,7 +150,7 @@ public class ScorpioPolicyAutoConfiguration implements SmartInitializingSingleto
         public PolicyRefreshBroadcaster policyRefreshBroadcaster(
                 ObjectProvider<RedissonClient> redissonProvider, PolicySnapshot snapshot) {
             RedissonClient redisson = redissonProvider.getIfAvailable();
-            if (redisson == null) {
+            if (Objects.isNull(redisson)) {
                 log.warn("[scorpio][policy] Redisson Bean 缺席——策略刷新广播降级单实例"
                         + "（本实例 refresh 照常，跨实例经定时校准兜底）");
                 return PolicyRefreshBroadcaster.NO_OP;

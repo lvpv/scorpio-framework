@@ -7,9 +7,10 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * {@link ScorpioCacheEvict} 的 @Repeatable 容器（一次失效多缓存——Q5）。
+ * {@link ScorpioCacheEvict} 的 @Repeatable 容器（一次失效多缓存）。
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Documented
 @Target(ElementType.METHOD)

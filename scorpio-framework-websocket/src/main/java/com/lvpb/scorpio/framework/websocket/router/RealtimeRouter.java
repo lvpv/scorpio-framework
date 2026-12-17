@@ -7,6 +7,7 @@ import com.lvpb.scorpio.framework.websocket.protocol.RealtimeFrame;
  * 不保证对端 TCP 已收下，也不重试。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface RealtimeRouter {
 

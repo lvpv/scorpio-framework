@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 
 /**
@@ -31,6 +32,13 @@ public class DeviceCodeGrantHandler implements SaOAuth2GrantTypeHandlerInterface
     private final @NonNull OauthUserAuthenticator userAuthenticator;
     private final @NonNull OauthSessionService oauthSessionService;
 
+    /**
+     * 创建实例。
+     *
+     * @param deviceAuthorizationService 设备授权服务
+     * @param userAuthenticator 用户认证器
+     * @param oauthSessionService OAuth会话服务
+     */
     public DeviceCodeGrantHandler(
             @NonNull DeviceAuthorizationService deviceAuthorizationService,
             @NonNull OauthUserAuthenticator userAuthenticator,
@@ -40,23 +48,40 @@ public class DeviceCodeGrantHandler implements SaOAuth2GrantTypeHandlerInterface
         this.oauthSessionService = oauthSessionService;
     }
 
+    /**
+     * 返回本处理器负责的 grant_type。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String getHandlerGrantType() {
         return OauthGrantTypes.DEVICE_CODE;
     }
 
+    /**
+     * 用授权码或刷新流程换访问令牌。
+     *
+     * {@inheritDoc}
+     *
+     * @param request 请求
+     * @param clientId 客户端标识
+     * @param scopes 范围
+     * @return 结果
+     */
     @Override
     public AccessTokenModel getAccessToken(SaRequest request, String clientId, List<String> scopes) {
         String deviceCode = trim(request.getParamNotNull(OauthConstants.Param.DEVICE_CODE));
         Map<String, Object> approved = deviceAuthorizationService.poll(deviceCode, clientId);
         Object loginIdRaw = approved.get("loginId");
-        Long userId = LoginIds.parseUserId(loginIdRaw == null ? null : String.valueOf(loginIdRaw));
-        if (userId == null || userId <= 0L) {
+        Long userId = LoginIds.parseUserId(Objects.isNull(loginIdRaw) ? null : String.valueOf(loginIdRaw));
+        if (Objects.isNull(userId) || userId <= 0L) {
             throw new SaOAuth2Exception("device 授权缺少有效 loginId");
         }
         OauthAuthenticatedUser user = userAuthenticator.loadActiveUser(userId);
         List<String> effectiveScopes = readScopes(approved);
-        if (effectiveScopes.isEmpty() && scopes != null) {
+        if (effectiveScopes.isEmpty() && Objects.nonNull(scopes)) {
             effectiveScopes = scopes;
         }
         oauthSessionService.establishSession(clientId, user, OauthGrantTypes.DEVICE_CODE, false);
@@ -76,7 +101,7 @@ public class DeviceCodeGrantHandler implements SaOAuth2GrantTypeHandlerInterface
         if (raw instanceof Collection<?> collection) {
             List<String> list = new ArrayList<>(collection.size());
             for (Object item : collection) {
-                if (item != null) {
+                if (Objects.nonNull(item)) {
                     String text = String.valueOf(item);
                     if (!text.isBlank()) {
                         list.add(text);
@@ -89,6 +114,6 @@ public class DeviceCodeGrantHandler implements SaOAuth2GrantTypeHandlerInterface
     }
 
     private static String trim(String value) {
-        return value == null ? null : value.trim();
+        return Objects.isNull(value) ? null : value.trim();
     }
 }

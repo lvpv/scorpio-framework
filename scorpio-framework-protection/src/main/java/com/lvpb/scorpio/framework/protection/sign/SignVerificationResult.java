@@ -2,9 +2,10 @@ package com.lvpb.scorpio.framework.protection.sign;
 
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import org.jspecify.annotations.Nullable;
+import java.util.Objects;
 
 /**
- * 验签结果（25 号 Q4——凭据 + 身份链注入载体）
+ * 验签结果（凭据 + 身份链注入载体）
  *
  * <p>{@link SignatureService#verify} 不写 TenantContext。
  * {@code tenantIdInjected} 由 verify 固定为 false；拦截器在成功后续写租户
@@ -13,6 +14,7 @@ import org.jspecify.annotations.Nullable;
  * @param credentials 验证通过的凭据
  * @param tenantIdInjected verify 恒为 false；调用方自行注入后不必回写本标志
  * @author lvpb
+ * @since 2026-11-27
  */
 public record SignVerificationResult(
         SignAppCredentials credentials,
@@ -44,6 +46,6 @@ public record SignVerificationResult(
      */
     public static SignVerificationResult success(SignAppCredentials credentials) {
         return new SignVerificationResult(credentials,
-                TenantContext.getTenantId() != null);
+                Objects.nonNull(TenantContext.getTenantId()));
     }
 }

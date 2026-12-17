@@ -4,6 +4,7 @@ package com.lvpb.scorpio.framework.websocket.router;
  * 跨节点消息总线。广播给全集群；节点主题只投指定节点。
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 public interface ClusterMessageBus {
 

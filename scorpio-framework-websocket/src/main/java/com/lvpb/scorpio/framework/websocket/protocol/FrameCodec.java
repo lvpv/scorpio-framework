@@ -5,12 +5,14 @@ import com.lvpb.scorpio.framework.core.util.JsonUtils;
 import com.lvpb.scorpio.framework.websocket.exception.WebsocketReason;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
+import java.util.Objects;
 
 /**
  * JSON 文本帧与 {@link RealtimeFrame} 的转换。解析失败抛
  * {@link com.lvpb.scorpio.framework.core.exception.FrameworkException}。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class FrameCodec {
 
@@ -46,7 +48,7 @@ public final class FrameCodec {
         } catch (RuntimeException ex) {
             throw new FrameworkException(WebsocketReason.WEBSOCKET_PROTOCOL_INVALID, ex);
         }
-        if (raw == null || raw.op() == null) {
+        if (Objects.isNull(raw) || Objects.isNull(raw.op())) {
             throw new FrameworkException(WebsocketReason.WEBSOCKET_PROTOCOL_INVALID);
         }
         FrameOp op;
@@ -55,11 +57,11 @@ public final class FrameCodec {
         } catch (IllegalArgumentException ex) {
             throw new FrameworkException(WebsocketReason.WEBSOCKET_PROTOCOL_INVALID, ex);
         }
-        int version = raw.version() == null ? 1 : raw.version();
+        int version = Objects.isNull(raw.version()) ? 1 : raw.version();
         return new RealtimeFrame(op, raw.id(), raw.type(), version,
                 raw.channel(), raw.payload(), raw.sessionId(), raw.heartbeat(), raw.messageId(),
                 raw.level(), raw.traceId(), raw.timestamp(), raw.sequence(),
-                raw.needAck() != null && raw.needAck(), raw.errorCode(), raw.errorMessage());
+                Objects.nonNull(raw.needAck()) && raw.needAck(), raw.errorCode(), raw.errorMessage());
     }
 
     /**
@@ -74,6 +76,9 @@ public final class FrameCodec {
 
     /**
      * Jackson 反序列化用的宽松形态。version 用包装类型，缺省时按 1 处理。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     public record RawFrame(
             String op,

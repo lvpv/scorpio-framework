@@ -3,6 +3,7 @@ package com.lvpb.scorpio.framework.plugin.descriptor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 插件描述。入口包名取 {@code server.basePackage}；未声明时只接受不含连字符的 id，映射为 {@code plugin.&lt;id&gt;}。
@@ -21,6 +22,9 @@ import java.util.List;
  * @param migrations      迁移位置
  * @param publisher       发布者
  * @param signature       {@code ed25519:<keyId>:<signatureBase64>}
+ *
+ * @author lvpb
+ * @since 2026-12-02
  */
 public record PluginDescriptor(
         String id,
@@ -38,6 +42,9 @@ public record PluginDescriptor(
         String publisher,
         @Nullable String signature) {
 
+    /**
+     * 创建实例。
+     */
     public PluginDescriptor {
         requiresPlugins = copy(requiresPlugins);
         conflicts = copy(conflicts);
@@ -45,7 +52,7 @@ public record PluginDescriptor(
     }
 
     private static List<String> copy(List<String> values) {
-        return values == null || values.isEmpty() ? List.of() : List.copyOf(values);
+        return Objects.isNull(values) || values.isEmpty() ? List.of() : List.copyOf(values);
     }
 
     /**

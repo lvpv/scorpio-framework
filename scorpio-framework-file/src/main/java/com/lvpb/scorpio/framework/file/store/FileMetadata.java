@@ -41,6 +41,7 @@ import org.jspecify.annotations.Nullable;
  * @param createTime         创建时间
  * @param updateTime         更新时间
  * @author lvpb
+ * @since 2026-12-02
  */
 public record FileMetadata(
         Long id,

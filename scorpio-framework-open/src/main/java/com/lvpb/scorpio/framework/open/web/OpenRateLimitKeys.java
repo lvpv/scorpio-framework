@@ -8,6 +8,7 @@ import java.util.Locale;
  * 开放限流键（{@code scorpio:open:ratelimit:{appId}:{METHOD}:{pattern}}）。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 public final class OpenRateLimitKeys {
 

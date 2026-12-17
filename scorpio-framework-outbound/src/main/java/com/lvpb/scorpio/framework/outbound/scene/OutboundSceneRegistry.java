@@ -4,10 +4,12 @@ import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.outbound.exception.OutboundReason;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 出站场景注册表（内置枚举 + 业务 SPI）。
@@ -16,6 +18,7 @@ import java.util.Map;
  * 私网上限只属于内置 {@link OutboundScene#JOB_RPC} 与 {@link OutboundScene#FLOW_API}。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class OutboundSceneRegistry {
@@ -31,9 +34,9 @@ public class OutboundSceneRegistry {
         for (OutboundScene builtin : OutboundScene.values()) {
             definitions.put(builtin.scene(), builtin);
         }
-        if ((businessDefinitions != null && !businessDefinitions.isEmpty())) {
+        if ((Objects.nonNull(businessDefinitions) && !businessDefinitions.isEmpty())) {
             for (OutboundSceneDefinition definition : businessDefinitions) {
-                if (definition == null || (definition.scene() == null || definition.scene().isBlank())) {
+                if (Objects.isNull(definition) || (!StringUtils.hasText(definition.scene()))) {
                     throw new FrameworkException(OutboundReason.OUTBOUND_SCENE_UNKNOWN);
                 }
                 if (definition.allowPrivateByPlatformRule()) {
@@ -41,7 +44,7 @@ public class OutboundSceneRegistry {
                             "业务场景不得声明私网上限（仅内置 JOB_RPC/FLOW_API）: " + definition.scene());
                 }
                 OutboundSceneDefinition previous = definitions.putIfAbsent(definition.scene(), definition);
-                if (previous != null) {
+                if (Objects.nonNull(previous)) {
                     throw new FrameworkException(OutboundReason.OUTBOUND_SCENE_DUPLICATE,
                             "出站场景码冲突: " + definition.scene());
                 }
@@ -49,7 +52,7 @@ public class OutboundSceneRegistry {
         }
         log.info("[scorpio][outbound] 场景注册完成（内置 {} + 业务扩展 {}）",
                 OutboundScene.values().length,
-                businessDefinitions == null ? 0 : businessDefinitions.size());
+                Objects.isNull(businessDefinitions) ? 0 : businessDefinitions.size());
     }
 
     /**
@@ -59,7 +62,7 @@ public class OutboundSceneRegistry {
      * @return 定义；未注册为 null
      */
     public @Nullable OutboundSceneDefinition definitionOf(@Nullable String scene) {
-        return scene == null ? null : definitions.get(scene);
+        return Objects.isNull(scene) ? null : definitions.get(scene);
     }
 
     /**
@@ -68,7 +71,7 @@ public class OutboundSceneRegistry {
      * @param scene 场景码
      */
     public void assertRegistered(String scene) {
-        if (definitions.get(scene) == null) {
+        if (Objects.isNull(definitions.get(scene))) {
             throw new FrameworkException(OutboundReason.OUTBOUND_SCENE_UNKNOWN);
         }
     }

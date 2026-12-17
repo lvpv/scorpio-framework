@@ -16,6 +16,7 @@ import java.util.List;
  * 把 auth 会话事件登记进 mq 注册表。mq 不依赖 auth。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 @AutoConfiguration
 @ConditionalOnClass(EventTypeContributor.class)

@@ -12,6 +12,7 @@ import com.lvpb.scorpio.framework.oauth.config.ScorpioOauthProperties;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * 授权码 PKCE（RFC 7636，仅 S256 / plain）。
@@ -29,10 +30,20 @@ public class OauthPkceService {
 
     private final ScorpioOauthProperties.Pkce properties;
 
+    /**
+     * 创建实例。
+     *
+     * @param properties 配置
+     */
     public OauthPkceService(ScorpioOauthProperties.Pkce properties) {
         this.properties = properties;
     }
 
+    /**
+     * 是否打开该能力。
+     *
+     * @return 是否成立
+     */
     public boolean enabled() {
         return properties.isEnabled();
     }
@@ -43,14 +54,14 @@ public class OauthPkceService {
      * @param code 授权码
      */
     public void bindAfterCodeIssued(@Nullable String code) {
-        if (!enabled() || (code == null || code.isBlank())) {
+        if (!enabled() || (!StringUtils.hasText(code))) {
             return;
         }
         SaRequest req = SaHolder.getRequest();
         String challenge = trimParam(req.getParam("code_challenge"));
         String methodRaw = trimParam(req.getParam("code_challenge_method"));
-        String method = (methodRaw == null || methodRaw.isBlank()) ? METHOD_PLAIN : methodRaw;
-        if (challenge == null || challenge.isBlank()) {
+        String method = (!StringUtils.hasText(methodRaw)) ? METHOD_PLAIN : methodRaw;
+        if (!StringUtils.hasText(challenge)) {
             throw new SaOAuth2Exception("缺少 code_challenge")
                     .setCode(SaOAuth2ErrorCode.CODE_30125);
         }
@@ -69,17 +80,17 @@ public class OauthPkceService {
      * @param code 授权码
      */
     public void validateBeforeToken(@Nullable String code) {
-        if (!enabled() || (code == null || code.isBlank())) {
+        if (!enabled() || (!StringUtils.hasText(code))) {
             return;
         }
         String bound = SaManager.getSaTokenDao().get(KEY_PREFIX + code);
         SaRequest req = SaHolder.getRequest();
         String verifier = trimParam(req.getParam("code_verifier"));
-        if (bound == null || bound.isBlank()) {
+        if (!StringUtils.hasText(bound)) {
             throw new SaOAuth2Exception("缺少 code_verifier 绑定（授权时未提交 code_challenge）")
                     .setCode(SaOAuth2ErrorCode.CODE_30125);
         }
-        if (verifier == null || verifier.isBlank()) {
+        if (!StringUtils.hasText(verifier)) {
             throw new SaOAuth2Exception("缺少 code_verifier")
                     .setCode(SaOAuth2ErrorCode.CODE_30125);
         }
@@ -98,7 +109,7 @@ public class OauthPkceService {
     }
 
     private static @Nullable String trimParam(@Nullable String raw) {
-        return raw == null ? null : raw.trim();
+        return Objects.isNull(raw) ? null : raw.trim();
     }
 
     private static boolean matches(String method, String challenge, String verifier) {
@@ -107,7 +118,7 @@ public class OauthPkceService {
                 byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
                         .digest(verifier.getBytes(StandardCharsets.US_ASCII));
                 String computed = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
-                String expected = challenge == null ? null : challenge.replace("=", "");
+                String expected = Objects.isNull(challenge) ? null : challenge.replace("=", "");
                 return Objects.equals(computed, expected);
             } catch (java.security.NoSuchAlgorithmException e) {
                 throw new IllegalStateException("SHA-256 unavailable", e);

@@ -9,6 +9,7 @@ import com.lvpb.scorpio.framework.file.store.StorageConfig;
  * {@code DelegatingObjectStorageFactory} 按 {@link #storageType()} 转发。</p>
  *
  * @author lvpb
+ * @since 2026-12-13
  */
 public interface ObjectStorageFactory {
 

@@ -10,6 +10,7 @@ import java.time.Duration;
  * Redis 档位的路由器与会话索引工厂。只有类路径存在 Redisson 时才会注册实现。
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 public interface ClusterRouterFactory {
 

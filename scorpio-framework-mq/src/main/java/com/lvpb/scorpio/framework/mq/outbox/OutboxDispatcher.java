@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 上下文只包在通道的监听器里，mark* 之前清掉线程租户。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class OutboxDispatcher implements AutoCloseable {
@@ -59,7 +60,7 @@ public class OutboxDispatcher implements AutoCloseable {
         this.transport = transport;
         this.registry = registry;
         this.properties = properties;
-        this.metrics = metrics == null ? MqMetrics.NOOP : metrics;
+        this.metrics = Objects.isNull(metrics) ? MqMetrics.NOOP : metrics;
         this.owner = "mq-" + UUID.randomUUID();
     }
 
@@ -154,7 +155,7 @@ public class OutboxDispatcher implements AutoCloseable {
                 throw new PoisonMessageException("CHECKSUM_MISMATCH", new IllegalStateException("checksum"));
             }
             Class<? extends DomainEvent> type = registry.resolve(record.getEventType());
-            if (type == null) {
+            if (Objects.isNull(type)) {
                 throw new PoisonMessageException("UNKNOWN_EVENT_TYPE",
                         new IllegalStateException(String.valueOf(record.getEventType())));
             }
@@ -232,7 +233,7 @@ public class OutboxDispatcher implements AutoCloseable {
     }
 
     private Duration backoffOf(int retryCount, List<Duration> backoff) {
-        if ((backoff == null || backoff.isEmpty())) {
+        if ((Objects.isNull(backoff) || backoff.isEmpty())) {
             return Duration.ofSeconds(5);
         }
         int index = Math.min(Math.max(retryCount - 1, 0), backoff.size() - 1);
@@ -251,16 +252,19 @@ public class OutboxDispatcher implements AutoCloseable {
     }
 
     private static String nullToEmpty(@Nullable String payload) {
-        return payload == null ? "" : payload;
+        return Objects.isNull(payload) ? "" : payload;
     }
 
+    /**
+     * 关闭并释放占用的资源。
+     */
     @Override
     public void close() {
         synchronized (lifecycleLock) {
             closed = true;
             ScheduledExecutorService current = scheduler;
             scheduler = null;
-            if (current != null) {
+            if (Objects.nonNull(current)) {
                 current.shutdownNow();
             }
         }
@@ -268,6 +272,9 @@ public class OutboxDispatcher implements AutoCloseable {
 
     /**
      * 不可重试的毒消息。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     static final class PoisonMessageException extends RuntimeException {
 

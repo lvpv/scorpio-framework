@@ -6,6 +6,7 @@ import com.lvpb.scorpio.framework.core.util.Digests;
 import com.lvpb.scorpio.framework.mq.exception.MqReason;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.ext.javatime.deser.LocalDateTimeDeserializer;
@@ -17,6 +18,7 @@ import tools.jackson.databind.node.ObjectNode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Objects;
 
 /**
  * 事件 payload 协议（独立 Jackson 3 mapper，含 null 字段）。
@@ -27,6 +29,7 @@ import java.time.format.DateTimeFormatter;
  * 事件身份往返要求 timestamp 原样。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public final class EventPayloadCodec {
@@ -125,7 +128,7 @@ public final class EventPayloadCodec {
      * @param event 事件
      */
     public static void requireEventType(DomainEvent event) {
-        if ((event.getEventType() == null || event.getEventType().isBlank())) {
+        if ((!StringUtils.hasText(event.getEventType()))) {
             throw new FrameworkException(MqReason.EVENT_TYPE_MISSING);
         }
     }
@@ -149,13 +152,13 @@ public final class EventPayloadCodec {
         putLong(node, "tenantId", event.getTenantId());
         putLong(node, "userId", event.getUserId());
         putText(node, "traceId", event.getTraceId());
-        if (event.getTimestamp() == null) {
+        if (Objects.isNull(event.getTimestamp())) {
             node.putNull("timestamp");
         } else {
             node.put("timestamp", event.getTimestamp().format(TIMESTAMP));
         }
         putText(node, "eventType", event.getEventType());
-        if (event.getEventVersion() == null) {
+        if (Objects.isNull(event.getEventVersion())) {
             node.putNull("eventVersion");
         } else {
             node.put("eventVersion", event.getEventVersion());
@@ -163,7 +166,7 @@ public final class EventPayloadCodec {
     }
 
     private static void putText(ObjectNode node, String field, @Nullable String value) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             node.putNull(field);
         } else {
             node.put(field, value);
@@ -171,7 +174,7 @@ public final class EventPayloadCodec {
     }
 
     private static void putLong(ObjectNode node, String field, @Nullable Long value) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             node.putNull(field);
         } else {
             node.put(field, value);
@@ -184,7 +187,7 @@ public final class EventPayloadCodec {
             return null;
         }
         String value = node.asString();
-        return (value == null || value.isEmpty()) ? null : value;
+        return (Objects.isNull(value) || value.isEmpty()) ? null : value;
     }
 
     private static @Nullable Long longOrNull(JsonNode tree, String field) {
@@ -205,7 +208,7 @@ public final class EventPayloadCodec {
 
     private static @Nullable LocalDateTime timestamp(JsonNode tree) {
         String value = text(tree, "timestamp");
-        if (value == null) {
+        if (Objects.isNull(value)) {
             return null;
         }
         return LocalDateTime.parse(value, TIMESTAMP);

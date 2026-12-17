@@ -21,13 +21,15 @@ public final class SessionAlignedAccessToken {
 
     /**
      * 对齐 AT 过期时间与会话快照；当前请求未登录或 loginId 不一致时跳过。
+     *
+     * @param accessTokenModel 访问令牌模型
      */
     public static void alignToCurrentSession(@Nullable AccessTokenModel accessTokenModel) {
-        if (accessTokenModel == null || accessTokenModel.loginId == null) {
+        if (Objects.isNull(accessTokenModel) || Objects.isNull(accessTokenModel.loginId)) {
             return;
         }
         Object current = StpUtil.getLoginIdDefaultNull();
-        if (current == null
+        if (Objects.isNull(current)
                 || !Objects.equals(String.valueOf(current), String.valueOf(accessTokenModel.loginId))) {
             return;
         }

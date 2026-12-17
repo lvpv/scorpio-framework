@@ -7,13 +7,14 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * 对象存储 SPI（31 号 Q2——纯 objectKey 语义，六+三分片方法）。
+ * 对象存储 SPI（纯 objectKey 语义，六+三分片方法）。
  *
  * <p><b>四纪律</b>：参数只有 bucket/objectKey/stream（业务归属/元数据/可见性/
- * MultipartFile/FileMetadata 全挡在外——forge 双重耦合免疫）；返回零元数据；
+ * 不接收 MultipartFile 与文件元数据。返回值不含元数据；
  * 密钥 init 前已由 FileService 解密（实现层不落密钥日志）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface ObjectStorage {
 
@@ -86,7 +87,7 @@ public interface ObjectStorage {
         return true;
     }
 
-    // ==================== 分片三方法（Q7） ====================
+    // ==================== 分片三方法 ====================
 
     /**
      * 发起分片上传（S3 原生 initiate；local 生成 uploadId+建分片目录）。

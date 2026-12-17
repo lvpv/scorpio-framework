@@ -16,13 +16,14 @@ import org.springframework.beans.factory.ObjectProvider;
 import java.time.LocalDateTime;
 
 /**
- * 出站审计发布器（29 号 Q6——mq 事件 + slf4j 双轨 fail-open）。
+ * 出站审计发布器（mq 事件 + slf4j 双轨 fail-open）。
  *
- * <p><b>内联闭环</b>（P2-1 修正——零 ThreadLocal）：client execute 的 try/finally
+ * <p><b>内联闭环</b>（零 ThreadLocal）：client execute 的 try/finally
  * 内完成 SUCCESS/REJECTED/FAILED 三态记录；拒绝全记（防火墙 drop 语义）、
  * 失败全记、成功采样慢请求（>3s 可配）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class OutboundAuditPublisher {
@@ -43,7 +44,7 @@ public class OutboundAuditPublisher {
     }
 
     /**
-     * 出站结果终态（按状态分类——Q6 深化：2xx=SUCCESS 采样/4xx=REJECTED 全记/5xx=FAILED 全记）。
+     * 出站结果终态（按状态分类——深化：2xx=SUCCESS 采样/4xx=REJECTED 全记/5xx=FAILED 全记）。
      */
     public void recordOutcome(long startTime, String scene, String method,
                               OutboundUrlNormalizer.NormalizedTarget target, int statusCode) {
@@ -93,7 +94,7 @@ public class OutboundAuditPublisher {
      * execute finally 收口（无终态时按 FAILED 兜账——观测完整性；client 内联调用后释放）。
      */
     public void closeCall(long startTime) {
-        // P2-1 内联形态下终态在调用栈内必达（success/rejection/failure 三出口全覆盖）——
+        // 内联形态下终态在调用栈内必达（success/rejection/failure 三出口全覆盖）
         // 本方法保留为对称收口语义占位，实际终态由三个 record 之一完成
     }
 
@@ -101,10 +102,10 @@ public class OutboundAuditPublisher {
                          OutboundUrlNormalizer.@Nullable NormalizedTarget target,
                          @Nullable Integer statusCode, String result,
                          @Nullable String failureReason, long duration) {
-        String path = target == null ? null : target.path();
-        String host = target == null ? null : target.host();
-        String scheme = target == null ? null : target.scheme();
-        Integer port = target == null ? null : target.port();
+        String path = Objects.isNull(target) ? null : target.path();
+        String host = Objects.isNull(target) ? null : target.host();
+        String scheme = Objects.isNull(target) ? null : target.scheme();
+        Integer port = Objects.isNull(target) ? null : target.port();
         Long tenantId = TenantContext.getTenantId();
         String traceId = com.lvpb.scorpio.framework.core.context.TraceContext.getTraceId();
         log.info("{} scene={} method={} {}://{}:{} path={} status={} result={} reason={} latency={}ms tenant={} traceId={}",
@@ -112,7 +113,7 @@ public class OutboundAuditPublisher {
                 Objects.requireNonNullElse(statusCode, "-"), result,
                 Objects.requireNonNullElse(failureReason, "-"), duration, tenantId, traceId);
         EventBus eventBus = eventBusProvider.getIfAvailable();
-        if (eventBus == null) {
+        if (Objects.isNull(eventBus)) {
             return;
         }
         try {

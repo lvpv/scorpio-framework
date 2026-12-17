@@ -7,7 +7,7 @@ import com.lvpb.scorpio.framework.datasource.database.AbstractDatabase;
  * SQL Server 数据库实现
  *
  * @author lvpb
- * @date 2026-09-08
+ * @since 2026-09-08
  */
 public class SQLServerDatabase extends AbstractDatabase {
 
@@ -20,21 +20,52 @@ public class SQLServerDatabase extends AbstractDatabase {
     /** 默认驱动 */
     private static final String DEFAULT_DRIVER = "com.microsoft.sqlserver.jdbc.SQLServerDriver";
 
+    /**
+     * 返回数据库类型。
+     *
+     * {@inheritDoc}
+     *
+     * @return 结果
+     */
     @Override
     public DbType getDbType() {
         return DbType.SQL_SERVER;
     }
 
+    /**
+     * 返回默认 JDBC 驱动类名。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String getDefaultDriver() {
         return DEFAULT_DRIVER;
     }
 
+    /**
+     * 返回默认端口。
+     *
+     * {@inheritDoc}
+     *
+     * @return 数值
+     */
     @Override
     public int getDefaultPort() {
         return DEFAULT_PORT;
     }
 
+    /**
+     * 按主机、端口和库名拼接 JDBC URL。
+     *
+     * {@inheritDoc}
+     *
+     * @param host 主机
+     * @param port 端口
+     * @param dbName 库名称
+     * @return 文本
+     */
     @Override
     public String getConnUrl(String host, int port, String dbName) {
         int actualPort = port == 0 ? DEFAULT_PORT : port;
@@ -43,11 +74,25 @@ public class SQLServerDatabase extends AbstractDatabase {
                 + ";encrypt=false;trustServerCertificate=true";
     }
 
+    /**
+     * 返回检测连接是否可用的 SQL。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String getValidationQuery() {
         return "SELECT 1";
     }
 
+    /**
+     * 返回查询表清单的 SQL。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String getTablesSql() {
         return "SELECT t.name AS tableName, CAST(ep.value AS NVARCHAR(500)) AS tableComment, "
@@ -62,6 +107,14 @@ public class SQLServerDatabase extends AbstractDatabase {
                 + "ORDER BY t.name";
     }
 
+    /**
+     * 返回查询表字段的 SQL。
+     *
+     * {@inheritDoc}
+     *
+     * @param tableName 表名称
+     * @return 文本
+     */
     @Override
     public String getFieldsSql(String tableName) {
         return "SELECT c.name AS fieldName, ty.name AS dataType, c.max_length AS dataLength, "
@@ -81,6 +134,13 @@ public class SQLServerDatabase extends AbstractDatabase {
                 + "ORDER BY c.column_id";
     }
 
+    /**
+     * 返回本方言识别的 JDBC URL 前缀。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String getUrlPrefix() {
         return URL_PREFIX;
@@ -88,6 +148,9 @@ public class SQLServerDatabase extends AbstractDatabase {
 
     /**
      * 标识符转义：SQL Server 方括号语义（覆盖基类默认双引号）。
+     *
+     * @param identifier SQL 标识符
+     * @return 文本
      */
     @Override
     public String quoteIdentifier(String identifier) {
@@ -95,7 +158,11 @@ public class SQLServerDatabase extends AbstractDatabase {
     }
 
     /**
-     * LIMIT 语法覆盖：SQL Server 用 TOP（15 号 Q-D07）。
+     * LIMIT 语法覆盖：SQL Server 用 TOP。
+     *
+     * @param sql SQL
+     * @param limit 行数上限
+     * @return 文本
      */
     @Override
     public String buildLimitSql(String sql, int limit) {

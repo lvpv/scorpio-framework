@@ -3,6 +3,7 @@ package com.lvpb.scorpio.framework.plugin.migration;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.plugin.constant.PluginConstants;
 import com.lvpb.scorpio.framework.plugin.exception.PluginReason;
+import java.util.Objects;
 
 /**
  * 迁移计划三元组。本模块不执行 Flyway。表名把连字符换成下划线，并校验为未加引号的标识符。
@@ -10,6 +11,9 @@ import com.lvpb.scorpio.framework.plugin.exception.PluginReason;
  * @param pluginId     插件 ID
  * @param location     classpath 位置
  * @param historyTable 历史表名
+ *
+ * @author lvpb
+ * @since 2026-12-02
  */
 public record PluginMigrationPlan(String pluginId, String location, String historyTable) {
 
@@ -18,7 +22,7 @@ public record PluginMigrationPlan(String pluginId, String location, String histo
      * @return 计划
      */
     public static PluginMigrationPlan of(String pluginId) {
-        if (pluginId == null || !pluginId.matches("[a-z0-9-]{3,64}")) {
+        if (Objects.isNull(pluginId) || !pluginId.matches("[a-z0-9-]{3,64}")) {
             throw new FrameworkException(PluginReason.PLUGIN_DESCRIPTOR_VALIDATION_FAILED,
                     "插件 id 不能生成迁移计划: " + pluginId);
         }

@@ -12,6 +12,7 @@ import java.util.Map;
  * 同一次导出同一字典类型复用映射。展示层不做标签到值的反向翻译。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class TransDictProviderAdapter implements ExcelDictProvider {
 
@@ -24,16 +25,41 @@ public class TransDictProviderAdapter implements ExcelDictProvider {
         this.translationService = translationService;
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param dictType 字典类型
+     * @return 键值结果
+     */
     @Override
     public Map<String, String> labelValueMap(String dictType) {
         return translationService.dictEntries(dictType);
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param dictType 字典类型
+     * @return 结果集合
+     */
     @Override
     public List<String> dropdownLabels(String dictType) {
         return List.copyOf(translationService.dictEntries(dictType).keySet());
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param dictType 字典类型
+     * @param value 值
+     * @return 文本
+     */
     @Override
     public @Nullable String toLabel(String dictType, @Nullable String value) {
         return translationService.exportLabel(dictType, value);

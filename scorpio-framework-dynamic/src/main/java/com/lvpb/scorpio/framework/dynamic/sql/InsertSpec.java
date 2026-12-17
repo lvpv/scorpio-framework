@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
  * 参数化 INSERT（动态表写路径——禁止原始列名/SQL 片段）。
  *
  * @author lvpb
+ * @since 2026-12-17
  */
 public final class InsertSpec {
 
@@ -25,28 +26,63 @@ public final class InsertSpec {
         this.table = table;
     }
 
+    /**
+     * 指定写入的表。
+     *
+     * @param table 表
+     * @return 新的实例
+     */
     public static @NonNull InsertSpec into(@NonNull SafeIdentifier table) {
         return new InsertSpec(Objects.requireNonNull(table, "table"));
     }
 
+    /**
+     * 指定写入的表。
+     *
+     * @param table 表
+     * @return 新的实例
+     */
     public static @NonNull InsertSpec into(@NonNull String table) {
         return into(SafeIdentifier.of(table));
     }
 
+    /**
+     * 使用 MySQL 引号和类型。
+     *
+     * @return 当前对象，便于链式调用
+     */
     public @NonNull InsertSpec mysql() {
         return quote('`');
     }
 
+    /**
+     * 返回本方言的标识符引号。
+     *
+     * @param quoteChar 引号字符
+     * @return 当前对象，便于链式调用
+     */
     public @NonNull InsertSpec quote(char quoteChar) {
         this.quote = quoteChar;
         return this;
     }
 
+    /**
+     * 设置字段值。
+     *
+     * @param column 列
+     * @param value 值
+     * @return 当前对象，便于链式调用
+     */
     public @NonNull InsertSpec set(@NonNull String column, @Nullable Object value) {
         values.put(SafeIdentifier.of(column), value);
         return this;
     }
 
+    /**
+     * 编译成带参数的 SQL。
+     *
+     * @return 结果
+     */
     public @NonNull Compiled compile() {
         if (values.isEmpty()) {
             throw new FrameworkException(DynamicReason.QUERY_EMPTY_PROJECTION);

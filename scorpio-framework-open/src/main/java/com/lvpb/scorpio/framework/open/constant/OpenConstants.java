@@ -3,9 +3,10 @@ package com.lvpb.scorpio.framework.open.constant;
 import org.springframework.util.ClassUtils;
 
 /**
- * open 模块常量（28 号规格——key 空间与协议契约的单一事实源）
+ * open 模块常量（key 空间与协议契约的单一事实源）
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class OpenConstants {
 

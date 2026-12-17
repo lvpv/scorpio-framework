@@ -11,6 +11,9 @@ import java.util.Map;
 
 /**
  * 包摘要。清单是按路径排序的 {@code name|sha256} 行，签名覆盖该文本的 UTF-8。
+ *
+ * @author lvpb
+ * @since 2026-12-02
  */
 public final class PackageDigests {
 

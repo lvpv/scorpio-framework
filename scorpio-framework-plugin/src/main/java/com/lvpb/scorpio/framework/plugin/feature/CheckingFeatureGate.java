@@ -7,10 +7,14 @@ import org.springframework.context.ApplicationContext;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
  * 检查模式。STRICT 每次询问当前门禁；STARTUP 在单例就绪后把已声明功能码冻成快照。
+ *
+ * @author lvpb
+ * @since 2026-12-15
  */
 public final class CheckingFeatureGate implements SmartInitializingSingleton {
 
@@ -49,11 +53,26 @@ public final class CheckingFeatureGate implements SmartInitializingSingleton {
      */
     public FeatureGate effective() {
         return new FeatureGate() {
+            /**
+             * 是否已启用。
+             *
+             * {@inheritDoc}
+             *
+             * @param featureCode 功能编码
+             * @return 是否成立
+             */
             @Override
             public boolean isEnabled(String featureCode) {
                 return CheckingFeatureGate.this.isEnabled(featureCode);
             }
 
+            /**
+             * 返回版本或形态。
+             *
+             * {@inheritDoc}
+             *
+             * @return 文本
+             */
             @Override
             public String edition() {
                 return delegate.edition();
@@ -67,15 +86,20 @@ public final class CheckingFeatureGate implements SmartInitializingSingleton {
      */
     public boolean isEnabled(String featureCode) {
         Map<String, Boolean> frozen = snapshot;
-        if (mode == CheckMode.STARTUP && frozen != null) {
+        if (mode == CheckMode.STARTUP && Objects.nonNull(frozen)) {
             return Boolean.TRUE.equals(frozen.get(featureCode));
         }
         return delegate.isEnabled(featureCode);
     }
 
+    /**
+     * 全部单例就绪后做启动检查或注册。
+     *
+     * {@inheritDoc}
+     */
     @Override
     public void afterSingletonsInstantiated() {
-        if (mode != CheckMode.STARTUP || applicationContext == null || snapshot != null) {
+        if (mode != CheckMode.STARTUP || Objects.isNull(applicationContext) || Objects.nonNull(snapshot)) {
             return;
         }
         snapshot = capture(delegate, RequiresFeatureCodes.collect(applicationContext));

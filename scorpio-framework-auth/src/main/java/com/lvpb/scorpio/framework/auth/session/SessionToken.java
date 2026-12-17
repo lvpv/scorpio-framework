@@ -12,6 +12,9 @@ import org.jspecify.annotations.Nullable;
  * @param userId           用户 ID
  * @param tenantId         租户 ID（单租户语义关闭时可为 null）
  * @param payload          业务扩展载荷
+ *
+ * @author lvpb
+ * @since 2026-12-04
  */
 public record SessionToken(
         String tokenValue,

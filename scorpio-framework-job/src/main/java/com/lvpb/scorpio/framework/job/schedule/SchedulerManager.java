@@ -18,15 +18,18 @@ import org.quartz.SimpleScheduleBuilder;
 import org.quartz.Trigger;
 import org.quartz.TriggerBuilder;
 import org.quartz.TriggerKey;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
+import java.util.Objects;
 
 /**
  * Quartz 调度管理薄壳。消费 Boot 的 Scheduler，不自建 FactoryBean。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class SchedulerManager {
 
@@ -56,7 +59,7 @@ public class SchedulerManager {
         JobDetail jobDetail = JobBuilder.newJob(INVOKER_CLASS)
                 .withIdentity(jobKey)
                 .storeDurably()
-                .withDescription((config.description() == null ? "" : config.description()))
+                .withDescription((Objects.isNull(config.description()) ? "" : config.description()))
                 .usingJobData(jobDataOf(config))
                 .build();
         Trigger trigger = triggerOf(config);
@@ -171,11 +174,11 @@ public class SchedulerManager {
      */
     public @Nullable LocalDateTime nextFireTime(JobConfig config) throws SchedulerException {
         Trigger trigger = scheduler.getTrigger(triggerKeyOf(config));
-        if (trigger == null) {
+        if (Objects.isNull(trigger)) {
             return null;
         }
         Date next = trigger.getNextFireTime();
-        return next == null ? null : LocalDateTime.ofInstant(next.toInstant(), ZoneId.systemDefault());
+        return Objects.isNull(next) ? null : LocalDateTime.ofInstant(next.toInstant(), ZoneId.systemDefault());
     }
 
     private void validate(JobConfig config) {
@@ -204,25 +207,25 @@ public class SchedulerManager {
         dataMap.put("jobName", config.jobName());
         dataMap.put("jobGroup", config.jobGroup());
         dataMap.put("handlerCode", config.handlerCode());
-        dataMap.put("params", (config.params() == null ? "" : config.params()));
+        dataMap.put("params", (Objects.isNull(config.params()) ? "" : config.params()));
         dataMap.put("concurrentPolicy", config.concurrentPolicy());
         dataMap.put("retryCount", config.retryCount());
-        dataMap.put("retryIntervalMs", config.retryIntervalMs() == null ? 0 : config.retryIntervalMs());
-        dataMap.put("monitorTimeoutMs", config.monitorTimeoutMs() == null ? 0 : config.monitorTimeoutMs());
+        dataMap.put("retryIntervalMs", Objects.isNull(config.retryIntervalMs()) ? 0 : config.retryIntervalMs());
+        dataMap.put("monitorTimeoutMs", Objects.isNull(config.monitorTimeoutMs()) ? 0 : config.monitorTimeoutMs());
         dataMap.put("idempotentFlag", config.idempotentFlag());
-        dataMap.put("alarmTargets", (config.alarmTargets() == null ? "" : config.alarmTargets()));
-        dataMap.put("logRetentionDays", config.logRetentionDays() == null
+        dataMap.put("alarmTargets", (Objects.isNull(config.alarmTargets()) ? "" : config.alarmTargets()));
+        dataMap.put("logRetentionDays", Objects.isNull(config.logRetentionDays())
                 ? -1 : config.logRetentionDays());
         return dataMap;
     }
 
     private JobDataMap triggerData(@Nullable String operator, @Nullable String appId) {
         JobDataMap dataMap = new JobDataMap();
-        if ((operator != null && !operator.isBlank())) {
+        if ((StringUtils.hasText(operator))) {
             dataMap.put("triggerOperator", operator);
             dataMap.put("triggerType", "MANUAL");
         }
-        if ((appId != null && !appId.isBlank())) {
+        if ((StringUtils.hasText(appId))) {
             dataMap.put("triggerAppId", appId);
             dataMap.put("triggerType", "OPEN_API");
         }
@@ -234,7 +237,7 @@ public class SchedulerManager {
                 .withIdentity(triggerKeyOf(config))
                 .forJob(jobKeyOf(config));
         if (JobConfig.SCHEDULE_ONCE.equals(config.scheduleType())) {
-            if (config.fireOnceTime() == null) {
+            if (Objects.isNull(config.fireOnceTime())) {
                 throw new IllegalArgumentException("ONCE 任务缺 fireOnceTime: " + config.jobName());
             }
             Date fireAt = Date.from(config.fireOnceTime()
@@ -244,7 +247,7 @@ public class SchedulerManager {
                     .startAt(fireAt)
                     .build();
         }
-        if ((config.cronExpression() == null || config.cronExpression().isBlank())) {
+        if ((!StringUtils.hasText(config.cronExpression()))) {
             throw new IllegalArgumentException("CRON 任务缺表达式: " + config.jobName());
         }
         CronScheduleBuilder cronBuilder = CronScheduleBuilder

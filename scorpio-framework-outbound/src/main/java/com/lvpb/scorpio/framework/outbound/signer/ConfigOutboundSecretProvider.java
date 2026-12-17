@@ -4,8 +4,10 @@ import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.outbound.exception.OutboundReason;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -15,6 +17,7 @@ import java.util.function.Function;
  * 非 FPC1 明文可用，并按场景告警一次（仅建议开发环境）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class ConfigOutboundSecretProvider implements OutboundSecretProvider {
@@ -32,20 +35,31 @@ public class ConfigOutboundSecretProvider implements OutboundSecretProvider {
     public ConfigOutboundSecretProvider(Map<String, String> configuredSecrets,
                                         @Nullable Function<String, String> fpc1Decrypt,
                                         @Nullable String appId) {
-        this.configuredSecrets = configuredSecrets == null ? Map.of() : configuredSecrets;
+        this.configuredSecrets = Objects.isNull(configuredSecrets) ? Map.of() : configuredSecrets;
         this.fpc1Decrypt = fpc1Decrypt;
         this.appId = appId;
     }
 
+    /**
+     * 按场景读取签名密钥。
+     *
+     * @param scene 场景
+     * @return 文本
+     */
     @Override
     public @Nullable String secretOf(String scene) {
         String raw = configuredSecrets.get(scene);
-        if ((raw == null || raw.isBlank())) {
+        if ((!StringUtils.hasText(raw))) {
             return null;
         }
         return decrypt(scene, raw);
     }
 
+    /**
+     * 返回签名使用的应用标识。
+     *
+     * @return 文本
+     */
     @Override
     public @Nullable String appId() {
         return appId;
@@ -58,12 +72,12 @@ public class ConfigOutboundSecretProvider implements OutboundSecretProvider {
             }
             return raw;
         }
-        if (fpc1Decrypt == null) {
+        if (Objects.isNull(fpc1Decrypt)) {
             throw new FrameworkException(OutboundReason.OUTBOUND_SECRET_INVALID);
         }
         try {
             String text = fpc1Decrypt.apply(raw);
-            if ((text == null || text.isBlank()) || text.startsWith("FPC1:")) {
+            if ((!StringUtils.hasText(text)) || text.startsWith("FPC1:")) {
                 throw new FrameworkException(OutboundReason.OUTBOUND_SECRET_INVALID);
             }
             return text;

@@ -12,9 +12,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
- * 公式执行引擎（35 号 Q6——拓扑执行+STRICT/LENIENT 双模式）。
+ * 公式执行引擎（拓扑执行+STRICT/LENIENT 双模式）。
  *
  * <p><b>执行循环</b>：按拓扑序逐条求值（编译期已定序——运行期纯消费
  * 零环检测）；失败进 errors；LENIENT 下依赖失败者的字段进 skipped
@@ -30,12 +31,13 @@ import java.util.Map;
  * env 注入闭包函数——求值时直调 Provider）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 public class FormulaExecutionEngine {
 
     /**
-     * 执行模式（Q6——调用方逐次传，引擎不猜场景）。
+     * 执行模式（调用方逐次传，引擎不猜场景）。
      */
     public enum Mode {
         /**
@@ -82,12 +84,12 @@ public class FormulaExecutionEngine {
         List<String> failedFields = new ArrayList<>();
         for (String fieldCode : set.topologicalOrder()) {
             FormulaSet.FormulaBinding binding = set.bindings().get(fieldCode);
-            if ((binding) == null) {
+            if (Objects.isNull(binding)) {
                 continue;
             }
             // LENIENT 级联跳过：依赖字段已失败 → UPSTREAM_FAILED（根因指认）
             String upstream = firstFailedDependency(binding.dependsOn(), failedFields);
-            if ((upstream) != null) {
+            if (Objects.nonNull(upstream)) {
                 skipped.add(FieldError.upstream(fieldCode, upstream));
                 failedFields.add(fieldCode);
                 continue;
@@ -123,18 +125,32 @@ public class FormulaExecutionEngine {
         AggregateDataProvider aggregate = context.aggregateProvider();
         // Aviator 函数调用 env 形态：变量名 → AviatorFunction 实例
         env.put("__lookup", new com.googlecode.aviator.runtime.function.AbstractFunction() {
+            /**
+             * LOOKUP 占位函数名。
+             *
+             * @return __lookup
+             */
             @Override
             public String getName() {
                 return "__lookup";
             }
 
+            /**
+             * 按对象、字段和条件调用 LOOKUP。未注册 Provider 时失败。
+             *
+             * @param evalEnv 执行环境
+             * @param objectCode 对象编码
+             * @param fieldCode 字段编码
+             * @param condition 条件
+             * @return 查询结果
+             */
             @Override
             public com.googlecode.aviator.runtime.type.AviatorObject call(
                     Map<String, Object> evalEnv,
                     com.googlecode.aviator.runtime.type.AviatorObject objectCode,
                     com.googlecode.aviator.runtime.type.AviatorObject fieldCode,
                     com.googlecode.aviator.runtime.type.AviatorObject condition) {
-                if ((lookup) == null) {
+                if (Objects.isNull(lookup)) {
                     throw new FrameworkException(ExpressionReason.EXPR_PROVIDER_MISSING, "LOOKUP Provider 未注册");
                 }
                 Object result = lookup.lookup(new LookupDataProvider.LookupRequest(
@@ -145,18 +161,32 @@ public class FormulaExecutionEngine {
             }
         });
         env.put("__aggregate", new com.googlecode.aviator.runtime.function.AbstractFunction() {
+            /**
+             * AGGREGATE 占位函数名。
+             *
+             * @return __aggregate
+             */
             @Override
             public String getName() {
                 return "__aggregate";
             }
 
+            /**
+             * 按关联、字段和聚合函数调用 AGGREGATE。未注册 Provider 时失败。
+             *
+             * @param evalEnv 执行环境
+             * @param relationCode 关联编码
+             * @param fieldCode 字段编码
+             * @param aggregateFn 聚合函数
+             * @return 聚合结果
+             */
             @Override
             public com.googlecode.aviator.runtime.type.AviatorObject call(
                     Map<String, Object> evalEnv,
                     com.googlecode.aviator.runtime.type.AviatorObject relationCode,
                     com.googlecode.aviator.runtime.type.AviatorObject fieldCode,
                     com.googlecode.aviator.runtime.type.AviatorObject aggregateFn) {
-                if ((aggregate) == null) {
+                if (Objects.isNull(aggregate)) {
                     throw new FrameworkException(ExpressionReason.EXPR_PROVIDER_MISSING, "AGGREGATE Provider 未注册");
                 }
                 Object result = aggregate.aggregate(new AggregateDataProvider.AggregateRequest(
@@ -172,7 +202,7 @@ public class FormulaExecutionEngine {
      * Java 值转 Aviator 值（Provider 返回值适配）。
      */
     private com.googlecode.aviator.runtime.type.AviatorObject toAviator(Object value) {
-        if ((value) == null) {
+        if (Objects.isNull(value)) {
             return com.googlecode.aviator.runtime.type.AviatorNil.NIL;
         }
         if (value instanceof Number number) {
@@ -209,10 +239,10 @@ public class FormulaExecutionEngine {
         String message = exception.getMessage();
         FormulaErrorType type;
         ExpressionReason reason = exception.getReason() instanceof ExpressionReason r ? r : null;
-        if (reason == ExpressionReason.EXPR_TIMEOUT || (message != null && message.contains("超时"))) {
+        if (reason == ExpressionReason.EXPR_TIMEOUT || (Objects.nonNull(message) && message.contains("超时"))) {
             type = FormulaErrorType.TIMEOUT;
         } else if (reason == ExpressionReason.EXPR_UNKNOWN_VARIABLE
-                || (message != null && (message.contains("未声明的变量") || message.contains("未知变量")))) {
+                || (Objects.nonNull(message) && (message.contains("未声明的变量") || message.contains("未知变量")))) {
             type = FormulaErrorType.VARIABLE_MISSING;
         } else {
             type = FormulaErrorType.EXECUTION_FAILED;

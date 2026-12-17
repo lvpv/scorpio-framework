@@ -23,6 +23,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.ExecutorService;
@@ -36,6 +37,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * IN_PROCESS 宿主。{@code prepare} 不进入当前映射；健康检查通过后才原子替换。
+ *
+ * @author lvpb
+ * @since 2026-12-15
  */
 @Slf4j
 public class PluginRuntimeManager {
@@ -70,12 +74,12 @@ public class PluginRuntimeManager {
                                 ScorpioPluginProperties.PackageLimits limits, Duration healthTimeout,
                                 Duration swapGrace) {
         this.hostContext = hostContext;
-        this.catalog = catalog == null ? PluginApiCatalog.none() : catalog;
-        this.verifier = verifier == null ? PackageSignatureVerifier.ED25519 : verifier;
-        this.trustedKeys = trustedKeys == null ? Map.of() : Map.copyOf(trustedKeys);
+        this.catalog = Objects.isNull(catalog) ? PluginApiCatalog.none() : catalog;
+        this.verifier = Objects.isNull(verifier) ? PackageSignatureVerifier.ED25519 : verifier;
+        this.trustedKeys = Objects.isNull(trustedKeys) ? Map.of() : Map.copyOf(trustedKeys);
         this.limits = limits;
-        this.healthTimeout = healthTimeout == null ? Duration.ofSeconds(30) : healthTimeout;
-        this.swapGrace = swapGrace == null ? Duration.ofSeconds(5) : swapGrace;
+        this.healthTimeout = Objects.isNull(healthTimeout) ? Duration.ofSeconds(30) : healthTimeout;
+        this.swapGrace = Objects.isNull(swapGrace) ? Duration.ofSeconds(5) : swapGrace;
     }
 
     /**
@@ -132,7 +136,7 @@ public class PluginRuntimeManager {
                     "健康检查失败: " + instance.descriptor().id());
         }
         PluginInstance previous = running.put(instance.descriptor().id(), instance);
-        if (previous != null && previous != instance) {
+        if (Objects.nonNull(previous) && previous != instance) {
             scheduleClose(previous);
         }
         log.info("[scorpio][plugin] 插件进入运行: {} v{}", instance.descriptor().id(), instance.descriptor().version());
@@ -253,7 +257,7 @@ public class PluginRuntimeManager {
                 throw new FrameworkException(PluginReason.PLUGIN_RUNTIME_ERROR, "插件类无法加载: " + className, ex);
             }
             if (type.isInterface() || type.isAnnotation()
-                    || AnnotationUtils.findAnnotation(type, Component.class) == null) {
+                    || Objects.isNull(AnnotationUtils.findAnnotation(type, Component.class))) {
                 continue;
             }
             child.register(type);
@@ -272,14 +276,14 @@ public class PluginRuntimeManager {
 
     private static void closeQuietly(@Nullable AnnotationConfigApplicationContext child,
                                      @Nullable PluginClassLoader classLoader) {
-        if (child != null) {
+        if (Objects.nonNull(child)) {
             try {
                 child.close();
             } catch (RuntimeException ignored) {
                 // 失败路径继续关 ClassLoader
             }
         }
-        if (classLoader != null) {
+        if (Objects.nonNull(classLoader)) {
             try {
                 classLoader.close();
             } catch (IOException ignored) {
@@ -307,18 +311,38 @@ public class PluginRuntimeManager {
             this.context = context;
         }
 
+        /**
+         * 返回插件描述。
+         *
+         * @return 结果
+         */
         public PluginDescriptor descriptor() {
             return descriptor;
         }
 
+        /**
+         * 返回扫描的基础包。
+         *
+         * @return 文本
+         */
         public String basePackage() {
             return basePackage;
         }
 
+        /**
+         * 返回插件类加载器。
+         *
+         * @return 结果
+         */
         public PluginClassLoader classLoader() {
             return classLoader;
         }
 
+        /**
+         * 返回当前上下文。
+         *
+         * @return 结果
+         */
         public AnnotationConfigApplicationContext context() {
             return context;
         }

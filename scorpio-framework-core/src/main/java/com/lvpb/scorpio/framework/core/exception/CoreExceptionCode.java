@@ -27,6 +27,7 @@ public enum CoreExceptionCode implements ExceptionCode {
     DATA_VALIDATION_FAILED(10000001007L, "数据校验未通过"),
     /** 请求体过大；HTTP 413 */
     REQUEST_BODY_TOO_LARGE(10000001008L, "请求体过大") {
+        /** {@inheritDoc} */
         @Override
         public int httpStatus() {
             return 413;
@@ -47,6 +48,7 @@ public enum CoreExceptionCode implements ExceptionCode {
     TOKEN_EXPIRED(10000002007L, "访问令牌已过期"),
     /** 客户端身份未获授权；HTTP 401 */
     CLIENT_UNAUTHORIZED(10000002008L, "客户端身份未获授权") {
+        /** {@inheritDoc} */
         @Override
         public int httpStatus() {
             return 401;
@@ -87,6 +89,7 @@ public enum CoreExceptionCode implements ExceptionCode {
     TENANT_REQUIRED(10000005002L, "租户上下文缺失"),
     /** 中间件服务不可用；HTTP 503 */
     MIDDLEWARE_UNAVAILABLE(10000005003L, "中间件服务不可用") {
+        /** {@inheritDoc} */
         @Override
         public int httpStatus() {
             return 503;
@@ -104,11 +107,13 @@ public enum CoreExceptionCode implements ExceptionCode {
         this.message = message;
     }
 
+    /** {@inheritDoc} */
     @Override
     public long code() {
         return code;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String message() {
         return message;

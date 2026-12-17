@@ -1,9 +1,10 @@
 package com.lvpb.scorpio.framework.log.annotation;
 
 /**
- * 风险等级（39 号 Q6——高风险操作建议 RELIABLE/SYNC 的注解声明位）。
+ * 风险等级（高风险操作建议 RELIABLE/SYNC 的注解声明位）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public enum RiskLevel {
 

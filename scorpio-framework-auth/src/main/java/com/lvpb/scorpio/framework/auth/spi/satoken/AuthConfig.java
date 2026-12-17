@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
  * @param activeTimeoutSeconds 无操作失效秒；-1 不限（动态·登录）
  * @param concurrent           同端并发；false=互斥（动态·全局）
  * @param share                是否共用 token（动态·全局）
- * @param maxLoginCount        同账号最大登录数；-1 不限（动态·全局）
+ * @param maxLoginCount 同账号最大登录数；-1 不限（动态·全局）
  * @author lvpb
  * @since 2026-12-03
  */

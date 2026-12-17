@@ -4,13 +4,14 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * cache 模块配置面（24 号规格——Q2 拓扑驱动 + Q8 配置极简）
+ * cache 模块配置面
  *
- * <p>配置极简是刻意的（forge 同判）：全部策略在注解里显式声明（显式优于隐式），
+ * <p>配置极简是刻意的：全部策略在注解里显式声明（显式优于隐式），
  * 配置面只管实例级开关与应用编码；Redis 拓扑由 spring.data.redis 标准段驱动
  * （redisson starter 原生三模式自适应），本模块只做启动期自知暴露。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Data
 @ConfigurationProperties(prefix = "scorpio.cache")

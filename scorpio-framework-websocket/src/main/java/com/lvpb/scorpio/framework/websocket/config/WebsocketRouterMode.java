@@ -4,11 +4,13 @@ import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.websocket.exception.WebsocketReason;
 
 import java.util.Locale;
+import org.springframework.util.StringUtils;
 
 /**
  * 路由档位：auto、local、redis。
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 public enum WebsocketRouterMode {
 
@@ -26,7 +28,7 @@ public enum WebsocketRouterMode {
      * @return 档位
      */
     public static WebsocketRouterMode parse(String raw) {
-        if (raw == null || raw.isBlank()) {
+        if (!StringUtils.hasText(raw)) {
             return AUTO;
         }
         return switch (raw.trim().toLowerCase(Locale.ROOT)) {

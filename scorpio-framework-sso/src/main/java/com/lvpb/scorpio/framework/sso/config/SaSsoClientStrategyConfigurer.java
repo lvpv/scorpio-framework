@@ -14,10 +14,17 @@ import org.springframework.beans.factory.ObjectProvider;
  * SSO Client Strategy：ticketResultHandle → {@link SsoClientTicketLogin} + redirect。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class SaSsoClientStrategyConfigurer {
 
+    /**
+     * 创建实例。
+     *
+     * @param authSessionProvider 认证会话提供方
+     * @param authProviderProvider 认证提供方提供方
+     */
     public SaSsoClientStrategyConfigurer(
             ObjectProvider<AuthSession> authSessionProvider,
             ObjectProvider<AuthProvider> authProviderProvider) {

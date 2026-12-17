@@ -2,10 +2,11 @@ package com.lvpb.scorpio.framework.websocket.auth;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * 实时会话主体（36 号 Q5——租户级 Principal 五元组）。
+ * 实时会话主体（租户级 Principal 五元组）。
  *
  * <p>连接认证成功后建立，随会话生命周期存在——推送路由与频道授权的
  * 身份锚（tenantId 参与频道 key 构成租户隔离）。permissions 为
@@ -18,6 +19,7 @@ import java.util.Set;
  * @param sessionId  会话标识（本连接唯一）
  * @param permissions 权限快照（可空——认证器提供的场景）
  * @author lvpb
+ * @since 2026-12-02
  */
 public record RealtimePrincipal(
         Long tenantId,
@@ -34,6 +36,6 @@ public record RealtimePrincipal(
      * @return true 有（无权限快照时 false——fail-closed）
      */
     public boolean hasPermission(String permission) {
-        return permissions != null && permissions.contains(permission);
+        return Objects.nonNull(permissions) && permissions.contains(permission);
     }
 }

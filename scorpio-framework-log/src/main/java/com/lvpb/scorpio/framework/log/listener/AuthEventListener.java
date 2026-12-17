@@ -18,14 +18,19 @@ import com.lvpb.scorpio.framework.log.model.LoginLogEntry;
 import com.lvpb.scorpio.framework.log.model.LoginType;
 import java.time.LocalDateTime;
 import java.util.Locale;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * 登录日志：监听 auth 会话事件并投递 {@link LoginLogEntry}。
  *
  * <p>无 mq 时依赖 {@code ApplicationEventPublisher} 本地投递（见 auth
  * {@code AuthDomainEventPublisher}）；监听失败不阻断登录主流程。</p>
+ *
+ * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class AuthEventListener {
@@ -33,11 +38,22 @@ public class AuthEventListener {
     private final ScorpioLogProperties properties;
     private final LogDeliveryRouter router;
 
+    /**
+     * 认证事件监听器。
+     *
+     * @param properties 配置
+     * @param router 路由器
+     */
     public AuthEventListener(ScorpioLogProperties properties, LogDeliveryRouter router) {
         this.properties = properties;
         this.router = router;
     }
 
+    /**
+     * 处理登录成功。
+     *
+     * @param event 事件
+     */
     @org.springframework.context.event.EventListener
     public void onLoginSuccess(AuthLoginSuccessEvent event) {
         record(
@@ -55,6 +71,11 @@ public class AuthEventListener {
                 event.getClientType());
     }
 
+    /**
+     * 处理登录失败。
+     *
+     * @param event 事件
+     */
     @org.springframework.context.event.EventListener
     public void onLoginFailure(AuthLoginFailureEvent event) {
         record(
@@ -72,6 +93,11 @@ public class AuthEventListener {
                 event.getClientType());
     }
 
+    /**
+     * 登出时记录登录日志。
+     *
+     * @param event 事件
+     */
     @org.springframework.context.event.EventListener
     public void onLogout(AuthUserLogoutEvent event) {
         // 登出日志默认关闭；系统配置 audit.login.record-logout=true 时才记录
@@ -93,6 +119,11 @@ public class AuthEventListener {
                 event.getClientType());
     }
 
+    /**
+     * 被踢下线时记录登录日志。
+     *
+     * @param event 事件
+     */
     @org.springframework.context.event.EventListener
     public void onKickout(AuthUserKickoutEvent event) {
         record(
@@ -110,6 +141,11 @@ public class AuthEventListener {
                 event.getClientType());
     }
 
+    /**
+     * 会话被顶替时记录登录日志。
+     *
+     * @param event 事件
+     */
     @org.springframework.context.event.EventListener
     public void onReplaced(AuthUserReplacedEvent event) {
         record(
@@ -145,35 +181,35 @@ public class AuthEventListener {
         }
         try {
             UserInfo user = UserContext.getUser();
-            String ua = (userAgent == null ? "" : userAgent);
-            String clientIp = (ip == null || ip.isBlank() ? RequestContext.getClientIp() : ip);
-            clientIp = ((clientIp == null ? null : clientIp.trim()) == null || (clientIp == null ? null : clientIp.trim()).isEmpty() ? null : (clientIp == null ? null : clientIp.trim()));
-            String resolvedUa = (ua == null || ua.isBlank() ? RequestContext.getUserAgent() : ua);
-            resolvedUa = ((resolvedUa == null ? null : resolvedUa.trim()) == null || (resolvedUa == null ? null : resolvedUa.trim()).isEmpty() ? null : (resolvedUa == null ? null : resolvedUa.trim()));
+            String ua = (Objects.isNull(userAgent) ? "" : userAgent);
+            String clientIp = (!StringUtils.hasText(ip) ? RequestContext.getClientIp() : ip);
+            clientIp = Objects.isNull(clientIp) || clientIp.trim().isEmpty() ? null : clientIp.trim();
+            String resolvedUa = (!StringUtils.hasText(ua) ? RequestContext.getUserAgent() : ua);
+            resolvedUa = Objects.isNull(resolvedUa) || resolvedUa.trim().isEmpty() ? null : resolvedUa.trim();
             LoginLogEntry entry = new LoginLogEntry(
                     null,
                     tenantId,
                     userId,
-                    (eventUsername != null && !eventUsername.isBlank())
+                    (StringUtils.hasText(eventUsername))
                             ? eventUsername
-                            : (user != null ? user.getUsername() : null),
+                            : (Objects.nonNull(user) ? user.getUsername() : null),
                     loginType.name(),
                     success,
-                    (failureCode == null || failureCode.isEmpty() ? null : failureCode),
-                    (failureReason == null || failureReason.isEmpty() ? null : failureReason),
+                    (Objects.isNull(failureCode) || failureCode.isEmpty() ? null : failureCode),
+                    (Objects.isNull(failureReason) || failureReason.isEmpty() ? null : failureReason),
                     clientIp,
                     LogRequestCollector.locate(clientIp),
-                    parseBrowser((resolvedUa == null ? "" : resolvedUa)),
-                    parseOs((resolvedUa == null ? "" : resolvedUa)),
+                    parseBrowser((Objects.isNull(resolvedUa) ? "" : resolvedUa)),
+                    parseOs((Objects.isNull(resolvedUa) ? "" : resolvedUa)),
                     resolvedUa,
-                    (clientId == null || clientId.isEmpty() ? null : clientId),
-                    (clientType == null || clientType.isEmpty() ? null : clientType),
+                    (Objects.isNull(clientId) || clientId.isEmpty() ? null : clientId),
+                    (Objects.isNull(clientType) || clientType.isEmpty() ? null : clientType),
                     null,
-                    (grantType == null || grantType.isEmpty() ? null : grantType),
-                    (TraceContext.getTraceId() == null || TraceContext.getTraceId().isEmpty() ? null : TraceContext.getTraceId()),
+                    (Objects.isNull(grantType) || grantType.isEmpty() ? null : grantType),
+                    (Objects.isNull(TraceContext.getTraceId()) || TraceContext.getTraceId().isEmpty() ? null : TraceContext.getTraceId()),
                     LocalDateTime.now());
             LogDelivery delivery = router.route(LogDeliveryMode.valueOf(properties.getLogin().getDelivery()));
-            if (delivery == null) {
+            if (Objects.isNull(delivery)) {
                 log.warn("[scorpio][log] 登录日志无可用投递器，丢弃 type={}", loginType);
                 return;
             }
@@ -185,7 +221,7 @@ public class AuthEventListener {
     }
 
     private static @Nullable String parseBrowser(String ua) {
-        if ((ua == null || ua.isBlank())) {
+        if ((!StringUtils.hasText(ua))) {
             return null;
         }
         String lower = ua.toLowerCase(Locale.ROOT);
@@ -208,7 +244,7 @@ public class AuthEventListener {
     }
 
     private static @Nullable String parseOs(String ua) {
-        if ((ua == null || ua.isBlank())) {
+        if ((!StringUtils.hasText(ua))) {
             return null;
         }
         String lower = ua.toLowerCase(Locale.ROOT);

@@ -10,10 +10,12 @@ import org.redisson.api.RTopic;
 import org.redisson.api.RedissonClient;
 import org.redisson.client.codec.StringCodec;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -27,6 +29,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * TENANT 行或非 JOB_RPC/FLOW_API 的 allowPrivate 在严格加载时失败。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class OutboundWhitelistSnapshot {
@@ -65,9 +68,9 @@ public class OutboundWhitelistSnapshot {
                                     @Nullable Object redisson,
                                     Duration refreshInterval) {
         this.store = store;
-        this.refreshInterval = refreshInterval == null ? Duration.ZERO : refreshInterval;
+        this.refreshInterval = Objects.isNull(refreshInterval) ? Duration.ZERO : refreshInterval;
         this.sourceId = UUID.randomUUID().toString();
-        if (redisson != null) {
+        if (Objects.nonNull(redisson)) {
             bindRedisson(redisson);
         }
     }
@@ -98,7 +101,7 @@ public class OutboundWhitelistSnapshot {
      * 严格启动加载。非法行失败。
      */
     public void reloadStrict() {
-        if (store == null) {
+        if (Objects.isNull(store)) {
             rules.set(List.of());
             sceneControls.set(List.of());
             return;
@@ -121,7 +124,7 @@ public class OutboundWhitelistSnapshot {
      * @param trigger 触发源
      */
     public void reloadQuietly(String trigger) {
-        if (store == null) {
+        if (Objects.isNull(store)) {
             return;
         }
         try {
@@ -148,7 +151,7 @@ public class OutboundWhitelistSnapshot {
      */
     public void refresh() {
         reloadQuietly("手动");
-        if (topic != null) {
+        if (Objects.nonNull(topic)) {
             try {
                 ((RTopic) topic).publish(sourceId);
             } catch (Exception ex) {
@@ -206,11 +209,11 @@ public class OutboundWhitelistSnapshot {
      */
     public void startCalibration() {
         long intervalMillis = refreshInterval.toMillis();
-        if (intervalMillis <= 0 || scheduler != null) {
+        if (intervalMillis <= 0 || Objects.nonNull(scheduler)) {
             return;
         }
         synchronized (this) {
-            if (scheduler != null) {
+            if (Objects.nonNull(scheduler)) {
                 return;
             }
             ScheduledExecutorService created = Executors.newSingleThreadScheduledExecutor(
@@ -227,10 +230,10 @@ public class OutboundWhitelistSnapshot {
     public void close() {
         ScheduledExecutorService current = scheduler;
         scheduler = null;
-        if (current != null) {
+        if (Objects.nonNull(current)) {
             current.shutdownNow();
         }
-        if (topic != null && listenerId != null) {
+        if (Objects.nonNull(topic) && Objects.nonNull(listenerId)) {
             try {
                 ((RTopic) topic).removeListener(listenerId);
             } catch (Exception ex) {
@@ -244,14 +247,14 @@ public class OutboundWhitelistSnapshot {
             return true;
         }
         if (OutboundWhitelistRule.SCOPE_TENANT.equals(rule.scopeType())) {
-            return tenantId != null && tenantId.equals(rule.tenantId());
+            return Objects.nonNull(tenantId) && tenantId.equals(rule.tenantId());
         }
         return false;
     }
 
     private static void validateRule(OutboundWhitelistRule rule) {
-        if (rule == null || (rule.scene() == null || rule.scene().isBlank()) || (rule.host() == null || rule.host().isBlank())
-                || (rule.protocol() == null || rule.protocol().isBlank())) {
+        if (Objects.isNull(rule) || (!StringUtils.hasText(rule.scene())) || (!StringUtils.hasText(rule.host()))
+                || (!StringUtils.hasText(rule.protocol()))) {
             throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID, "出站白名单行缺少 scene/host/protocol");
         }
         if (!"http".equals(rule.protocol()) && !"https".equals(rule.protocol())) {
@@ -263,7 +266,7 @@ public class OutboundWhitelistSnapshot {
             throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID,
                     "scopeType 非法: " + rule.scopeType());
         }
-        if (OutboundWhitelistRule.SCOPE_TENANT.equals(rule.scopeType()) && rule.tenantId() == null) {
+        if (OutboundWhitelistRule.SCOPE_TENANT.equals(rule.scopeType()) && Objects.isNull(rule.tenantId())) {
             throw new FrameworkException(OutboundReason.OUTBOUND_RULE_INVALID, "TENANT 规则缺少 tenantId");
         }
         if (rule.portStart() < 1 || rule.portEnd() < rule.portStart() || rule.portEnd() > 65535) {

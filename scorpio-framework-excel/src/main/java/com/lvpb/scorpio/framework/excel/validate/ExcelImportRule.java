@@ -4,11 +4,11 @@ import lombok.Builder;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 导入规则（32 号 Q8——列级校验规则与模板属性的统一载体）。
+ * 导入规则（列级校验规则与模板属性的统一载体）。
  *
  * <p><b>同源设计</b>：校验层（必填/正则/长度——字典与格式层依据列定义）与
  * 模板件（必填标记(*)/示例值/字段说明）共享本模型——模板下载即导入规范文档
- * （Q8 裁决原话）。唯一性归业务 handler（39 号 5.3 边界——框架不越权）。</p>
+ * 。唯一性由业务导入处理器判断，框架不代判。</p>
  *
  * @param fieldName   关联列的字段名（与 ExcelColumnDefinition.fieldName 对齐）
  * @param required    必填（层 3——空值报"必填项为空"）
@@ -18,6 +18,7 @@ import org.jspecify.annotations.Nullable;
  * @param example     示例值（模板行 2——导入规范的活样例）
  * @param description 字段说明（模板行 3——业务语义说明）
  * @author lvpb
+ * @since 2026-12-02
  */
 @Builder
 public record ExcelImportRule(

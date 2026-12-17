@@ -5,12 +5,12 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 策略覆盖行（26 号 Q2——Store SPI 结构化返回载体，框架零表零实体）
+ * 策略覆盖行（Store SPI 结构化返回载体，框架零表零实体）
  *
  * <p>DB 只存覆盖行：零行=全接口继承默认；行存在但某字段 INHERIT=该字段继承。
  * <b>表结构归业务 system 模块实现</b>（框架只定义此接口的数据形态）。</p>
  *
- * <p><b>安全红线</b>（Q4）：path 为 {@code /**} 或 {@code /*} 且 auth=DISABLE
+ * <p><b>安全红线</b>：path 为 {@code /**} 或 {@code /*} 且 auth=DISABLE
  * 的行在 Store 写入端硬拦（通配改免登录=批量裸奔不可接受）——见
  * {@code PolicyOverrideValidator}（装配校验+Store 实现自检双通道）。</p>
  *
@@ -24,6 +24,7 @@ import org.jspecify.annotations.Nullable;
  * @param rateLimitQps   限流 QPS（仅 rateLimit=ENABLE 时消费——protection 表值优先）
  * @param rateLimitBurst 限流突发桶（同上）
  * @author lvpb
+ * @since 2026-11-27
  */
 public record PolicyOverride(
         String path,

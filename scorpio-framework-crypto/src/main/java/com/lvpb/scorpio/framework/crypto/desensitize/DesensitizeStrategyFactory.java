@@ -9,9 +9,10 @@ import org.jspecify.annotations.Nullable;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
- * 脱敏策略工厂（23 号 Q8——注册制收集 + 参数化双类型兼底；Q8-Ext 双通道归一）
+ * 脱敏策略工厂（注册制收集 + 参数化双类型兼底）
  *
  * <p><b>注册制</b>：全部策略（内置八 + 业务自定义）经容器收集、按 {@code type()}
  * 建索引——同码多实现启动即炸（DESENSITIZE_DUPLICATE，确定性红线）。业务同码
@@ -21,7 +22,7 @@ import java.util.Map;
  * N 位——变长安全从尾部起算）无注册策略时走框架内建参数化掩码；注册同码
  * 策略则覆盖参数化行为（与具名类型同规）。</p>
  *
- * <p><b>双通道归一</b>（Q8-Ext 2026-11-02 用户裁决）：注解静态通道与
+ * <p><b>双通道归一</b>：注解静态通道与
  * {@link DesensitizeService} 编程式通道（低代码配置驱动）统一收敛到
  * {@link DesensitizeOption} 参数集——单一掩码路径，语义无分叉。</p>
  *
@@ -31,6 +32,7 @@ import java.util.Map;
  * <p>线程安全：构造后索引不可变，方法无状态可并发调用。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class DesensitizeStrategyFactory {
 
@@ -46,10 +48,10 @@ public class DesensitizeStrategyFactory {
      */
     public DesensitizeStrategyFactory(@Nullable List<DesensitizeStrategy> collected) {
         Map<String, DesensitizeStrategy> index = new LinkedHashMap<>();
-        if (collected != null) {
+        if (Objects.nonNull(collected)) {
             for (DesensitizeStrategy strategy : collected) {
                 DesensitizeStrategy previous = index.putIfAbsent(strategy.type(), strategy);
-                if (previous != null) {
+                if (Objects.nonNull(previous)) {
                     throw new FrameworkException(CryptoReason.DESENSITIZE_DUPLICATE,
                             "脱敏类型 " + strategy.type() + " 注册了多个实现: "
                                     + previous.getClass().getName() + " / " + strategy.getClass().getName(),
@@ -84,7 +86,7 @@ public class DesensitizeStrategyFactory {
             return value;
         }
         DesensitizeStrategy strategy = strategies.get(option.type());
-        if (strategy != null) {
+        if (Objects.nonNull(strategy)) {
             return strategy.desensitize(value);
         }
         if (DesensitizeConstants.CUSTOM.equals(option.type())) {

@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.auth.session;
 
 import cn.dev33.satoken.session.SaSession;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -102,7 +103,7 @@ public final class TokenSessionAttrs {
 
     @Nullable
     private static Object get(@Nullable SaSession session, @NonNull String key) {
-        if (session == null) {
+        if (Objects.isNull(session)) {
             return null;
         }
         return session.get(key);

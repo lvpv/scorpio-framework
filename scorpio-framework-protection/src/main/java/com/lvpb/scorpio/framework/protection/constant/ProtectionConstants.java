@@ -3,12 +3,13 @@ package com.lvpb.scorpio.framework.protection.constant;
 import java.util.regex.Pattern;
 
 /**
- * protection 模块常量（25 号规格——五域 key 空间与协议契约的单一事实源）
+ * 防护模块常量。
  *
  * <p>五族 key 前缀 + Token 协议头 + 签名四头 + 输入白名单——跨文件契约全部
  * 收敛本类（4.1 纪律）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public final class ProtectionConstants {
 
@@ -53,7 +54,7 @@ public final class ProtectionConstants {
     public static final String IDEMPOTENT_TOKEN_HEADER = "X-Idempotent-Token";
 
     /**
-     * Token 格式白名单（防 key 注入——forge SAFE_TOKEN 同款）
+     * Token 格式白名单（防 key 注入）
      */
     public static final Pattern SAFE_TOKEN_PATTERN = Pattern.compile("[A-Za-z0-9_-]{1,128}");
 
@@ -73,7 +74,7 @@ public final class ProtectionConstants {
     public static final String NONCE_PREFIX = KEY_NAMESPACE + ":nonce:";
 
     /**
-     * nonce 格式白名单（forge 同款——8~64 位安全字符集）
+     * nonce 格式白名单（8~64 位安全字符集）
      */
     public static final Pattern NONCE_PATTERN = Pattern.compile("[A-Za-z0-9._:-]{8,64}");
 
@@ -103,7 +104,7 @@ public final class ProtectionConstants {
     public static final String SIGN_VERIFIED_ATTRIBUTE = "scorpio.protection.signature.verified";
 
     /**
-     * 参数摘要长度（sha256 前 16 hex——与 cache Q6 同档：防碰撞预算充足且 key 短）
+     * 参数摘要长度（sha256 前 16 hex）
      */
     public static final int DIGEST_HEX_LENGTH = 16;
 

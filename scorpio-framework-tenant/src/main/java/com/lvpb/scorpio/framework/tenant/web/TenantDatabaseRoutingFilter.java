@@ -14,16 +14,15 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import java.io.IOException;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 租户库路由过滤器（16 号 Q-T05 Filter 自动式——41 号遗留③补齐）
+ * 租户库路由过滤器（Filter 自动式——补齐）
  *
- * <p><b>为什么此前是缺口：</b>tenant 模块 DATABASE 模式只实现了开通链
- * （ProvisionService 建库/注册/迁移），请求期"TenantContext 租户 →
- * 对应数据源"的路由从未落码——租户声明 DATABASE 后全部请求仍落主库，
- * 声明与实现脱节（41 号第五章遗留③原文）。</p>
+ * <p>DATABASE 模式下，把当前租户切到对应数据源。开通只负责建库、注册和迁移；
+ * 请求期路由由本过滤器完成，否则请求仍落在主库。</p>
  *
  * <p><b>执行链位置：</b>order=16（TenantWebFilter=15 写入租户上下文之后、
  * 安全头 +20 之前）——租户身份先解析、本层随后路由，Controller/拦截器
@@ -32,13 +31,13 @@ import org.jspecify.annotations.Nullable;
  * <p><b>三段逻辑：</b></p>
  * <ol>
  *   <li>租户上下文为空或非 DATABASE 模式直通（模式经 TenantIsolationResolver
- *       唯一判定点——租户声明 &gt; 全局默认，与开通链同源）；</li>
+ * 唯一判定点——租户声明 &gt; 全局默认，与开通链同源）；</li>
  *   <li>DATABASE 模式：TenantProvider.findDatasourceConfig 取 dsKey（缺省
- *       {@code "tenant_"+tenantId}，一库多租户由 Provider 返回相同 dsKey
- *       实现）→ 未配置 fail-fast（TENANT_PROVIDER_REQUIRED——运行期缺失
- *       是配置错误不是可降级场景）；</li>
+ * {@code "tenant_"+tenantId}，一库多租户由 Provider 返回相同 dsKey
+ * 实现）→ 未配置 fail-fast（TENANT_PROVIDER_REQUIRED——运行期缺失
+ * 是配置错误不是可降级场景）；</li>
  *   <li>dsKey 入栈（经 {@link DatasourceKeyRouter} 函数接口——datasource
- *       模块实现 push/poll）→ try/finally 弹栈（池化线程防串号）。</li>
+ * 模块实现 push/poll）→ try/finally 弹栈（池化线程防串号）。</li>
  * </ol>
  *
  * <p><b>optional 隔离（F23 教训固化）：</b>本 Filter 本体只 import
@@ -49,6 +48,7 @@ import org.jspecify.annotations.Nullable;
  * afterSingletonsInstantiated 已 fail-fast，双保险）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class TenantDatabaseRoutingFilter implements Filter {
 
@@ -101,7 +101,7 @@ public class TenantDatabaseRoutingFilter implements Filter {
     public void doFilter(@NonNull ServletRequest request, @NonNull ServletResponse response,
                          @NonNull FilterChain chain) throws IOException, ServletException {
         Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
+        if (Objects.isNull(tenantId)) {
             chain.doFilter(request, response);
             return;
         }
@@ -111,7 +111,7 @@ public class TenantDatabaseRoutingFilter implements Filter {
             return;
         }
         TenantDatasourceConfig config = tenantProvider.findDatasourceConfig(tenantId);
-        if (config == null) {
+        if (Objects.isNull(config)) {
             // 运行期查不到租户库配置=配置错误（开通漏配/注册丢失）——fail-fast 不降级
             throw new FrameworkException(TenantReason.TENANT_PROVIDER_REQUIRED);
         }

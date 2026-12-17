@@ -1,11 +1,13 @@
 package com.lvpb.scorpio.framework.file.spi;
 
+import org.springframework.util.StringUtils;
 /**
  * 文件受众（契约 23）。
  *
  * <p>缺省 {@link #PRIVATE}。PUBLIC / TENANT 须上传时显式指定。</p>
  *
  * @author lvpb
+ * @since 2026-12-13
  */
 public enum FileAudience {
 
@@ -23,7 +25,7 @@ public enum FileAudience {
      * @return 受众；空或无法识别为 PRIVATE
      */
     public static FileAudience fromStored(String raw) {
-        if (raw == null || raw.isBlank()) {
+        if (!StringUtils.hasText(raw)) {
             return PRIVATE;
         }
         try {

@@ -13,29 +13,32 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Objects;
+import org.springframework.util.StringUtils;
 
 /**
- * 验签内核（25 号 Q4——材料化门面 + 三防线）
+ * 验签内核（材料化门面 + 三防线）
  *
  * <p><b>三防线序列</b>（HMAC 成功后才占 nonce——错误签名不消耗重放窗口）：</p>
- * <ol>
- *   <li><b>时钟窗</b>：{@code |now − timestamp| ≤ window}（abs 双向容忍）</li>
- *   <li><b>签名校验</b>：六要素规范化串 → HMAC-SHA256 →
- *   {@code MessageDigest.isEqual} 常数时间比较（防时序侧信道）——不匹配 401，不占 nonce</li>
- *   <li><b>nonce 防重放</b>：cache KV 直通 SETNX——TTL = <b>2×window</b>
- *   （覆盖窗口正负全区间）；重放 401</li>
- * </ol>
+ * <ul>
+ * <li><b>时钟窗</b>：{@code |now − timestamp| ≤ window}（abs 双向容忍）</li>
+ * <li><b>签名校验</b>：六要素规范化串 → HMAC-SHA256 →
+ * {@code MessageDigest.isEqual} 常数时间比较（防时序侧信道）——不匹配 401，不占 nonce</li>
+ * <li><b>nonce 防重放</b>：cache KV 直通 SETNX——TTL = <b>2×window</b>
+ * （覆盖窗口正负全区间）；重放 401</li>
+ * </ul>
  *
  * <p><b>双密钥轮换窗</b>：previousKey 非 null 时先 active 后 previous——
  * 两把都失败才拒 401。</p>
  *
- * <p><b>fail-closed</b>（Q8 矩阵）：Redis（nonce 存储）不可用 → 503 拒绝
+ * <p><b>fail-closed</b>：Redis（nonce 存储）不可用 → 503 拒绝
  * ——防重放不跳过。</p>
  *
  * <p><b>不写上下文</b>：本方法不碰 TenantContext。租户由调用方在验签成功后注入
  * （{@code SignatureInterceptor} / open Filter）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class SignatureService {
 
@@ -63,7 +66,7 @@ public class SignatureService {
      * @param material 验签材料
      * @return 验证结果（凭据；{@code tenantIdInjected} 恒为 false，由调用方注入）
      * @throws BusinessException 401（appId 未知/超窗/nonce 重放/签名不符/头不全）
-     *                           或 503（nonce 存储不可用 fail-closed）
+     * 或 503（nonce 存储不可用 fail-closed）
      */
     public SignVerificationResult verify(SignVerificationMaterial material) {
         validateMaterial(material);
@@ -73,11 +76,11 @@ public class SignatureService {
             throw invalid();
         }
         SignAppCredentials credentials = appProvider.findByAppId(material.appId());
-        if (credentials == null) {
+        if (Objects.isNull(credentials)) {
             throw invalid();
         }
         boolean verified = verifySignature(material, credentials.activeKey())
-                || ((credentials.previousKey() != null && !credentials.previousKey().isBlank())
+                || ((StringUtils.hasText(credentials.previousKey()))
                         && verifySignature(material, credentials.previousKey()));
         if (!verified) {
             throw invalid();
@@ -87,9 +90,9 @@ public class SignatureService {
     }
 
     private void validateMaterial(SignVerificationMaterial material) {
-        if (material == null || (material.appId() == null || material.appId().isBlank())
-                || (material.nonce() == null || material.nonce().isBlank()) || (material.signature() == null || material.signature().isBlank())
-                || (material.method() == null || material.method().isBlank()) || (material.uri() == null || material.uri().isBlank())) {
+        if (Objects.isNull(material) || (!StringUtils.hasText(material.appId()))
+                || (!StringUtils.hasText(material.nonce())) || (!StringUtils.hasText(material.signature()))
+                || (!StringUtils.hasText(material.method())) || (!StringUtils.hasText(material.uri()))) {
             throw invalid();
         }
         if (!ProtectionConstants.NONCE_PATTERN.matcher(material.nonce()).matches()) {
@@ -108,7 +111,7 @@ public class SignatureService {
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
-            // fail-closed：nonce 存储不可用→503（防重放不跳过——Q8 矩阵）
+            // fail-closed：nonce 存储不可用→503（防重放不跳过）
             throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
         }
     }
@@ -118,7 +121,7 @@ public class SignatureService {
                 + material.nonce() + "\n" + material.method().toUpperCase(Locale.ROOT)
                 + "\n" + material.uri() + "\n" + material.bodyDigest();
         String expected = hmacSha256Hex(canonical, secretKey);
-        // 常数时间比较——防时序侧信道（forge plugin 层精华）
+        // 常数时间比较——防时序侧信道
         return MessageDigest.isEqual(
                 expected.getBytes(StandardCharsets.UTF_8),
                 material.signature().getBytes(StandardCharsets.UTF_8));

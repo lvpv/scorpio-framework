@@ -68,7 +68,7 @@ public class AuditSnapshots {
     }
 
     private static String stringify(@Nullable Object value) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             return "";
         }
         if (value instanceof String s) {

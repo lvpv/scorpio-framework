@@ -9,11 +9,12 @@ import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 
 /**
- * 实时会话（36 号——连接的会话态载体）。
+ * 实时会话（连接的会话态载体）。
  *
  * <p>sessionId → Channel 绑定 + 订阅频道集 + 最后活动时间。推送定向的
  * 本地锚点（路由器/推送服务的投递目标）。非线程安全字段的变更均在
@@ -22,6 +23,7 @@ import java.util.concurrent.CopyOnWriteArraySet;
  * @param sessionId 会话标识
  * @param principal 会话主体（认证后设置）
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class RealtimeSession {
 
@@ -84,7 +86,7 @@ public final class RealtimeSession {
      * @return true 已认证
      */
     public boolean isAuthenticated() {
-        return principal != null;
+        return Objects.nonNull(principal);
     }
 
     /**
@@ -146,7 +148,7 @@ public final class RealtimeSession {
     }
 
     /**
-     * 关闭连接（P1-3 修复：先发 CloseWebSocketFrame 再关——关闭码进入
+     * 关闭连接（先发 CloseWebSocketFrame 再关——关闭码进入
      * 浏览器 CloseEvent.code[客户端可分支处理 4401/4408/4429 语义]，
      * 原 channel.close() 直关使码恒 1006/1000 丢失语义）。
      *

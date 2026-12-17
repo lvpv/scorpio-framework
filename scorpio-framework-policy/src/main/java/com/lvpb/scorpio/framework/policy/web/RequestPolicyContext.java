@@ -5,13 +5,13 @@ import lombok.AccessLevel;
 import com.lvpb.scorpio.framework.policy.model.ResolvedPolicy;
 import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import java.util.Objects;
 
 /**
- * 请求级策略上下文（26 号 Q3——forge 坑⑪"ThreadLocal 预留未接线"的兑现）
+ * 请求级策略上下文
  *
  * <p>Filter 层一次解析 → 本 ThreadLocal 携带 {@link ResolvedPolicy} →
- * auth/tenant/crypto/log/protection 五模块消费方只读——兑现 02 号"一次请求
- * 解析一次、多处共读"。</p>
+ * 同一次请求只解析一次，后续模块只读这份结果。</p>
  *
  * <p><b>消费方判读契约</b>：{@link #getPolicy()} 为 null = policy 未部署 /
  * 非 Web 执行边界（MQ 消费者、job、异步线程）/ Filter 解析降级——消费方一律
@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
  * 线程不经透传（消费方消费点在 Filter/Interceptor 层，先于异步展开）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class RequestPolicyContext {
@@ -47,7 +48,7 @@ public final class RequestPolicyContext {
      */
     @FrameworkInternal("仅 policy 的 PolicyFilter 请求入口调用，业务代码禁止写入")
     public static void setPolicy(@Nullable ResolvedPolicy policy) {
-        if (policy == null) {
+        if (Objects.isNull(policy)) {
             clear();
             return;
         }

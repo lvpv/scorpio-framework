@@ -3,30 +3,31 @@ package com.lvpb.scorpio.framework.trans.core;
 import com.lvpb.scorpio.framework.trans.core.TransFieldMetaResolver.TransFieldMeta;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
- * 翻译回填锚（33 号 Q4 第⑤步——单趟扫描的收集产物）。
+ * 一处待回填的翻译目标，由单次扫描收集。
  *
  * <p><b>设计语义</b>：扫描阶段记引用清单（bean+字段元数据+归一化值列表），
- * 批查后按清单直接定位回填——不做两趟扫描。源值归一化（Q2）在构造期
+ * 批查后按清单直接定位回填——不做两趟扫描。源值归一化在构造期
  * 完成。</p>
  *
- * <p><b>归一化语义边界</b>（评审 P2-7 明示——三种源形态行为差异）：</p>
+ * <p><b>归一化语义边界</b>（明示——三种源形态行为差异）：</p>
  * <ul>
  *   <li><b>String + joinSeparator 非空且含分隔符</b>：拆值<b>并 trim</b>、
  *       去空段（{@code "1, 2,3" → [1,2,3]}）；String 单值（无分隔符或不
- *       含分隔符）<b>不 trim</b>（整串原样——分隔符拆分才需要容错空白）；</li>
+ * 含分隔符）<b>不 trim</b>（整串原样——分隔符拆分才需要容错空白）；</li>
  *   <li><b>Collection/数组</b>：逐元素 String.valueOf，<b>不拆元素内分隔符</b>
  *       （{@code List["1,2","3"]} 与 {@code "1,2,3"} 行为不同——集合语义
- *       假定元素已是原子值，拆分是 String 场景的容错而非通用约定）；</li>
- *   <li><b>JSON 数组字符串不解析</b>——TypeHandler 标准职责（Q2 用户裁决：
- *       DB JSON 串→TypeHandler→List→trans 从 List 接手）。</li>
+ * 假定元素已是原子值，拆分是 String 场景的容错而非通用约定）；</li>
+ *   <li><b>JSON 数组字符串不解析</b>——TypeHandler 标准职责（DB JSON 串→TypeHandler→List→trans 从 List 接手）。</li>
  * </ul>
  *
  * @param bean         目标对象（回填宿主）
  * @param meta         字段元数据（source/target 反射+治理位）
  * @param sourceValues 归一化后的源值列表（保序）
  * @author lvpb
+ * @since 2026-12-02
  */
 public record TransTarget(
         Object bean,
@@ -34,7 +35,7 @@ public record TransTarget(
         List<String> sourceValues) {
 
     /**
-     * 便捷构造（源值归一化内置——Q2 模型）。
+     * 便捷构造（源值归一化内置——模型）。
      *
      * @param bean       目标对象
      * @param meta       字段元数据
@@ -46,11 +47,11 @@ public record TransTarget(
     }
 
     /**
-     * 源值归一化（Q2 用户裁决：TypeHandler 管转换 trans 管翻译——
+     * 源值归一化（TypeHandler 管转换 trans 管翻译
      * JSON 数组字符串不解析）。
      */
     static List<String> normalize(Object rawValue, String joinSeparator) {
-        if (rawValue == null) {
+        if (Objects.isNull(rawValue)) {
             return List.of();
         }
         // String：有分隔符拆值；无分隔符单元素（JSON 数组串不解析——TypeHandler 职责）
@@ -64,7 +65,7 @@ public record TransTarget(
         // Collection：直接迭代
         if (rawValue instanceof java.util.Collection<?> collection) {
             return collection.stream()
-                    .map(v -> v == null ? null : String.valueOf(v))
+                    .map(v -> Objects.isNull(v) ? null : String.valueOf(v))
                     .filter(java.util.Objects::nonNull)
                     .toList();
         }
@@ -74,7 +75,7 @@ public record TransTarget(
             int length = java.lang.reflect.Array.getLength(rawValue);
             for (int i = 0; i < length; i++) {
                 Object element = java.lang.reflect.Array.get(rawValue, i);
-                if (element != null) {
+                if (Objects.nonNull(element)) {
                     values.add(String.valueOf(element));
                 }
             }

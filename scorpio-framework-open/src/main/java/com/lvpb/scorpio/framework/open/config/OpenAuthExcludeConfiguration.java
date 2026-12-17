@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Bean;
  * auth 在场时，把开放路由接到可变免登录名单。无 auth 时本配置不加载。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 @AutoConfiguration
 @ConditionalOnProperty(prefix = OpenConstants.CONFIG_PREFIX, name = "enabled", havingValue = "true")

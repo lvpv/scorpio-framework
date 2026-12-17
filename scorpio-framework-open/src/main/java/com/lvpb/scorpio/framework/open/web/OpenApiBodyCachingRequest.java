@@ -13,16 +13,15 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 开放请求 body 预读回放包装（28 号批 2——验签 body 摘要的实现基础）
+ * 开放请求 body 预读回放包装（验签 body 摘要的实现基础）
  *
- * <p><b>为什么自建而不用 ContentCachingRequestWrapper</b>（实现期修正，回填 28 号）：
- * ContentCachingRequestWrapper 是"消费时缓存"——Controller 读 body 才有缓存，
- * 而 open Filter 的验签在 chain 之前就要 bodyDigest；protection 批 4 的
- * Interceptor 在 preHandle 时缓存常为空（头验签缺 body 的 backlog 即此因）。
+ * <p>不用 {@code ContentCachingRequestWrapper}：它要等有人读过 body 才有缓存，
+ * 而开放 Filter 在进入业务之前就要计算 body 摘要。
  * 本包装构造即预读全量（上限 1MB）并回放——body 摘要真实入签，防签名与体
  * 分离篡改；Controller 可正常读（无限次回放）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class OpenApiBodyCachingRequest extends HttpServletRequestWrapper {
 
@@ -48,7 +47,7 @@ public class OpenApiBodyCachingRequest extends HttpServletRequestWrapper {
     }
 
     /**
-     * 预读超限标志（完整评审 P2——Filter 显式拒而非空体进验签模糊错）。
+     * 预读超限标志（完整——Filter 显式拒而非空体进验签模糊错）。
      *
      * @return true 超过 MAX_BODY_BYTES
      */
@@ -65,25 +64,60 @@ public class OpenApiBodyCachingRequest extends HttpServletRequestWrapper {
         return cachedBody;
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @return 结果
+     */
     @Override
     public ServletInputStream getInputStream() {
         ByteArrayInputStream buffer = new ByteArrayInputStream(cachedBody);
         return new ServletInputStream() {
+            /**
+             * 按接口约定实现。
+             *
+             * {@inheritDoc}
+             *
+             * @return 是否成立
+             */
             @Override
             public boolean isFinished() {
                 return buffer.available() == 0;
             }
 
+            /**
+             * 依赖是否已就绪。
+             *
+             * {@inheritDoc}
+             *
+             * @return 是否成立
+             */
             @Override
             public boolean isReady() {
                 return true;
             }
 
+            /**
+             * 按接口约定实现。
+             *
+             * {@inheritDoc}
+             *
+             * @param listener 监听器
+             */
             @Override
             public void setReadListener(ReadListener listener) {
                 // 同步读——无异步监听需求
             }
 
+            /**
+             * 按接口约定实现。
+             *
+             * {@inheritDoc}
+             *
+             * @return 数值
+             */
             @Override
             public int read() {
                 return buffer.read();
@@ -91,6 +125,13 @@ public class OpenApiBodyCachingRequest extends HttpServletRequestWrapper {
         };
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @return 结果
+     */
     @Override
     public BufferedReader getReader() {
         return new BufferedReader(new InputStreamReader(getInputStream(), StandardCharsets.UTF_8));

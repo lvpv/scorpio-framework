@@ -15,6 +15,7 @@ import java.lang.annotation.Target;
  * <p>推荐格式：{@code 业务域.聚合.动作}，如 {@code user.role.granted}。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

@@ -11,5 +11,7 @@
  * <p>平台为有限枚举 {@link com.lvpb.scorpio.framework.social.constant.SocialPlatform}。
  * 纯 auth：{@code SocialLoginService#loginByCode} → {@code AuthSession}；
  * 引入 oauth：{@code grant_type=social} 优先 {@code requireBound}。</p>
+ * @author lvpb
+ * @since 2026-12-10
  */
 package com.lvpb.scorpio.framework.social;

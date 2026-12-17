@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Bean;
  * WebSocket Micrometer 指标装配。
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 @AutoConfiguration(after = ScorpioWebsocketAutoConfiguration.class)
 @ConditionalOnClass(MeterRegistry.class)

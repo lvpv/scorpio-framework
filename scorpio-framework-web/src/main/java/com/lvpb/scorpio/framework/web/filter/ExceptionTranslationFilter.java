@@ -11,48 +11,30 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.core.annotation.Order;
+import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Filter 链异常统一转译器（13 号规格 v1.5 修订，2026-10-31 example-tenant 实测回填）
+ * 把 Filter 链上的异常写成统一 {@link ActionResult}。Controller 异常仍由 {@link com.lvpb.scorpio.framework.web.exception.GlobalExceptionHandler} 处理。
  *
- * <p><b>缺陷背景：</b>GlobalExceptionHandler（@RestControllerAdvice）只覆盖
- * Controller 层——<b>Filter 层抛的业务异常冒到容器成 Tomcat 裸 500 JSON</b>
- * （非 ActionResult 协议）：TenantWebFilter 的 status 防线（TENANT_DISABLED）、
- * auth 的 IP 管控（IP_ACCESS_DENIED）等全部裸奔。本 Filter 在
- * {@code chain.doFilter} 外围兜底，把 Filter 链异常转译为统一 ActionResult。</p>
- *
- * <p><b>order=+11（关键设计）：</b>TraceFilter（+10）之后、一切业务 Filter
- * （auth +12 / tenant +15 / 安全头 +20 / 请求体 +30）之前——洋葱模型下
- * 本 Filter catch 异常时 TraceFilter 尚未执行 finally 清理，traceId 已签发
- * 且仍在 TraceContext 中（ActionResult 工厂自动填充）——异常响应可对日志定位。</p>
- *
- * <p><b>转译纪律（与 GlobalExceptionHandler 同源，见 {@link WebExceptionRendering}）：</b></p>
- * <ul>
- *   <li>BusinessException → 按码段映射（200 方案 + 401/403/429 同值同义）；</li>
- *   <li>ServletException 根因 NotLogin 家族 → 401/403 语义化（2026-11-01 实测补齐：
- *       欢迎页转发链等静态资源 Handler 的拦截异常会被包装成 ServletException 穿透
- *       MVC 层 @RestControllerAdvice（仅覆盖 @RequestMapping 链）——本 Filter 是
- *       这些场景的唯一语义化出口；web 不依赖 sa-token，按类名判定零依赖）；</li>
- *   <li>ServerException / 其余异常 → 500 + INTERNAL_ERROR 固定文案（脱敏）；</li>
- *   <li>响应已 committed（下游已写出部分响应）时不再覆写，仅记日志。</li>
- * </ul>
- *
- * <p>Controller 层异常仍由 GlobalExceptionHandler 处理（本 Filter 只兜
- * doFilter 链上冒出的异常，两者无重叠）。</p>
+ * <p>顺序在 TraceFilter 之后、业务 Filter 之前，捕获时 traceId 已写入且尚未清理。
+ * 映射与全局异常处理相同，见 {@link WebExceptionRendering}：业务异常按码映射；
+ * Sa-Token 未登录或无权限按类名识别为 401/403（本模块不依赖 sa-token）；
+ * 其余为 500，正文固定为内部错误。响应已提交时只记日志。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 @Order(ExceptionTranslationFilter.FILTER_ORDER)
 public class ExceptionTranslationFilter extends OncePerRequestFilter {
 
     /**
-     * Filter order：Trace(+10) 之后、一切业务 Filter（auth +12/tenant +15/
-     * 安全头 +20/请求体 +30）之前——洋葱模型下 catch 时 traceId 已签发未清理
+     * 顺序：TraceFilter 之后、业务 Filter 之前，捕获时 traceId 仍在。
      */
     public static final int FILTER_ORDER = org.springframework.core.Ordered.HIGHEST_PRECEDENCE + 11;
 
@@ -104,7 +86,7 @@ public class ExceptionTranslationFilter extends OncePerRequestFilter {
     private boolean writeSaTokenIfPresent(@NonNull HttpServletResponse response, @NonNull Throwable ex)
             throws IOException {
         WebExceptionRendering.AuthProtocolMapping mapped = WebExceptionRendering.findSaTokenException(ex);
-        if (mapped == null) {
+        if (Objects.isNull(mapped)) {
             return false;
         }
         log.warn("[scorpio] Filter 层认证/鉴权异常: status={}, code={}, message={}",
@@ -126,7 +108,7 @@ public class ExceptionTranslationFilter extends OncePerRequestFilter {
         response.setStatus(status);
         response.setContentType("application/json;charset=UTF-8");
         String body = com.lvpb.scorpio.framework.core.util.JsonUtils.toJson(result);
-        if ((body != null && !body.isBlank())) {
+        if (StringUtils.hasText(body)) {
             response.getWriter().write(body);
         }
     }

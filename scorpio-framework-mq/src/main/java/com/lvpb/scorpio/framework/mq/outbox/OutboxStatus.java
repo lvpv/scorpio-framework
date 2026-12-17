@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.mq.outbox;
 
 /**
- * Outbox 投递状态机（27 号 Q4——五态，varchar 存储可读性优先）
+ * Outbox 投递状态机（五态，varchar 存储可读性优先）
  *
  * <pre>
  * PENDING ──认领──▶ PROCESSING ──成功──▶ DELIVERED ──(retention 清理 DELETE)
@@ -12,6 +12,7 @@ package com.lvpb.scorpio.framework.mq.outbox;
  * </pre>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public enum OutboxStatus {
 

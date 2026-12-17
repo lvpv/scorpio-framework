@@ -3,11 +3,16 @@ package com.lvpb.scorpio.framework.plugin.descriptor;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.plugin.exception.PluginReason;
 
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.springframework.util.StringUtils;
 
 /**
  * 插件入口包。显式 {@code server.basePackage} 优先；否则仅当 id 不含连字符时使用 {@code plugin.<id>}。
+ *
+ * @author lvpb
+ * @since 2026-12-15
  */
 public final class PluginBasePackage {
 
@@ -29,7 +34,7 @@ public final class PluginBasePackage {
      * @return 是否为可编译的 Java 包
      */
     public static boolean isLegal(String pkg) {
-        if (pkg == null || pkg.isBlank() || pkg.length() > 256
+        if (!StringUtils.hasText(pkg) || pkg.length() > 256
                 || pkg.startsWith(".") || pkg.endsWith(".") || pkg.contains("..")) {
             return false;
         }
@@ -48,15 +53,15 @@ public final class PluginBasePackage {
      * @return 组件扫描包
      */
     public static String resolve(PluginDescriptor descriptor) {
-        String declared = descriptor.server() == null ? null : descriptor.server().basePackage();
-        if (declared != null && !declared.isBlank()) {
+        String declared = Objects.isNull(descriptor.server()) ? null : descriptor.server().basePackage();
+        if (StringUtils.hasText(declared)) {
             if (!isLegal(declared)) {
                 throw new FrameworkException(PluginReason.PLUGIN_DESCRIPTOR_VALIDATION_FAILED,
                         "server.basePackage 不是合法 Java 包: " + declared);
             }
             return declared;
         }
-        if (descriptor.id() != null && descriptor.id().indexOf('-') >= 0) {
+        if (Objects.nonNull(descriptor.id()) && descriptor.id().indexOf('-') >= 0) {
             throw new FrameworkException(PluginReason.PLUGIN_DESCRIPTOR_VALIDATION_FAILED,
                     "插件 id 含连字符且未声明 server.basePackage: " + descriptor.id());
         }

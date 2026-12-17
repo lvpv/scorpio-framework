@@ -1,10 +1,11 @@
 package com.lvpb.scorpio.framework.open.policy;
 
 import com.lvpb.scorpio.framework.open.annotation.OpenApi;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 开放行为合成结果（28 号 Q3——动态&gt;注解&gt;路径裁决序的运行态载体）
+ * 一次开放调用最终采用的策略。优先级是动态策略、注解、配置路径。
  *
  * <p>Filter/切面消费的最终生效参数——与 {@link com.lvpb.scorpio.framework.open.annotation.OpenApi}
  * 声明分离（声明是静态契约，本类是逐请求合成态）。</p>
@@ -16,6 +17,7 @@ import org.jspecify.annotations.Nullable;
  * @param audit      审计
  * @param qps        配额覆盖（null=不覆盖——回落凭据档案；0=熔断该调用方）
  * @author lvpb
+ * @since 2026-12-02
  */
 public record OpenResolved(
         boolean enabled,
@@ -32,7 +34,7 @@ public record OpenResolved(
      * @return 合成基线
      */
     public static OpenResolved ofBaseline(@Nullable OpenApi annotation) {
-        if (annotation == null) {
+        if (Objects.isNull(annotation)) {
             return new OpenResolved(true, true, false, true, true, null);
         }
         return new OpenResolved(true, annotation.sign(), annotation.idempotent(),

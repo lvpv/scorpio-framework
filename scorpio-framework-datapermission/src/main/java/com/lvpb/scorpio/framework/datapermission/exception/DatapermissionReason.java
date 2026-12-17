@@ -19,16 +19,37 @@ public enum DatapermissionReason implements FrameworkReason {
         this.message = message;
     }
 
+    /**
+     * 返回模块编号，用于拼异常码。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String module() {
         return "datapermission";
     }
 
+    /**
+     * 返回原因短语。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String reason() {
         return name();
     }
 
+    /**
+     * 返回给调用方看的说明。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String message() {
         return message;

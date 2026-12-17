@@ -22,7 +22,7 @@ import java.util.List;
  * 但部分信息（表注释、行数、数据大小）可能因驱动实现不同而缺失。
  *
  * @author lvpb
- * @date 2026-09-08
+ * @since 2026-09-08
  */
 public class JdbcMetaDataUtil {
 

@@ -17,14 +17,18 @@ import lombok.extern.slf4j.Slf4j;
  * （例：IdP Cookie 形态改为 302 登录页）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class SaSsoServerStrategyConfigurer {
 
+    /**
+     * 创建实例。
+     */
     public SaSsoServerStrategyConfigurer() {
         SaSsoServerStrategy strategy = SaSsoServerProcessor.instance.ssoServerTemplate.strategy;
 
-        // /sso/doLogin：禁止在 L1 回填 AuthFacade；默认引导先完成业务登录
+        // /sso/doLogin：本模块不直接完成业务登录，默认引导调用方先登录。
         strategy.doLoginHandle = (name, pwd) -> ActionResult.error(
                 CoreExceptionCode.UNAUTHORIZED.code(),
                 "请先完成业务登录（合一 IdP 走 OAuth /oauth2/token），再访问 /sso/auth");

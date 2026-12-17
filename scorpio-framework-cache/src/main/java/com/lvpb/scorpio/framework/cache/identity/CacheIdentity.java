@@ -3,7 +3,7 @@ package com.lvpb.scorpio.framework.cache.identity;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 缓存身份三元组（24 号 Q4-Ext——与 forge 完全同构：tenantId/userId/orgId）
+ * 缓存身份三元组
  *
  * <p><b>场景</b>：用户可加入多租户（core tenantId=当前激活租户、tenantIds=归属集合）、
  * 租户内可属多组织（orgIds=归属集合、activeOrgId=当前激活组织）——缓存身份取
@@ -14,8 +14,9 @@ import org.jspecify.annotations.Nullable;
  *
  * @param tenantId 租户 ID（可空——TENANT 系各档缺失即穿透）
  * @param userId   用户 ID（可空——TENANT_USER 系各档缺失即穿透）
- * @param orgId    激活组织 ID（可空——TENANT_USER_ORG 档缺失即穿透；Q4-Ext）
+ * @param orgId    激活组织 ID（可空，TENANT_USER_ORG 档缺失即穿透）
  * @author lvpb
+ * @since 2026-11-27
  */
 public record CacheIdentity(@Nullable Long tenantId, @Nullable Long userId, @Nullable Long orgId) {
 

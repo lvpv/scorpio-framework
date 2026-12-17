@@ -13,6 +13,7 @@ import java.lang.annotation.Target;
  * {@code maskType} 非空时脱敏必须成功，否则失败，不回落明文。不做字段权限判断。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Target(ElementType.FIELD)
 @Retention(RetentionPolicy.RUNTIME)

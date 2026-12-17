@@ -29,6 +29,9 @@ import org.jspecify.annotations.Nullable;
  * @param timeoutSeconds  本会话绝对寿命秒（可空→回落设备/全局配置；OAuth 第一方固定传客户端 access）
  * @param deviceId        Sa-Token 设备实例 ID（可空；SSO ticket 透传，供单设备注销）
  * @param payload         业务自组扩展载荷，原样进 {@link SessionToken}（可空）
+ *
+ * @author lvpb
+ * @since 2026-12-04
  */
 public record SessionLoginRequest(
         @NonNull Long userId,

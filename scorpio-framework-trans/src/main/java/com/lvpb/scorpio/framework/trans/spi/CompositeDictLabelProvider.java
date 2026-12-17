@@ -11,12 +11,14 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
  * 按给定顺序拼接多个 {@link DictLabelProvider}。先返回非空标签的胜出。
  *
  * @author lvpb
+ * @since 2026-12-17
  */
 @Slf4j
 public final class CompositeDictLabelProvider implements DictLabelProvider {
@@ -28,9 +30,9 @@ public final class CompositeDictLabelProvider implements DictLabelProvider {
      */
     public CompositeDictLabelProvider(@Nullable List<DictLabelProvider> delegates) {
         List<DictLabelProvider> copied = new ArrayList<>();
-        if (delegates != null) {
+        if (Objects.nonNull(delegates)) {
             for (DictLabelProvider delegate : delegates) {
-                if (delegate != null) {
+                if (Objects.nonNull(delegate)) {
                     copied.add(delegate);
                 }
             }
@@ -62,26 +64,46 @@ public final class CompositeDictLabelProvider implements DictLabelProvider {
         }
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param dictType 字典类型
+     * @param value 值
+     * @param tenantId 租户标识
+     * @return 文本
+     */
     @Override
     public @Nullable String labelOf(String dictType, String value, @Nullable Long tenantId) {
         for (DictLabelProvider delegate : delegates) {
             String label = delegate.labelOf(dictType, value, tenantId);
-            if (label != null) {
+            if (Objects.nonNull(label)) {
                 return label;
             }
         }
         return null;
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param dictType 字典类型
+     * @param values 值列表
+     * @param tenantId 租户标识
+     * @return 键值结果
+     */
     @Override
     public Map<String, String> labelsOf(String dictType, Collection<String> values, @Nullable Long tenantId) {
         Map<String, String> result = new LinkedHashMap<>();
-        if (values == null || values.isEmpty() || delegates.isEmpty()) {
+        if (Objects.isNull(values) || values.isEmpty() || delegates.isEmpty()) {
             return result;
         }
         List<String> pending = new ArrayList<>();
         for (String value : values) {
-            if (value != null) {
+            if (Objects.nonNull(value)) {
                 pending.add(value);
             }
         }
@@ -90,11 +112,11 @@ public final class CompositeDictLabelProvider implements DictLabelProvider {
                 break;
             }
             Map<String, String> part = delegate.labelsOf(dictType, List.copyOf(pending), tenantId);
-            if (part == null || part.isEmpty()) {
+            if (Objects.isNull(part) || part.isEmpty()) {
                 continue;
             }
             for (Map.Entry<String, String> entry : part.entrySet()) {
-                if (entry.getKey() == null || entry.getValue() == null) {
+                if (Objects.isNull(entry.getKey()) || Objects.isNull(entry.getValue())) {
                     continue;
                 }
                 result.putIfAbsent(entry.getKey(), entry.getValue());
@@ -104,16 +126,25 @@ public final class CompositeDictLabelProvider implements DictLabelProvider {
         return result;
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param dictType 字典类型
+     * @param tenantId 租户标识
+     * @return 键值结果
+     */
     @Override
     public Map<String, String> allLabels(String dictType, @Nullable Long tenantId) {
         Map<String, String> merged = new LinkedHashMap<>();
         for (DictLabelProvider delegate : delegates) {
             Map<String, String> part = delegate.allLabels(dictType, tenantId);
-            if (part == null || part.isEmpty()) {
+            if (Objects.isNull(part) || part.isEmpty()) {
                 continue;
             }
             for (Map.Entry<String, String> entry : part.entrySet()) {
-                if (entry.getKey() == null || entry.getValue() == null) {
+                if (Objects.isNull(entry.getKey()) || Objects.isNull(entry.getValue())) {
                     continue;
                 }
                 merged.putIfAbsent(entry.getKey(), entry.getValue());

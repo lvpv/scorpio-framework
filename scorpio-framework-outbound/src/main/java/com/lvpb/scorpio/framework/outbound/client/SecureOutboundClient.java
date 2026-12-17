@@ -4,12 +4,13 @@ import com.lvpb.scorpio.framework.outbound.model.OutboundRequest;
 import com.lvpb.scorpio.framework.outbound.model.OutboundResponse;
 
 /**
- * 受控出站客户端（29 号批 4——平台唯一出站交通工具）。
+ * 受控出站客户端（平台唯一出站交通工具）。
  *
- * <p><b>宪法</b>：业务禁止自建 OkHttp/RestTemplate/WebClient 出站——一切主动
- * 访问外部 HTTP 服务经本接口（02 号"唯一受控出站出口"）。</p>
+ * <p>业务不要自建 OkHttp、RestTemplate 或 WebClient。主动
+ * 访问外部 HTTP 服务经本接口（"唯一受控出站出口"）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface SecureOutboundClient {
 

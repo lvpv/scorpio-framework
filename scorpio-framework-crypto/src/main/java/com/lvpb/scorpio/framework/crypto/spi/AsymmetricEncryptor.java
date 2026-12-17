@@ -4,12 +4,13 @@ import com.lvpb.scorpio.framework.crypto.enums.AsymmetricAlgorithm;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 非对称加密 SPI（23 号 Q1——算法层先备；密钥协商 Q5 将来消费）
+ * 非对称加密 SPI（算法层先备）
  *
  * <p>用途：密钥协商（将来三件套）/数字信封。业务也可直接经
  * AsymmetricEncryptorFactory 使用（公钥加密→私钥解密）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public interface AsymmetricEncryptor {
 

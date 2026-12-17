@@ -60,16 +60,31 @@ public enum ExcelReason implements FrameworkReason {
         this.message = message;
     }
 
+    /**
+     * 返回模块名。
+     *
+     * @return 文本
+     */
     @Override
     public String module() {
         return "excel";
     }
 
+    /**
+     * 返回原因码。
+     *
+     * @return 文本
+     */
     @Override
     public String reason() {
         return name();
     }
 
+    /**
+     * 返回默认说明。
+     *
+     * @return 文本
+     */
     @Override
     public String message() {
         return message;

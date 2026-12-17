@@ -3,11 +3,10 @@ package com.lvpb.scorpio.framework.sso.spi;
 import java.util.List;
 
 /**
- * SSO 接入方配置（21 号规格——SsoClientProvider SPI 的数据面）
+ * SSO 接入方配置，是 {@link SsoClientProvider} 的数据。
  *
- * <p>字段面精确对齐官方 {@code cn.dev33.satoken.sso.config.SaSsoClientModel}
- * （1.46 字节码实证：client/allowUrl/isPush/isSlo/secretKey/serverUrl/pushUrl）。
- * scorpio record 不外泄组件模型——转译发生在 {@code SsoClientDataBridge} 桥内。</p>
+ * <p>字段对应 Sa-Token {@code SaSsoClientModel}：client、allowUrl、isPush、isSlo、secretKey、serverUrl、pushUrl。
+ * 转成官方模型发生在 {@code SsoClientDataBridge}。</p>
  *
  * <p><b>安全红线</b>（官方 check-domain 强提示）：allowUrlList 必须实配精确域名，
  * 禁止通配 {@code *}——redirect 校验（{@code checkRedirectUrl}）依赖此白名单
@@ -21,6 +20,7 @@ import java.util.List;
  * @param serverUrl    接入方根地址（Server 推送时拼 pushUrl 用——0.0.0.0 不能被推送）
  * @param pushUrl      接收推送地址（空则默认 {serverUrl}/sso/pushC——官方 splicingPushUrl）
  * @author lvpb
+ * @since 2026-12-02
  */
 public record SsoClientConfig(
         String client,

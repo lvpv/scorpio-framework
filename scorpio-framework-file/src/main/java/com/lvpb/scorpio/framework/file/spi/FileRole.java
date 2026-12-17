@@ -4,6 +4,7 @@ package com.lvpb.scorpio.framework.file.spi;
  * 文件角色（契约 23——附着 / 库文件双轨）。
  *
  * @author lvpb
+ * @since 2026-12-13
  */
 public enum FileRole {
 

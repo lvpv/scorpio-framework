@@ -8,6 +8,7 @@ import java.util.List;
  * <p>登记表不依赖 auth 类型。没有实现时扫描结果只留在 open 内部。</p>
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 @FunctionalInterface
 public interface OpenWhitelistPublisher {

@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.crypto.migration;
 
 /**
- * 迁移批次参数载体（23 号 Q4——业务四件事的"批大小"锚点）
+ * 迁移批次参数载体（业务四件事的"批大小"锚点）
  *
  * <p>框架只提供骨架（值级 inventory/execute + 报告），<b>编排归业务</b>：
  * 扫表范围从 mybatis 模块的 EncryptedFieldRegistry 枚举，主键游标分页按
@@ -11,16 +11,17 @@ package com.lvpb.scorpio.framework.crypto.migration;
  * @param batchSize 批大小（游标分页——默认 500）
  * @param dryRun    只盘点不回写（true=inventory-only，业务侧自主决定 UPDATE 与否）
  * @author lvpb
+ * @since 2026-11-27
  */
 public record MigrationContext(int batchSize, boolean dryRun) {
 
     /**
-     * 默认批大小（主键游标分页——23 号 Q4 裁决）
+     * 默认批大小（主键游标分页）
      */
     public static final int DEFAULT_BATCH_SIZE = 500;
 
     /**
-     * 默认构造（批 500 / 非演练）。
+     * 默认构造。
      */
     public MigrationContext() {
         this(DEFAULT_BATCH_SIZE, false);

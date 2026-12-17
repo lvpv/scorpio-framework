@@ -25,6 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
+import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -33,12 +34,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 
 /**
  * 任务执行器。导入和导出都使用提交时的列快照，不查配置表。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class ExcelTaskExecutor {
@@ -86,7 +89,7 @@ public class ExcelTaskExecutor {
      * 重新投递（恢复线程用）。
      *
      * @param tenantId 租户
-     * @param taskId   任务号
+     * @param taskId 任务号
      */
     public void redispatch(@Nullable Long tenantId, String taskId) {
         eventPublisher.publishEvent(new ExcelTaskEvent(tenantId, taskId));
@@ -96,7 +99,7 @@ public class ExcelTaskExecutor {
      * 执行并保证离开 RUNNING。
      *
      * @param tenantId 租户
-     * @param taskId   任务号
+     * @param taskId 任务号
      */
     public void executeSafely(@Nullable Long tenantId, String taskId) {
         try {
@@ -113,11 +116,11 @@ public class ExcelTaskExecutor {
 
     private void execute(@Nullable Long tenantId, String taskId) {
         ExcelTask task = taskStore.findByTaskId(tenantId, taskId).orElse(null);
-        if (task == null || !taskStore.claimRunning(tenantId, taskId)) {
+        if (Objects.isNull(task) || !taskStore.claimRunning(tenantId, taskId)) {
             return;
         }
         TenantContext.setTenantId(tenantId);
-        if (task.userId() != null) {
+        if (Objects.nonNull(task.userId())) {
             UserContext.set(UserInfo.builder().userId(task.userId()).build());
         } else {
             UserContext.clear();
@@ -157,11 +160,11 @@ public class ExcelTaskExecutor {
         ExcelImportHandler handler = registry.requireHandler(task.bindingCode());
         ExcelTaskProgressListener listener = taskListener(task);
         ExcelService.ImportResult result;
-        if ((task.sourceFileId() == null || task.sourceFileId().isBlank())) {
+        if ((!StringUtils.hasText(task.sourceFileId()))) {
             throw new FrameworkException(ExcelReason.EXCEL_IO_FAILED, "导入任务缺少源文件");
         }
         try (InputStream stream = fileChannel.readSource(task.sourceFileId())) {
-            if (stream == null) {
+            if (Objects.isNull(stream)) {
                 throw new FrameworkException(ExcelReason.EXCEL_IO_FAILED, "源文件为空");
             }
             result = excelService.importData(stream, columns, rules, handler, params, task.taskId(), listener);
@@ -170,7 +173,7 @@ public class ExcelTaskExecutor {
         }
         if (result.failed() > 0 && !result.errors().isEmpty()) {
             String reportFileId = excelService.publishErrorReport(result.errors(),
-                    (task.bindingCode() == null ? "" : task.bindingCode()));
+                    (Objects.isNull(task.bindingCode()) ? "" : task.bindingCode()));
             taskStore.attachFile(task.tenantId(), task.taskId(), ExcelTaskStore.FileSlot.ERROR_REPORT, reportFileId);
         }
         return new TaskOutcome(result.success(), result.failed(), null);
@@ -191,7 +194,7 @@ public class ExcelTaskExecutor {
             tempFile = Files.createTempFile("scorpio-excel-export-", ".xlsx");
             try (OutputStream out = Files.newOutputStream(tempFile)) {
                 try (FesodStreamWriter writer = excelService.openWriter(out,
-                        (task.sheetName() == null || task.sheetName().isBlank() ? "Sheet1" : task.sheetName()), columns)) {
+                        (!StringUtils.hasText(task.sheetName()) ? "Sheet1" : task.sheetName()), columns)) {
                     sink = new CountingSink(writer, listener, maxRows, batchSize);
                     dataSource.export(new ExcelQueryContext(
                             task.tenantId(), task.userId(), task.taskId(), params), sink);
@@ -209,7 +212,7 @@ public class ExcelTaskExecutor {
         } catch (IOException ex) {
             throw new FrameworkException(ExcelReason.EXCEL_IO_FAILED, "导出临时文件失败", ex);
         } finally {
-            if (sink != null) {
+            if (Objects.nonNull(sink)) {
                 listener.onSegment(sink.written(), sink.written(), 0);
             }
             deleteQuietly(tempFile);
@@ -242,25 +245,25 @@ public class ExcelTaskExecutor {
     }
 
     private static String artifactName(ExcelTask task) {
-        String name = (task.fileName() == null || task.fileName().isBlank() ? (task.bindingCode() == null || task.bindingCode().isBlank() ? "export" : task.bindingCode()) + "-" + task.taskId() : task.fileName());
-        if (!(name != null && name.regionMatches(true, name.length() - ".xlsx".length(), ".xlsx", 0, ".xlsx".length()))) {
+        String name = (!StringUtils.hasText(task.fileName()) ? (!StringUtils.hasText(task.bindingCode()) ? "export" : task.bindingCode()) + "-" + task.taskId() : task.fileName());
+        if (!(Objects.nonNull(name) && name.regionMatches(true, name.length() - ".xlsx".length(), ".xlsx", 0, ".xlsx".length()))) {
             name = name + ".xlsx";
         }
         return name;
     }
 
     private static String failureText(RuntimeException ex) {
-        if (ex instanceof FrameworkException framework && (framework.getMessage() != null && !framework.getMessage().isBlank())) {
+        if (ex instanceof FrameworkException framework && (StringUtils.hasText(framework.getMessage()))) {
             return framework.getMessage();
         }
-        if ((ex.getMessage() != null && !ex.getMessage().isBlank())) {
+        if ((StringUtils.hasText(ex.getMessage()))) {
             return ex.getMessage();
         }
         return "任务执行异常: " + ex.getClass().getSimpleName();
     }
 
     private void deleteQuietly(@Nullable Path path) {
-        if (path == null) {
+        if (Objects.isNull(path)) {
             return;
         }
         try {
@@ -272,6 +275,9 @@ public class ExcelTaskExecutor {
 
     /**
      * 按已接收行数卡上限，并在批次边界看取消标记。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     private static final class CountingSink implements ExcelRowSink {
 
@@ -288,6 +294,11 @@ public class ExcelTaskExecutor {
             this.batchSize = batchSize;
         }
 
+        /**
+         * 写入。
+         *
+         * @param row 行
+         */
         @Override
         public void write(Map<String, Object> row) {
             long written = writer.written();
@@ -304,6 +315,11 @@ public class ExcelTaskExecutor {
             }
         }
 
+        /**
+         * 返回已经写出的行数。
+         *
+         * @return 数值
+         */
         @Override
         public long written() {
             return writer.written();

@@ -16,10 +16,22 @@ public final class NotLoginScenes {
     private NotLoginScenes() {
     }
 
+    /**
+     * 按编码解析。
+     *
+     * @param type 类型
+     * @return 结果
+     */
     public static @NonNull ExceptionCode codeOf(@Nullable String type) {
         return NotLoginTypeCodes.codeOf(type);
     }
 
+    /**
+     * 按消息解析场景。
+     *
+     * @param type 类型
+     * @return 文本
+     */
     public static @NonNull String messageOf(@Nullable String type) {
         return NotLoginTypeCodes.messageOf(type);
     }

@@ -32,6 +32,11 @@ public final class TenantIgnoreScope implements AutoCloseable {
         return new TenantIgnoreScope();
     }
 
+    /**
+     * 结束当前范围并恢复外层状态。
+     *
+     * {@inheritDoc}
+     */
     @Override
     public void close() {
         TenantContext.setIgnore(originalIgnore);

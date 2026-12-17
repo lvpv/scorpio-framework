@@ -11,16 +11,31 @@ import org.jspecify.annotations.Nullable;
  * @param userId   用户 ID
  * @param username 登录名
  * @param status   启停落库码（{@link EnableStatus#getValue()}；null 视为启用）
+ *
+ * @author lvpb
+ * @since 2026-12-02
  */
 public record AuthUser(
         Long userId,
         String username,
         @Nullable Integer status) {
 
+    /**
+     * 用给定参数创建实例。
+     *
+     * @param userId 用户标识
+     * @param username 用户名
+     * @return 新的实例
+     */
     public static AuthUser of(Long userId, String username) {
         return new AuthUser(userId, username, null);
     }
 
+    /**
+     * 是否已禁用。
+     *
+     * @return 是否成立
+     */
     public boolean isDisabled() {
         return EnableStatus.fromValue(status).isDisabled();
     }

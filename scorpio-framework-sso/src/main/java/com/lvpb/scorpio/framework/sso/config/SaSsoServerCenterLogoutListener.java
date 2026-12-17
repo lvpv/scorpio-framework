@@ -7,6 +7,7 @@ import cn.dev33.satoken.stp.parameter.SaLogoutParameter;
 import com.lvpb.scorpio.framework.auth.event.AuthUserLogoutEvent;
 import com.lvpb.scorpio.framework.sso.constant.SsoConstants;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -40,6 +41,14 @@ public class SaSsoServerCenterLogoutListener {
     private static final ExecutorService PUSH_EXECUTOR = Executors.newFixedThreadPool(2, new ThreadFactory() {
         private final AtomicInteger seq = new AtomicInteger();
 
+        /**
+         * 按接口约定实现。
+         *
+         * {@inheritDoc}
+         *
+         * @param r 结果
+         * @return 结果
+         */
         @Override
         public Thread newThread(Runnable r) {
             Thread t = new Thread(r, "scorpio-sso-logout-push-" + seq.incrementAndGet());
@@ -48,10 +57,17 @@ public class SaSsoServerCenterLogoutListener {
         }
     });
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @param event 事件
+     */
     @EventListener
     public void onCenterLogout(AuthUserLogoutEvent event) {
-        Long userId = event == null ? null : event.getSessionUserId();
-        if ((userId) == null) {
+        Long userId = Objects.isNull(event) ? null : event.getSessionUserId();
+        if (Objects.isNull((userId))) {
             return;
         }
         if (!INFLIGHT.add(userId)) {
@@ -81,6 +97,6 @@ public class SaSsoServerCenterLogoutListener {
 
     private static int registeredClientCount(SaSsoServerTemplate tpl) {
         Map<String, SaSsoClientModel> clients = tpl.getServerConfig().getClients();
-        return ((clients) == null || (clients).isEmpty()) ? 0 : clients.size();
+        return (Objects.isNull((clients)) || (clients).isEmpty()) ? 0 : clients.size();
     }
 }

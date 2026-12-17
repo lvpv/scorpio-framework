@@ -12,14 +12,16 @@ import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.util.StringUtils;
 
 /**
- * 多库迁移编排器（15 号规格 Q-D06）。
+ * 多库迁移编排器。
  *
  * <p>主源归 SB 原生 Flyway；本类只编排非主源。具体迁移动作由条件配置注入，
  * 本类不链接 Flyway 类型。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class MultiDsFlywayOrchestrator implements SmartInitializingSingleton {
 
@@ -44,13 +46,18 @@ public class MultiDsFlywayOrchestrator implements SmartInitializingSingleton {
         this.routingDataSource = dataSource instanceof DynamicRoutingDataSource routing ? routing : null;
         this.primaryDsKey = primaryDsKey;
         this.migrateDsKeys = migrateDsKeys;
-        this.locations = (locations == null || locations.isBlank() ? "classpath:db/migration" : locations);
+        this.locations = (!StringUtils.hasText(locations) ? "classpath:db/migration" : locations);
         this.migrator = migrator;
     }
 
+    /**
+     * 全部单例就绪后做启动检查或注册。
+     *
+     * {@inheritDoc}
+     */
     @Override
     public void afterSingletonsInstantiated() {
-        if (migrateDsKeys == null || migrateDsKeys.isEmpty()) {
+        if (Objects.isNull(migrateDsKeys) || migrateDsKeys.isEmpty()) {
             return;
         }
         for (String dsKey : migrateDsKeys) {
@@ -73,19 +80,19 @@ public class MultiDsFlywayOrchestrator implements SmartInitializingSingleton {
         } catch (FrameworkException e) {
             throw e;
         } catch (RuntimeException e) {
-            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            Throwable cause = Objects.nonNull(e.getCause()) ? e.getCause() : e;
             throw new FrameworkException(DataSourceReason.MULTI_DS_MIGRATION_FAILED,
                     "数据源 " + dsKey + " 迁移失败: " + cause.getMessage(), cause);
         }
     }
 
     private DataSource resolveTarget(String dsKey) {
-        if (routingDataSource == null) {
+        if (Objects.isNull(routingDataSource)) {
             throw new FrameworkException(DataSourceReason.DATASOURCE_REGISTER_FAILED,
                     "容器数据源不是动态路由类型，无法解析子源: " + dsKey, null);
         }
         DataSource target = routingDataSource.getDataSource(dsKey);
-        if (target == null) {
+        if (Objects.isNull(target)) {
             throw new FrameworkException(DataSourceReason.DATASOURCE_REGISTER_FAILED,
                     "数据源未注册或不可达: " + dsKey, null);
         }

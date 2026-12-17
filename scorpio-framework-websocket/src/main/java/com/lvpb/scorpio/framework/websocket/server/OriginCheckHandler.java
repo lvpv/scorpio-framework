@@ -11,13 +11,16 @@ import io.netty.handler.codec.http.HttpVersion;
 import io.netty.util.ReferenceCountUtil;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.util.StringUtils;
 
 /**
  * 浏览器 Origin 校验。配置列表为空时不拦截（原生客户端）。非空时 Origin 必须精确命中其一。
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 public final class OriginCheckHandler extends ChannelInboundHandlerAdapter {
 
@@ -27,10 +30,10 @@ public final class OriginCheckHandler extends ChannelInboundHandlerAdapter {
      * @param allowedOrigins 允许的 Origin；空=不校验
      */
     public OriginCheckHandler(List<String> allowedOrigins) {
-        this.allowed = allowedOrigins == null
+        this.allowed = Objects.isNull(allowedOrigins)
                 ? Set.of()
                 : allowedOrigins.stream()
-                        .filter(origin -> origin != null && !origin.isBlank())
+                        .filter(origin -> StringUtils.hasText(origin))
                         .map(origin -> origin.trim().toLowerCase(Locale.ROOT))
                         .collect(Collectors.toUnmodifiableSet());
     }
@@ -42,6 +45,12 @@ public final class OriginCheckHandler extends ChannelInboundHandlerAdapter {
         return !allowed.isEmpty();
     }
 
+    /**
+     * 通道Read。
+     *
+     * @param ctx ctx
+     * @param msg msg
+     */
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) {
         if (!(msg instanceof FullHttpRequest request) || allowed.isEmpty()) {
@@ -49,7 +58,7 @@ public final class OriginCheckHandler extends ChannelInboundHandlerAdapter {
             return;
         }
         String origin = request.headers().get(HttpHeaderNames.ORIGIN);
-        if (origin != null && allowed.contains(origin.trim().toLowerCase(Locale.ROOT))) {
+        if (Objects.nonNull(origin) && allowed.contains(origin.trim().toLowerCase(Locale.ROOT))) {
             ctx.fireChannelRead(msg);
             return;
         }

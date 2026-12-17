@@ -3,14 +3,14 @@ package com.lvpb.scorpio.framework.crypto.desensitize;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 脱敏编程式门面（Q8-Ext 2026-11-02 用户裁决——低代码配置驱动的动态脱敏入口）
+ * 脱敏编程式门面（低代码配置驱动的动态脱敏入口）
  *
  * <p><b>双通道分工</b>：</p>
  * <ul>
- *   <li><b>注解静态通道</b>（{@code @Desensitize}）：写码时定死——手写 VO 场景，
- *   开发者直接用；</li>
- *   <li><b>本门面编程式通道</b>：低代码平台按组件配置（设计器面板"是否脱敏 +
- *   脱敏方式"）在数据出口动态调用——配置存类型码与参数，运行时直传。</li>
+ * <li><b>注解静态通道</b>（{@code @Desensitize}）：写码时定死——手写 VO 场景，
+ * 开发者直接用；</li>
+ * <li><b>本门面编程式通道</b>：低代码平台按组件配置（设计器面板"是否脱敏 +
+ * 脱敏方式"）在数据出口动态调用——配置存类型码与参数，运行时直传。</li>
  * </ul>
  *
  * <p>两通道经 {@link DesensitizeOption} 归一走同一掩码路径（工厂核心方法），
@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
  * <p>线程安全：工厂委托无状态可并发调用。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class DesensitizeService {
 

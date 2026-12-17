@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.oauth.session;
 
 import com.lvpb.scorpio.framework.auth.event.AuthUserLogoutEvent;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
@@ -19,9 +20,14 @@ public class OauthLogoutRefreshRevokeListener {
 
     private final OauthSessionService oauthSessionService;
 
+    /**
+     * 注销时吊销仍有效的刷新令牌。
+     *
+     * @param event 事件
+     */
     @EventListener
     public void onLogout(AuthUserLogoutEvent event) {
-        if (event == null || event.getSessionUserId() == null) {
+        if (Objects.isNull(event) || Objects.isNull(event.getSessionUserId())) {
             return;
         }
         // revokeByRefreshToken 内部 logoutByTokenValue 会再次发注销事件，避免重入拖慢注销

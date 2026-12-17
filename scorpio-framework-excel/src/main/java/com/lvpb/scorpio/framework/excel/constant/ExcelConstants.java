@@ -4,6 +4,7 @@ package com.lvpb.scorpio.framework.excel.constant;
  * excel 模块常量。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class ExcelConstants {
 
@@ -28,15 +29,36 @@ public final class ExcelConstants {
 
     /** 任务状态 */
     public static final String TASK_PENDING = "PENDING";
+    /**
+     * 任务运行中。
+     */
     public static final String TASK_RUNNING = "RUNNING";
+    /**
+     * 任务成功。
+     */
     public static final String TASK_SUCCESS = "SUCCESS";
+    /**
+     * 任务PARTIAL。
+     */
     public static final String TASK_PARTIAL = "PARTIAL";
+    /**
+     * 任务失败。
+     */
     public static final String TASK_FAILED = "FAILED";
+    /**
+     * 任务已取消。
+     */
     public static final String TASK_CANCELED = "CANCELED";
+    /**
+     * 任务EXPIRED。
+     */
     public static final String TASK_EXPIRED = "EXPIRED";
 
     /** 任务类型 */
     public static final String TASK_TYPE_IMPORT = "IMPORT";
+    /**
+     * 任务类型EXPORT。
+     */
     public static final String TASK_TYPE_EXPORT = "EXPORT";
 
     private ExcelConstants() {

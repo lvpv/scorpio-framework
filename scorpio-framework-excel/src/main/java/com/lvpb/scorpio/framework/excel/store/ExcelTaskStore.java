@@ -8,14 +8,14 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Excel 任务 Store SPI（32 号 Q4/Q10——任务链的唯一持久化状态源。
- * B-5-4 削面：纯 SPI——官方 store.mybatis 实现已整删，实现归能力中心（L2）/
- * 业务自定义（L3），缺席时任务链防线 EXCEL_TASK_STORE_REQUIRED 显式失败）。
+ * Excel 任务 Store SPI（任务链的唯一持久化状态源。
+ * 由使用方实现。缺席时启动检查以 EXCEL_TASK_STORE_REQUIRED 失败。
  *
  * <p><b>状态推进全部 CAS 形态</b>（WHERE 带前态条件）：认领 PENDING→RUNNING、
  * 终态推进 RUNNING→四终态——并发安全靠条件更新而非乐观锁版本号（轻量形态）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface ExcelTaskStore {
 
@@ -31,7 +31,7 @@ public interface ExcelTaskStore {
      * 按任务号查（租户硬边界——用户校验在服务层三重校验）。
      *
      * @param tenantId 租户
-     * @param taskId   任务号
+     * @param taskId 任务号
      * @return 任务
      */
     Optional<ExcelTask> findByTaskId(Long tenantId, String taskId);
@@ -40,7 +40,7 @@ public interface ExcelTaskStore {
      * 认领（PENDING→RUNNING——CAS：仅 PENDING 态成功，置心跳与开始时刻）。
      *
      * @param tenantId 租户
-     * @param taskId   任务号
+     * @param taskId 任务号
      * @return true 认领成功（本 worker 执行）；false 已被他人认领或非 PENDING
      */
     boolean claimRunning(Long tenantId, String taskId);
@@ -49,7 +49,7 @@ public interface ExcelTaskStore {
      * 心跳（RUNNING 态续命——轮询兜底按此判定僵死）。
      *
      * @param tenantId 租户
-     * @param taskId   任务号
+     * @param taskId 任务号
      */
     void updateHeartbeat(Long tenantId, String taskId);
 
@@ -57,7 +57,7 @@ public interface ExcelTaskStore {
      * 更新进度（四计数——段检查点/批次边界处调用）。
      *
      * @param tenantId       租户
-     * @param taskId         任务号
+     * @param taskId 任务号
      * @param totalCount     总数（0=不更新）
      * @param successDelta   成功增量
      * @param failedDelta    失败增量
@@ -70,9 +70,9 @@ public interface ExcelTaskStore {
      * 挂接产物 fileId（导入源/导出产物/错误报告——三槽位独立更新）。
      *
      * @param tenantId 租户
-     * @param taskId   任务号
+     * @param taskId 任务号
      * @param slot     槽位（source/result/errorReport）
-     * @param fileId   文件号
+     * @param fileId 文件号
      */
     void attachFile(Long tenantId, String taskId, FileSlot slot, String fileId);
 
@@ -80,7 +80,7 @@ public interface ExcelTaskStore {
      * 终态推进（RUNNING→SUCCESS/PARTIAL/FAILED/CANCELED——CAS：仅 RUNNING 态成功）。
      *
      * @param tenantId     租户
-     * @param taskId       任务号
+     * @param taskId 任务号
      * @param finalStatus  终态（SUCCESS/PARTIAL/FAILED/CANCELED）
      * @param errorMessage 失败原因（FAILED 用；null=无）
      */
@@ -90,7 +90,7 @@ public interface ExcelTaskStore {
      * 请求取消（标记位——执行线程批次边界检查后自行推进 CANCELED）。
      *
      * @param tenantId 租户
-     * @param taskId   任务号
+     * @param taskId 任务号
      */
     void requestCancel(Long tenantId, String taskId);
 
@@ -99,7 +99,7 @@ public interface ExcelTaskStore {
      *
      * @param heartbeatDeadline 心跳早于此
      * @param limit             批上限
-     * @return 候选集（回收语义批 6 定：置 FAILED 或重置 PENDING 重派）
+     * @return 候选集（回收时置 FAILED，或重置为 PENDING 再派）
      */
     List<ExcelTask> listStaleRunning(LocalDateTime heartbeatDeadline, int limit);
 
@@ -125,19 +125,22 @@ public interface ExcelTaskStore {
      * 置 {@link ExcelConstants#TASK_EXPIRED}（清理线程终态——过期锚命中）。
      *
      * @param tenantId 租户
-     * @param taskId   任务号
+     * @param taskId 任务号
      */
     void markExpired(Long tenantId, String taskId);
 
     /**
      * 物理删行（过期任务的行清理——保留期外）。
      *
-     * <p>按租户+taskId 锚定（B-1b 契约语义化——不暴露物理行主键）。</p>
+     * <p>按租户和任务号定位，不暴露物理行主键。</p>
      */
     void deleteByTaskId(Long tenantId, String taskId);
 
     /**
-     * 产物文件槽位（Q10 三 fileId）。
+     * 产物文件槽位（三 fileId）。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     enum FileSlot {
         /**

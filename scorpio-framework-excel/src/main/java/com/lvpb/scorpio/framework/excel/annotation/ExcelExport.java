@@ -7,9 +7,10 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 导出注解（32 号 Q3——注解式静态导出：VO 类级声明）。
+ * 导出注解（注解式静态导出：VO 类级声明）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Documented
 @Target(ElementType.TYPE)

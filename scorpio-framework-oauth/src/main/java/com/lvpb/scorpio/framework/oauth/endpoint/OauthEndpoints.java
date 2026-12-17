@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -39,6 +40,9 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * @see <a href="https://sa-token.com/oauth2/oauth2-custom-api.html">oauth2-custom-api</a>
  * @see <a href="https://sa-token.com/oauth2/oauth2-h5.html">oauth2-h5</a>
+ *
+ * @author lvpb
+ * @since 2026-12-09
  */
 @RestController
 public class OauthEndpoints {
@@ -47,6 +51,13 @@ public class OauthEndpoints {
     private final ObjectProvider<OauthPkceService> pkceServices;
     private final ObjectProvider<ClientAssertionAuthenticator> assertionAuthenticators;
 
+    /**
+     * 创建实例。
+     *
+     * @param userInfoLoaders 用户信息加载器
+     * @param pkceServices PKCE服务
+     * @param assertionAuthenticators 断言认证器
+     */
     public OauthEndpoints(
             ObjectProvider<OauthUserInfoLoader> userInfoLoaders,
             ObjectProvider<OauthPkceService> pkceServices,
@@ -56,53 +67,88 @@ public class OauthEndpoints {
         this.assertionAuthenticators = assertionAuthenticators;
     }
 
+    /**
+     * 处理授权请求。
+     *
+     * @return 结果
+     */
     @RequestMapping(OauthConstants.Path.AUTHORIZE)
     public Object authorize() {
         return SaOAuth2ServerProcessor.instance.authorize();
     }
 
+    /**
+     * 按账号完成登录并建立会话。
+     *
+     * @return 结果
+     */
     @RequestMapping(OauthConstants.Path.DO_LOGIN)
     public Object doLogin() {
         return SaOAuth2ServerProcessor.instance.doLogin();
     }
 
+    /**
+     * 处理用户确认授权。
+     *
+     * @return 结果
+     */
     @RequestMapping(OauthConstants.Path.DO_CONFIRM)
     public Object doConfirm() {
         return SaOAuth2ServerProcessor.instance.doConfirm();
     }
 
+    /**
+     * 处理令牌请求。
+     *
+     * @return 结果
+     */
     @RequestMapping(OauthConstants.Path.TOKEN)
     public Object token() {
         SaRequest req = SaHolder.getRequest();
         ClientAssertionAuthenticator assertion = assertionAuthenticators.getIfAvailable();
-        if (assertion != null) {
+        if (Objects.nonNull(assertion)) {
             assertion.authenticateIfPresent(req);
         }
-        String grantType = (req.getParam(OauthConstants.Param.GRANT_TYPE) == null ? null : req.getParam(OauthConstants.Param.GRANT_TYPE).trim());
+        String grantType = (Objects.isNull(req.getParam(OauthConstants.Param.GRANT_TYPE)) ? null : req.getParam(OauthConstants.Param.GRANT_TYPE).trim());
         if (OauthGrantTypes.AUTHORIZATION_CODE.equals(grantType)) {
             OauthPkceService pkce = pkceServices.getIfAvailable();
-            if (pkce != null) {
+            if (Objects.nonNull(pkce)) {
                 pkce.validateBeforeToken(req.getParam(OauthConstants.Param.CODE));
             }
         }
         return SaOAuth2ServerProcessor.instance.token();
     }
 
+    /**
+     * 按最新来源重新加载。
+     *
+     * @return 结果
+     */
     @RequestMapping(OauthConstants.Path.REFRESH)
     public Object refresh() {
         return SaOAuth2ServerProcessor.instance.refresh();
     }
 
+    /**
+     * 作废令牌或授权。
+     *
+     * @return 结果
+     */
     @RequestMapping(OauthConstants.Path.REVOKE)
     public Object revoke() {
         return SaOAuth2ServerProcessor.instance.revoke();
     }
 
+    /**
+     * 按客户端凭证签发令牌。
+     *
+     * @return 结果
+     */
     @RequestMapping(OauthConstants.Path.CLIENT_TOKEN)
     public Object clientToken() {
         SaRequest req = SaHolder.getRequest();
         ClientAssertionAuthenticator assertion = assertionAuthenticators.getIfAvailable();
-        if (assertion != null) {
+        if (Objects.nonNull(assertion)) {
             assertion.authenticateIfPresent(req);
         }
         return SaOAuth2ServerProcessor.instance.clientToken();
@@ -110,33 +156,35 @@ public class OauthEndpoints {
 
     /**
      * RFC 7662 Token Introspection（access_token）。
+     *
+     * @return 键值结果
      */
     @PostMapping(OauthConstants.Path.INTROSPECT)
     public Map<String, Object> introspect() {
-        String token = (SaHolder.getRequest().getParam(OauthConstants.Param.TOKEN) == null ? null : SaHolder.getRequest().getParam(OauthConstants.Param.TOKEN).trim());
-        if ((token == null || token.isBlank())) {
-            token = (SaHolder.getRequest().getParam(OauthConstants.Param.ACCESS_TOKEN) == null ? null : SaHolder.getRequest().getParam(OauthConstants.Param.ACCESS_TOKEN).trim());
+        String token = (Objects.isNull(SaHolder.getRequest().getParam(OauthConstants.Param.TOKEN)) ? null : SaHolder.getRequest().getParam(OauthConstants.Param.TOKEN).trim());
+        if ((!StringUtils.hasText(token))) {
+            token = (Objects.isNull(SaHolder.getRequest().getParam(OauthConstants.Param.ACCESS_TOKEN)) ? null : SaHolder.getRequest().getParam(OauthConstants.Param.ACCESS_TOKEN).trim());
         }
         Map<String, Object> body = new LinkedHashMap<>();
-        if ((token == null || token.isBlank())) {
+        if ((!StringUtils.hasText(token))) {
             body.put("active", false);
             return body;
         }
         AccessTokenModel model = SaOAuth2Util.getAccessToken(token);
-        if (model == null || model.getExpiresIn() <= 0) {
+        if (Objects.isNull(model) || model.getExpiresIn() <= 0) {
             body.put("active", false);
             return body;
         }
         body.put("active", true);
         body.put("client_id", model.clientId);
-        body.put("token_type", (model.tokenType == null || model.tokenType.isBlank() ? OauthConstants.BEARER : model.tokenType));
+        body.put("token_type", (!StringUtils.hasText(model.tokenType) ? OauthConstants.BEARER : model.tokenType));
         body.put("exp", model.expiresTime);
         body.put("iat", model.createTime > 0 ? model.createTime / 1000 : null);
-        body.put("sub", model.loginId == null ? null : String.valueOf(model.loginId));
-        if (model.scopes != null && !model.scopes.isEmpty()) {
+        body.put("sub", Objects.isNull(model.loginId) ? null : String.valueOf(model.loginId));
+        if (Objects.nonNull(model.scopes) && !model.scopes.isEmpty()) {
             body.put("scope", String.join(" ", model.scopes));
         }
-        if ((model.grantType != null && !model.grantType.isBlank())) {
+        if ((StringUtils.hasText(model.grantType))) {
             body.put("grant_type", model.grantType);
         }
         return body;
@@ -150,6 +198,8 @@ public class OauthEndpoints {
      *   <li>{@link OauthExceptionCode#AUTHORIZE_NEED_CONFIRM} → 展示确认授权</li>
      *   <li>成功 → {@link OauthRedirectUriResult}</li>
      * </ul>
+     *
+     * @return 结果
      */
     @PostMapping(OauthConstants.Path.GET_REDIRECT_URI)
     public ActionResult<OauthRedirectUriResult> getRedirectUri() {
@@ -199,17 +249,17 @@ public class OauthEndpoints {
     public Object userinfo() {
         AccessTokenModel token = SaOAuth2Util.currentAccessToken();
         Long userId = LoginIds.parseUserId(token.loginId);
-        if (userId == null || userId <= 0L) {
+        if (Objects.isNull(userId) || userId <= 0L) {
             return SaResult.error(OauthConstants.View.NO_USER);
         }
-        List<String> scopes = token.scopes == null ? List.of() : List.copyOf(token.scopes);
+        List<String> scopes = Objects.isNull(token.scopes) ? List.of() : List.copyOf(token.scopes);
         SaResult result = SaResult.ok();
         OauthUserInfoLoader loader = userInfoLoaders.getIfAvailable();
         if (Objects.nonNull(loader)) {
             Map<String, Object> claims = loader.load(userId, scopes);
             if (Objects.nonNull(claims)) {
                 claims.forEach((key, value) -> {
-                    if ((key != null && !key.isBlank()) && Objects.nonNull(value)) {
+                    if ((StringUtils.hasText(key)) && Objects.nonNull(value)) {
                         result.set(key, value);
                     }
                 });

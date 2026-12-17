@@ -6,13 +6,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.time.Duration;
 
 /**
- * policy 模块配置面（26 号 Q8——全键有消费点纪律）
+ * policy 模块配置面（全键有消费点纪律）
  *
  * <p>五维度默认值可配优于硬编码——多形态项目默认策略不同（开放平台默认
  * AUTH=DISABLE 但内部管理默认 ENABLE）。默认值用布尔（默认层无 INHERIT
  * 语义——INHERIT 的回落目标即此值）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Data
 @ConfigurationProperties(prefix = "scorpio.policy")

@@ -13,15 +13,15 @@ import java.lang.reflect.Method;
 import java.util.Optional;
 
 /**
- * 幂等切面（25 号 Q10——切面序 -100：限流(-200)之后）
+ * 幂等切面（切面序 -100：限流(-200)之后）
  *
  * <p><b>流程</b>：注解解析 → key 解析（身份段缺失→穿透执行）→ 策略 Map 分发
  * → Handler 执行。</p>
  *
- * <p><b>fail-fast 纪律</b>（修 forge 坑：handler 缺失 warn 后放行）：策略
+ * <p><b>fail-fast 纪律</b>：策略
  * Map 构建期穷举校验——枚举无对应 Handler 即启动失败，防护静默失效零容忍。</p>
  *
- * <p><b>身份缺失穿透</b>（Q3 scope 档）：缺租户/用户 → 直接 proceed
+ * <p><b>身份缺失穿透</b>：缺租户/用户 → 直接 proceed
  * （fail-safe：不防护不降级共享——降级共享=跨租户串台拦截）。</p>
  *
  * <p>Handler 为<b>每注解实例</b>构建（注解属性 window/message 等随实例走）——
@@ -29,6 +29,7 @@ import java.util.Optional;
  * (method, annotation)）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Aspect
 public class IdempotentAspect implements Ordered {
@@ -69,9 +70,8 @@ public class IdempotentAspect implements Ordered {
         return handler.handle(pjp, idempotentKey.orElseThrow(), idempotent);
     }
 
-
     /**
-     * 切面顺序（Q10 契约：限流最外 -200 → 幂等/锁 -100）。
+     * 切面顺序。
      *
      * @return 顺序值
      */

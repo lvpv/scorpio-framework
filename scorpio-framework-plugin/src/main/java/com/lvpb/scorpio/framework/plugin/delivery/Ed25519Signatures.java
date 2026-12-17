@@ -3,6 +3,7 @@ package com.lvpb.scorpio.framework.plugin.delivery;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.plugin.exception.PluginReason;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.security.KeyFactory;
 import java.security.PrivateKey;
@@ -12,9 +13,13 @@ import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Ed25519 信封 {@code ed25519:<keyId>:<signatureBase64>}。验签按 keyId 取公钥；空信任集失败。
+ *
+ * @author lvpb
+ * @since 2026-12-15
  */
 public final class Ed25519Signatures {
 
@@ -23,12 +28,12 @@ public final class Ed25519Signatures {
 
     /**
      * @param payload          被签名的原文
-     * @param keyId            不含冒号的 keyId
+     * @param keyId 不含冒号的 keyId
      * @param privateKeyBase64 PKCS#8 私钥 base64
      * @return 信封
      */
     public static String sign(byte[] payload, String keyId, String privateKeyBase64) {
-        if (keyId == null || keyId.isBlank() || keyId.indexOf(':') >= 0) {
+        if (!StringUtils.hasText(keyId) || keyId.indexOf(':') >= 0) {
             throw new FrameworkException(PluginReason.PLUGIN_SIGNATURE_REJECTED, "keyId 非法");
         }
         try {
@@ -55,11 +60,11 @@ public final class Ed25519Signatures {
      */
     public static boolean verify(byte[] payload, @Nullable String envelope, @Nullable Map<String, String> trustedKeys) {
         Parsed parsed = parse(envelope);
-        if (parsed == null || trustedKeys == null || trustedKeys.isEmpty()) {
+        if (Objects.isNull(parsed) || Objects.isNull(trustedKeys) || trustedKeys.isEmpty()) {
             return false;
         }
         String key = trustedKeys.get(parsed.keyId());
-        if (key == null || key.isBlank()) {
+        if (!StringUtils.hasText(key)) {
             return false;
         }
         try {
@@ -81,7 +86,7 @@ public final class Ed25519Signatures {
      * @return 解析结果；格式不对时为 null
      */
     public static @Nullable Parsed parse(@Nullable String envelope) {
-        if (envelope == null || envelope.isBlank()) {
+        if (!StringUtils.hasText(envelope)) {
             return null;
         }
         String[] parts = envelope.split(":", 3);

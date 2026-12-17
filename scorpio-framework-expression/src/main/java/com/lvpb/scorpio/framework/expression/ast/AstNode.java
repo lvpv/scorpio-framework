@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 表达式 AST 十节点模型（35 号 Q2——前后端统一协议，schemaVersion 锚）。
+ * 表达式 AST 十节点模型（前后端统一协议，schemaVersion 锚）。
  *
  * <p><b>设计语义</b>：sealed 接口收口十形态（编译器 exhaustively 处理——
  * 新节点类型加入时编译器强制覆盖）；前端编辑器产出 AST JSON（{@link
@@ -17,6 +17,7 @@ import java.util.Map;
  * 引用经 objectCode 显式化（Lookup 节点）；函数引用带 functionCode。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public sealed interface AstNode permits
         AstNode.Literal, AstNode.FieldRef, AstNode.Unary, AstNode.Binary,

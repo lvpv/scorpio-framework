@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Bean;
  * auth ↔ websocket 桥。websocket 类不在类路径时本配置不加载，auth 零强依赖。
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 @AutoConfiguration(afterName = {
         "com.lvpb.scorpio.framework.websocket.config.ScorpioWebsocketAutoConfiguration"

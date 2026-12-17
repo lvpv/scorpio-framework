@@ -19,21 +19,46 @@ public final class SyncOnlyExcelFileChannel implements ExcelFileChannel {
         throw unsupported();
     }
 
+    /**
+     * 返回发布Artifact。
+     *
+     * @param in 入
+     * @param fileName 文件名称
+     * @param contentType 内容类型
+     * @return 文本
+     */
     @Override
     public String publishArtifact(InputStream in, String fileName, String contentType) {
         throw unsupported();
     }
 
+    /**
+     * 生成产物的预签名地址。
+     *
+     * @param fileId 文件标识
+     * @param ttl 存活时间
+     * @return 文本
+     */
     @Override
     public String presignArtifact(String fileId, Duration ttl) {
         throw unsupported();
     }
 
+    /**
+     * 删除Artifact。
+     *
+     * @param fileId 文件标识
+     */
     @Override
     public void deleteArtifact(String fileId) {
         throw unsupported();
     }
 
+    /**
+     * 是否支持读写任务产物。
+     *
+     * @return 是否满足
+     */
     @Override
     public boolean supportsTaskArtifacts() {
         return false;

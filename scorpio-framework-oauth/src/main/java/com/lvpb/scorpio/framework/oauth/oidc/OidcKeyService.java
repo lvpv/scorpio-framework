@@ -18,9 +18,11 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.util.StringUtils;
 
 /**
  * OIDC RSA 签名密钥与 JWKS；支持目录落盘持久化。
@@ -39,9 +41,14 @@ public class OidcKeyService {
     private final RSAPrivateKey privateKey;
     private final RSAPublicKey publicKey;
 
+    /**
+     * 创建实例。
+     *
+     * @param oidc OIDC
+     */
     public OidcKeyService(ScorpioOauthProperties.Oidc oidc) {
         StoredKey loaded = tryLoad(oidc.getKeyStoreDir());
-        if (loaded != null) {
+        if (Objects.nonNull(loaded)) {
             this.keyId = loaded.keyId();
             this.privateKey = loaded.privateKey();
             this.publicKey = loaded.publicKey();
@@ -58,7 +65,7 @@ public class OidcKeyService {
             this.keyId = UUID.randomUUID().toString().replace("-", "");
             persist(oidc.getKeyStoreDir(), keyId, privateKey, publicKey);
             log.info("[scorpio][oauth][oidc] RSA JWKS 密钥已生成 kid={} persist={}",
-                    keyId, oidc.getKeyStoreDir() != null && !oidc.getKeyStoreDir().isBlank());
+                    keyId, StringUtils.hasText(oidc.getKeyStoreDir()));
         } catch (Exception ex) {
             throw new IllegalStateException("OIDC RSA 密钥生成失败", ex);
         }
@@ -91,7 +98,7 @@ public class OidcKeyService {
     }
 
     private static StoredKey tryLoad(String dir) {
-        if (dir == null || dir.isBlank()) {
+        if (!StringUtils.hasText(dir)) {
             return null;
         }
         Path file = Path.of(dir.trim(), STORE_FILE);
@@ -113,7 +120,7 @@ public class OidcKeyService {
     }
 
     private static void persist(String dir, String kid, RSAPrivateKey privateKey, RSAPublicKey publicKey) {
-        if (dir == null || dir.isBlank()) {
+        if (!StringUtils.hasText(dir)) {
             return;
         }
         try {
@@ -143,7 +150,7 @@ public class OidcKeyService {
     }
 
     private static String stringOf(Object value) {
-        return value == null ? "" : String.valueOf(value);
+        return Objects.isNull(value) ? "" : String.valueOf(value);
     }
 
     private record StoredKey(String keyId, RSAPrivateKey privateKey, RSAPublicKey publicKey) {

@@ -1,10 +1,11 @@
 package com.lvpb.scorpio.framework.websocket.protocol;
 
 /**
- * 帧操作枚举（36 号 Q3——十二操作封闭集；version=1 锚：新增操作是
+ * 帧操作枚举（十二操作封闭集；version=1 锚：新增操作是
  * 协议升级需 version+1 非向后兼容变更）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public enum FrameOp {
 

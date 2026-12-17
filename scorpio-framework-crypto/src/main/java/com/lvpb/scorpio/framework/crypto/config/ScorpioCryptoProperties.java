@@ -8,16 +8,16 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * crypto 模块配置面（23 号 Q1 裁决——按用途独立配置、任意混搭，无"栈"抽象层）
+ * crypto 模块配置面（按用途独立配置、任意混搭，无"栈"抽象层）
  *
  * <p>三项算法各配各的（SM4+RSA+SM3 混搭完全合法），默认 SM4/SM2/SM3（电信
- * 国密主场景）。租户级覆盖经 {@code CryptoKeyProvider} SPI 材料（Q1 用户追加场景：
- * 不同租户自配算法与密钥），本配置面为全局默认。</p>
+ * 国密主场景）。租户级覆盖经 {@code CryptoKeyProvider} SPI 材料，本配置面为全局默认。</p>
  *
  * <p><b>约定</b>：不自动生成密钥。使用方须显式配置 {@code master-key} /
  * {@code global-key}（环境变量、密钥管理或 {@code spring.config.import} 导入已有文件）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Data
 @ConfigurationProperties(prefix = "scorpio.crypto")
@@ -34,7 +34,7 @@ public class ScorpioCryptoProperties {
     private String symmetricAlgorithm = SymmetricAlgorithm.SM4.code();
 
     /**
-     * 非对称算法（默认 SM2；可配 RSA——国际栈；密钥协商 Q5 将来消费）
+     * 非对称算法（默认 SM2，可配 RSA，国际栈）
      */
     private String asymmetricAlgorithm = AsymmetricAlgorithm.SM2.code();
 

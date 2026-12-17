@@ -16,11 +16,14 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.util.StringUtils;
+import java.util.Objects;
 
 /**
  * 幂等/限流/签名/互斥等防护自动装配。
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 @AutoConfiguration
@@ -54,7 +57,7 @@ public class ScorpioProtectionAutoConfiguration implements SmartInitializingSing
         return new ProtectionKeyResolver();
     }
 
-    // ==================== 幂等域（25 号批 2） ====================
+    // ==================== 幂等域 ====================
 
     /**
      * 幂等 Token 门面（Lua 原子消费——底座缺席时 Token 域整体不可用，
@@ -101,7 +104,7 @@ public class ScorpioProtectionAutoConfiguration implements SmartInitializingSing
         return new IdempotentAspect(keyResolver, handlerFactory);
     }
 
-    // ==================== 限流域（25 号批 3） ====================
+    // ==================== 限流域 ====================
 
     /**
      * 限流门面（fail-closed——底座缺席时 tryAcquire 拒 503）。
@@ -120,7 +123,7 @@ public class ScorpioProtectionAutoConfiguration implements SmartInitializingSing
     /**
      * 限流切面（序 -200 最外——过载保护先于一切）。
      *
-     * <p>policy 接线（26 号 Q-D）：表值 QPS 优先于注解——source Provider 可空，
+     * <p>policy 接线：表值 QPS 优先于注解——source Provider 可空，
      * policy 缺席时判 null 走注解参数原语义。</p>
      *
      * @param rateLimitService     限流门面
@@ -138,7 +141,7 @@ public class ScorpioProtectionAutoConfiguration implements SmartInitializingSing
                 rateLimitService, keyResolver, policySourceProvider.getIfAvailable());
     }
 
-    // ==================== 锁域（25 号批 3） ====================
+    // ==================== 锁域 ====================
 
     /**
      * 锁门面（Redis 缺席降级本地 ReentrantLock——单实例语义完整）。
@@ -170,8 +173,7 @@ public class ScorpioProtectionAutoConfiguration implements SmartInitializingSing
     }
 
     /**
-     * 熔断管理器（29 号 outbound Q9——跨实例态熔断；outbound 按 scene 消费；
-     * Redis 缺席降级本地态保底）。
+     * 熔断管理器。没有 Redis 时使用进程内状态。
      *
      * @param redissonProvider Redisson Provider（可空）
      * @return 熔断管理器
@@ -186,7 +188,7 @@ public class ScorpioProtectionAutoConfiguration implements SmartInitializingSing
                 properties.getCircuitBreaker().getOpenDuration());
     }
 
-    // ==================== 签名域（25 号批 4） ====================
+    // ==================== 签名域 ====================
 
     /**
      * 凭据 SPI 默认实现（配置面——业务可覆盖 Bean 换 DB 加载）。
@@ -229,6 +231,11 @@ public class ScorpioProtectionAutoConfiguration implements SmartInitializingSing
     public org.springframework.web.servlet.config.annotation.WebMvcConfigurer scorpioSignatureConfigurer(
             com.lvpb.scorpio.framework.protection.sign.SignatureService signatureService) {
         return new org.springframework.web.servlet.config.annotation.WebMvcConfigurer() {
+            /**
+             * 把签名拦截器挂到全部路径。
+             *
+             * @param registry 拦截器注册表
+             */
             @Override
             public void addInterceptors(
                     org.springframework.web.servlet.config.annotation.@org.jspecify.annotations.NonNull
@@ -271,18 +278,18 @@ public class ScorpioProtectionAutoConfiguration implements SmartInitializingSing
     public void afterSingletonsInstantiated() {
         RedissonClient redisson = applicationContext.getBeanProvider(RedissonClient.class).getIfAvailable();
         int preRegistered = preRegisterAnnotations();
-        boolean policyWired = applicationContext.getBeanProvider(
-                        com.lvpb.scorpio.framework.protection.ratelimit.PolicyRateLimitSource.class).getIfAvailable() != null;
-                if (redisson == null) {
+        boolean policyWired = Objects.nonNull(applicationContext.getBeanProvider(
+                        com.lvpb.scorpio.framework.protection.ratelimit.PolicyRateLimitSource.class).getIfAvailable());
+                if (Objects.isNull(redisson)) {
             log.warn("[scorpio][protection] RedissonClient 缺席——分布式锁降级本地，多实例下锁无效；签名/限流缺 Redis 将 fail-closed");
         }
         if (!properties.getSign().getPaths().isEmpty()
-                && (properties.getSign().getApps() == null || properties.getSign().getApps().isEmpty())) {
+                && (Objects.isNull(properties.getSign().getApps()) || properties.getSign().getApps().isEmpty())) {
             log.warn("[scorpio][protection] 签名 paths 非空但 apps 为空——验签将运行期 401，请配置 scorpio.protection.sign.apps 或提供 SignAppProvider");
         }
 log.info("[scorpio] protection 已装配（Redis 底座: {} | 签名域路径: {} 条{} | "
                         + "幂等锁等待: {} | 预注册防护方法: {} 个 | policy 接线: {}）",
-                redisson != null
+                Objects.nonNull(redisson)
                         ? "在场（经 cache）" : "缺席（锁降级本地，签名/限流 fail-closed 拒绝）",
                 properties.getSign().getPaths().size(),
                 properties.getSign().getPaths().isEmpty() ? "（默认不启用——opt-in）" : "",
@@ -292,11 +299,10 @@ log.info("[scorpio] protection 已装配（Redis 底座: {} | 签名域路径: {
     }
 
     /**
-     * 启动期全量预注册（25 号 Q10——SpEL 拼错启动 fail-fast 的最终防线）。
+     * 启动期全量预注册（SpEL 拼错启动 fail-fast 的最终防线）。
      *
      * <p>遍历全部 bean 定义类型，对含 @Idempotent/@RateLimit/@Lock 的 public
-     * 方法执行 key 解析——SpEL 语法错/引用错在装配期暴露（修 forge"表达式
-     * 错→静默串台"坑——运行期放行零容忍）。注解生效方法数只统计不去重
+     * 方法执行 key 解析——SpEL 语法错/引用错在装配期暴露（运行期放行零容忍）。注解生效方法数只统计不去重
      * （多注解叠加各计一次）。</p>
      *
      * @return 含防护注解的方法数
@@ -306,7 +312,7 @@ log.info("[scorpio] protection 已装配（Redis 底座: {} | 签名域路径: {
         int count = 0;
         for (String beanName : applicationContext.getBeanDefinitionNames()) {
             Class<?> type = safeBeanType(beanName);
-            if (type == null) {
+            if (Objects.isNull(type)) {
                 continue;
             }
             for (java.lang.reflect.Method method : type.getMethods()) {
@@ -320,18 +326,18 @@ log.info("[scorpio] protection 已装配（Redis 底座: {} | 签名域路径: {
                         org.springframework.core.annotation.AnnotatedElementUtils.findMergedAnnotation(
                                 method, com.lvpb.scorpio.framework.protection.annotation.Lock.class);
                 try {
-                    if (idempotent != null) {
+                    if (Objects.nonNull(idempotent)) {
                         resolver.resolveIdempotent(idempotent.scope(), method,
                                 new Object[0], idempotent.key());
                         count++;
                     }
-                    if (rateLimit != null) {
-                        if ((rateLimit.key() != null && !rateLimit.key().isBlank())) {
+                    if (Objects.nonNull(rateLimit)) {
+                        if (StringUtils.hasText(rateLimit.key())) {
                             resolver.evaluateSpel(rateLimit.key(), method, new Object[0]);
                         }
                         count++;
                     }
-                    if (lock != null && (lock.key() != null && !lock.key().isBlank())) {
+                    if (Objects.nonNull(lock) && (StringUtils.hasText(lock.key()))) {
                         resolver.evaluateSpel(lock.key(), method, new Object[0]);
                         count++;
                     }

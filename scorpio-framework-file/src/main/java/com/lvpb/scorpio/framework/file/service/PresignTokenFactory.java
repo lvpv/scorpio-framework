@@ -7,24 +7,26 @@ import com.lvpb.scorpio.framework.file.constant.FileConstants;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import org.springframework.util.StringUtils;
 
 /**
- * local 预签名 HMAC 工厂（31 号 Q6——回落通道的短时可分享 URL；
- * 34 号批 2 密钥配置化改造）。
+ * local 预签名 HMAC 工厂（回落通道的短时可分享 URL；
+ * 密钥配置化改造）。
  *
  * <p>URL 形态：{@code {fileId}.{expiryMillis}.{hmacHex}}——端点验签+过期校验，
  * 免登录直读（模拟"签名即授权"语义，与 S3 presign 对上层统一）。</p>
  *
- * <p><b>密钥双形态</b>（34 号多实例缺口修复）：</p>
+ * <p><b>密钥双形态</b>（多实例缺口修复）：</p>
  * <ul>
  *   <li><b>配置密钥</b>（{@code scorpio.file.presign-hmac-secret} 非空）：
  *       多实例共享验签——集群部署 A 实例签的链接 B 实例验得过
  *       （多实例 local 存储本就共享文件系统，密钥同步共享即闭环）；</li>
  *   <li><b>进程级随机</b>（配置空——缺省，单实例行为不变）：启动期随机
- *       签发，多实例互不认签（原 31 号记录项边界——单实例定位）。</li>
+ *       签发，多实例互不认签（原 记录项边界——单实例定位）。</li>
  * </ul>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class PresignTokenFactory {
 
@@ -50,14 +52,14 @@ public final class PresignTokenFactory {
     }
 
     /**
-     * 从配置构造（34 号批 2——配置密钥优先，缺席进程级随机保底）。
+     * 从配置构造（配置密钥优先，缺席进程级随机保底）。
      *
      * @param properties file 配置面
      * @return 工厂实例
      */
     public static PresignTokenFactory of(ScorpioFileProperties properties) {
         String configured = properties.getPresignHmacSecret();
-        if ((configured != null && !configured.isBlank())) {
+        if ((StringUtils.hasText(configured))) {
             return new PresignTokenFactory(
                     FileConstants.PRESIGN_HMAC_SALT + ":" + configured, true);
         }
@@ -94,7 +96,7 @@ public final class PresignTokenFactory {
      * @return fileId；无效 null
      */
     public String verify(String token) {
-        if ((token == null || token.isBlank())) {
+        if ((!StringUtils.hasText(token))) {
             return null;
         }
         String[] parts = token.split("\\.");

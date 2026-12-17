@@ -4,17 +4,13 @@ import java.io.IOException;
 import java.io.Serial;
 
 /**
- * 请求体读取超限异常（RequestBodyLimitFilter 第二防线内部标记）
+ * 请求体读取超限的类型标记。累计读取超过 {@code scorpio.web.max-body-size} 时抛出，用来拦住没有 Content-Length 的请求。
  *
- * <p>由 {@code RequestBodyLimitFilter} 的 LimitedInputStream 在累计读取超过
- * {@code scorpio.web.max-body-size} 时抛出——专防分块传输（chunked）绕过
- * Content-Length 预检（W-已6）。抛出后经 Spring 消息转换器包装为
- * {@code HttpMessageNotReadableException} 上抛，由 GlobalExceptionHandler
- * 嗅探本类型改判 HTTP 413 + REQUEST_BODY_TOO_LARGE（而非 400）。</p>
- *
- * <p>刻意不对外暴露超限细节：本异常仅作类型标记，消息不进入响应体。</p>
+ * <p>Spring 会把它包进 {@code HttpMessageNotReadableException}。全局异常处理认出本类型后返回 HTTP 413，而不是 400。
+ * 异常消息只进日志，不进响应体。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class RequestBodyLimitExceededException extends IOException {
 

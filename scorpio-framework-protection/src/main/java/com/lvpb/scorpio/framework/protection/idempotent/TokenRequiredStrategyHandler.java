@@ -5,15 +5,16 @@ import com.lvpb.scorpio.framework.protection.annotation.Idempotent;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * TOKEN_REQUIRED Token 前置策略（25 号 Q3——forge 精华整套移植）
+ * TOKEN_REQUIRED Token 前置策略
  *
  * <p><b>流程</b>：请求头 {@code X-Idempotent-Token} → {@link IdempotentTokenService}
  * 原子消费（Lua）→ 失败 TOKEN_INVALID 400 → 成功<b>委托</b> RETURN_CACHE 全流程
- * （装饰器组合——forge 姿势保留，新策略零切面改动）。</p>
+ * （装饰器组合）。</p>
  *
  * <p><b>不补偿契约</b>：消费成功后业务失败 Token 保持 CONSUMED——补偿=重放窗口；
  * 前端契约写死"失败重提=重新取 Token"。</p>
@@ -23,6 +24,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * 姿态本身就是契约）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class TokenRequiredStrategyHandler implements IdempotentStrategyHandler {
 
@@ -41,11 +43,19 @@ public class TokenRequiredStrategyHandler implements IdempotentStrategyHandler {
         this.delegate = delegate;
     }
 
+    /**
+     * 先原子消费令牌，再交给内层策略。缺少令牌直接拒绝。
+     *
+     * @param joinPoint 切点
+     * @param idempotentKey 幂等键
+     * @param idempotent 注解
+     * @return 业务结果
+     */
     @Override
     public Object handle(ProceedingJoinPoint joinPoint, String idempotentKey,
                                  Idempotent idempotent) throws Throwable {
         String token = currentToken();
-        if ((token == null || token.isBlank())) {
+        if (!StringUtils.hasText(token)) {
             // 无 web 上下文/缺头——契约缺失直接拒（fail-closed：调用姿态即契约）
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
         }

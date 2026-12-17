@@ -3,14 +3,16 @@ package com.lvpb.scorpio.framework.outbound.model;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
+import java.util.Objects;
 
 /**
- * 出站响应（29 号批 2——状态+头+体，大小超限已拦）。
+ * 出站响应（状态+头+体，大小超限已拦）。
  *
  * @param statusCode HTTP 状态码
  * @param headers    响应头（不可变快照）
  * @param body       响应体（null=空体）
  * @author lvpb
+ * @since 2026-12-02
  */
 public record OutboundResponse(
         int statusCode,
@@ -32,6 +34,6 @@ public record OutboundResponse(
      * @return body 字符串；空体空串
      */
     public String bodyAsString() {
-        return body == null ? "" : new String(body, java.nio.charset.StandardCharsets.UTF_8);
+        return Objects.isNull(body) ? "" : new String(body, java.nio.charset.StandardCharsets.UTF_8);
     }
 }

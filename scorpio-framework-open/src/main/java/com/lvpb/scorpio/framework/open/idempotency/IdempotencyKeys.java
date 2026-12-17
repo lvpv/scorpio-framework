@@ -5,11 +5,13 @@ import com.lvpb.scorpio.framework.open.constant.OpenConstants;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.Objects;
 
 /**
- * 幂等键与快照裁决（纯函数——作用域含 appId、方法、路由）。
+ * 幂等键与快照判断。作用域包含 appId、方法和路由。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 public final class IdempotencyKeys {
 
@@ -17,7 +19,7 @@ public final class IdempotencyKeys {
     }
 
     /**
-     * 快照裁决。
+     * 根据是否已有快照决定回放、冲突或首次执行。
      */
     public enum Decision {
         /** 无快照，执行业务 */
@@ -43,14 +45,14 @@ public final class IdempotencyKeys {
     }
 
     /**
-     * 已有快照摘要与本次请求体摘要的裁决。
+     * 比较已有快照摘要和本次请求体摘要。
      *
      * @param storedDigest  快照中的请求体摘要；null 表示还没有快照
      * @param requestDigest 本次请求体摘要
      * @return 执行 / 回放 / 冲突
      */
     public static Decision decide(@Nullable String storedDigest, String requestDigest) {
-        if (storedDigest == null) {
+        if (Objects.isNull(storedDigest)) {
             return Decision.EXECUTE;
         }
         if (storedDigest.equals(requestDigest)) {

@@ -7,11 +7,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.context.ApplicationContext;
+import org.springframework.util.StringUtils;
 
 import java.lang.reflect.Method;
+import java.util.Objects;
 
 /**
  * 在插件子上下文里按路径和方法找到处理器。插件不必自己启用 MVC。
+ *
+ * @author lvpb
+ * @since 2026-12-15
  */
 public final class PluginHandlerLookup {
 
@@ -37,7 +42,7 @@ public final class PluginHandlerLookup {
             String typePath = firstPath(AnnotatedElementUtils.findMergedAnnotation(type, RequestMapping.class));
             for (Method candidate : type.getMethods()) {
                 RequestMapping mapping = AnnotatedElementUtils.findMergedAnnotation(candidate, RequestMapping.class);
-                if (mapping == null || !methodMatches(mapping, httpMethod)) {
+                if (Objects.isNull(mapping) || !methodMatches(mapping, httpMethod)) {
                     continue;
                 }
                 if (want.equals(join(typePath, firstPath(mapping)))) {
@@ -49,7 +54,7 @@ public final class PluginHandlerLookup {
     }
 
     private static boolean methodMatches(RequestMapping mapping, String httpMethod) {
-        if (mapping.method().length == 0 || httpMethod == null || httpMethod.isBlank()) {
+        if (mapping.method().length == 0 || !StringUtils.hasText(httpMethod)) {
             return true;
         }
         for (RequestMethod method : mapping.method()) {
@@ -61,21 +66,21 @@ public final class PluginHandlerLookup {
     }
 
     private static String firstPath(@Nullable RequestMapping mapping) {
-        if (mapping == null) {
+        if (Objects.isNull(mapping)) {
             return "";
         }
         String[] paths = mapping.path().length > 0 ? mapping.path() : mapping.value();
-        if (paths.length == 0 || paths[0] == null || paths[0].isBlank()) {
+        if (paths.length == 0 || !StringUtils.hasText(paths[0])) {
             return "";
         }
         return paths[0];
     }
 
     private static String join(String prefix, String path) {
-        if (prefix == null || prefix.isBlank()) {
+        if (!StringUtils.hasText(prefix)) {
             return normalize(path);
         }
-        if (path == null || path.isBlank() || "/".equals(path)) {
+        if (!StringUtils.hasText(path) || "/".equals(path)) {
             return normalize(prefix);
         }
         String left = normalize(prefix);
@@ -87,7 +92,7 @@ public final class PluginHandlerLookup {
     }
 
     private static String normalize(String path) {
-        if (path == null || path.isBlank()) {
+        if (!StringUtils.hasText(path)) {
             return "/";
         }
         return path.startsWith("/") ? path : "/" + path;

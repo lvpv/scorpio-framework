@@ -3,10 +3,14 @@ package com.lvpb.scorpio.framework.plugin.runtime;
 import javax.sql.DataSource;
 
 import java.util.LinkedHashSet;
+import java.util.Objects;
 import java.util.Set;
 
 /**
  * 插件可以注入的宿主类型。{@link DataSource} 永远不暴露。
+ *
+ * @author lvpb
+ * @since 2026-12-15
  */
 public final class PluginApiCatalog {
 
@@ -29,9 +33,9 @@ public final class PluginApiCatalog {
      */
     public static PluginApiCatalog of(Class<?>... types) {
         Set<Class<?>> apis = new LinkedHashSet<>();
-        if (types != null) {
+        if (Objects.nonNull(types)) {
             for (Class<?> type : types) {
-                if (type != null) {
+                if (Objects.nonNull(type)) {
                     apis.add(type);
                 }
             }
@@ -44,7 +48,7 @@ public final class PluginApiCatalog {
      * @return 是否允许插件注入
      */
     public boolean exposes(Class<?> type) {
-        if (type == null || DataSource.class.isAssignableFrom(type)) {
+        if (Objects.isNull(type) || DataSource.class.isAssignableFrom(type)) {
             return false;
         }
         String name = type.getName();

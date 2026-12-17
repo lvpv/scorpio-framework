@@ -16,18 +16,19 @@ import org.springframework.beans.factory.ObjectProvider;
 import java.time.LocalDateTime;
 
 /**
- * 开放调用审计发布器（28 号 Q6——mq 可靠事件 + slf4j 双轨，观测件 fail-open）
+ * 开放调用审计发布器（mq 可靠事件 + slf4j 双轨，观测件 fail-open）
  *
  * <p><b>请求级状态机</b>：openContext（Filter 建立请求槽）→ recordSuccess /
  * recordRejection（终态唯一）→ closeRequest（Filter finally——终态未记按"链中断"
  * 记）。拒绝也记（安全取证核心——签名失败/超窗/限流/熔断的调用最可疑）。</p>
  *
- * <p><b>红线</b>（CONVENTIONS §7）：只记元数据永不记 payload——appId/路径/方法/
+ * <p><b>红线</b>：只记元数据永不记 payload——appId/路径/方法/
  * IP/结果码/耗时/traceId。</p>
  *
- * <p><b>fail-open</b>：mq 缺席/发布失败 → WARN 降级（审计是观测件不阻断——Q8 矩阵）。</p>
+ * <p><b>fail-open</b>：mq 缺席/发布失败 → WARN 降级（审计是观测件不阻断——矩阵）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class OpenAuditPublisher {
@@ -53,6 +54,10 @@ public class OpenAuditPublisher {
      *
      * @param appId    调用方（验签前解析的头值——拒绝也记）
      * @param resolved 合成后生效的行为参数（audit 开关在此判定）
+     *
+     * @param path 路径
+     * @param method 方法
+     * @param clientIp 客户端IP
      */
     public void openContext(@Nullable String appId, OpenResolved resolved, String path, String method,
                              String clientIp) {
@@ -91,7 +96,7 @@ public class OpenAuditPublisher {
      */
     public void closeRequest() {
         AuditSlot slot = SLOT.get();
-        if (slot == null) {
+        if (Objects.isNull(slot)) {
             return;
         }
         try {
@@ -106,7 +111,7 @@ public class OpenAuditPublisher {
 
     private void finish(String result, @Nullable String reason) {
         AuditSlot slot = SLOT.get();
-        if (slot == null || slot.finished) {
+        if (Objects.isNull(slot) || slot.finished) {
             return;
         }
         slot.finished = true;
@@ -118,7 +123,7 @@ public class OpenAuditPublisher {
                 slot.path, result, Objects.requireNonNullElse(reason, "-"), latency, traceId);
         // 事件轨（mq 在场——RELIABLE 审计证据；缺席/失败 fail-open 降级）
         EventBus eventBus = eventBusProvider.getIfAvailable();
-        if (eventBus == null) {
+        if (Objects.isNull(eventBus)) {
             return;
         }
         try {

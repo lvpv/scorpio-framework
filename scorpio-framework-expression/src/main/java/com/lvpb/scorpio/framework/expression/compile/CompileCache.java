@@ -5,21 +5,23 @@ import com.lvpb.scorpio.framework.expression.config.ScorpioExpressionProperties;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * 编译缓存（35 号 Q8——四元 key 有界 LRU + 命中率计数器）。
+ * 编译缓存（四元 key 有界 LRU + 命中率计数器）。
  *
  * <p><b>四元 key</b>：hash(表达式文本) + 函数集版本 + 白名单指纹 +
  * 引擎配置指纹——同文本不同白名单/配置不误命中；函数集版本为将来
  * 热替换形态预留防御（当前启动期锁定恒定）。</p>
  *
- * <p><b>模块内私有</b>（Q1-Ext 裁决）：编译产物为运行期动态生成类
- * （AviatorScript_xxx——进程间不可传输[本地实证 CNFE]），缓存语义是
+ * <p><b>模块内私有</b>：编译产物为运行期动态生成类
+ * （AviatorScript_xxx），缓存语义是
  * 本地性能优化非分布式状态；CacheClient 受管通道无"只借 stats"口子
  * ——硬接要造伪缓存定义（显式优于隐式）。轻量计数器三计数自知输出。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class CompileCache {
 
@@ -56,7 +58,7 @@ public class CompileCache {
      */
     public synchronized Expression get(String key) {
         Expression expression = store.get(key);
-        if ((expression) != null) {
+        if (Objects.nonNull(expression)) {
             hits.incrementAndGet();
         } else {
             misses.incrementAndGet();

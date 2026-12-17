@@ -3,11 +3,12 @@ package com.lvpb.scorpio.framework.mq.constant;
 import java.time.Duration;
 
 /**
- * mq 模块常量（27 号规格——通道/key 空间与默认参数的单一事实源）
+ * mq 模块常量（key 空间与默认参数的单一事实源）
  *
  * <p>广播通道、Outbox 表名、默认退避表——跨文件契约收敛本类（4.1 纪律）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class MqConstants {
 
@@ -17,7 +18,7 @@ public final class MqConstants {
     public static final String CONFIG_PREFIX = "scorpio.mq";
 
     /**
-     * 广播通道前缀（按事件类型分子通道——Q6：redis-cli 可按类型 MONITOR）
+     * 广播通道前缀（按事件类型分子通道——redis-cli 可按类型 MONITOR）
      */
     public static final String BROADCAST_CHANNEL_PREFIX = "scorpio:mq:broadcast:";
 
@@ -30,7 +31,7 @@ public final class MqConstants {
 
 
     /**
-     * 默认退避表（Q4——8 档离散，非纯指数：前密捕捉瞬时故障、后疏给慢恢复留窗口）
+     * 默认退避表（8 档离散，非纯指数：前密捕捉瞬时故障、后疏给慢恢复留窗口）
      */
     public static final Duration[] DEFAULT_BACKOFF = {
             Duration.ofSeconds(5), Duration.ofSeconds(15), Duration.ofSeconds(30),

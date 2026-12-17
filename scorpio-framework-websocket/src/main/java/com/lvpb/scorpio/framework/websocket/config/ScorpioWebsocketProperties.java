@@ -8,11 +8,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * websocket 配置面。{@code enabled} 缺省 false，L3 显式打开。
+ * WebSocket 配置。{@code enabled} 缺省 false，使用方需要显式打开。
  *
  * <p>写缓冲水位的单位是<b>字节</b>，对应 Netty {@code WriteBufferWaterMark}，不是排队条数。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Data
 @ConfigurationProperties(prefix = "scorpio.websocket")
@@ -115,6 +116,9 @@ public class ScorpioWebsocketProperties {
 
     /**
      * 每连接入站限流。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Data
     public static class RateLimit {

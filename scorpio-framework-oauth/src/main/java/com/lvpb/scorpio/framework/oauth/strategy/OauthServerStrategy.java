@@ -14,6 +14,7 @@ import com.lvpb.scorpio.framework.oauth.session.OauthSessionService;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
+import org.springframework.util.StringUtils;
 
 /**
  * 开放协议 Strategy：H5 ActionResult + AT↔Sa 会话互通。
@@ -35,14 +36,14 @@ public class OauthServerStrategy {
     public OauthServerStrategy(@NonNull OauthSessionService oauthSessionService) {
         SaOAuth2Strategy.instance.createAccessToken = (clientId, loginId, scopes) -> {
             RefreshTokenModel refresh = OauthRefreshContext.current();
-            if (refresh != null) {
+            if (Objects.nonNull(refresh)) {
                 return oauthSessionService.establishSessionForRefresh(refresh);
             }
             Object current = StpUtil.getLoginIdDefaultNull();
-            if (current != null
+            if (Objects.nonNull(current)
                     && Objects.equals(String.valueOf(current), String.valueOf(loginId))) {
                 return Optional.ofNullable(StpUtil.getTokenValue())
-                        .filter(s -> s != null && !s.isBlank())
+                        .filter(s -> StringUtils.hasText(s))
                         .orElseGet(() -> StpUtil.getOrCreateLoginSession(loginId));
             }
             return StpUtil.getOrCreateLoginSession(loginId);

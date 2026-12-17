@@ -2,14 +2,13 @@ package com.lvpb.scorpio.framework.crypto.desensitize;
 
 import com.lvpb.scorpio.framework.crypto.util.CryptoStrings;
 
-
 /**
- * 邮箱（首字符 + 域名：s******@ex.com）脱敏策略（23 号 Q8——内置八策略之一，注册制收集）。
+ * 邮箱（首字符 + 域名：s******@ex.com）脱敏策略（内置八策略之一，注册制收集）。
  *
- * <p>长度不足护栏：显式原样返回（不依赖掩码工具的越界兜底——显式优于隐式）。
- * forge 同名策略存在域重复拼接缺陷（hide 原位替换不截断仍追加后缀），scorpio 已修正。</p>
+ * <p>长度不足护栏：显式原样返回（不依赖掩码工具的越界兜底——显式优于隐式）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class EmailDesensitizeStrategy implements DesensitizeStrategy {
 

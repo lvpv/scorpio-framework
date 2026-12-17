@@ -12,6 +12,7 @@ import com.lvpb.scorpio.framework.social.spi.SocialAccountStore;
 import com.lvpb.scorpio.framework.social.spi.SocialClient;
 import com.lvpb.scorpio.framework.social.spi.SocialPlatformConfigSource;
 import java.util.List;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.ObjectProvider;
@@ -116,13 +117,18 @@ public class ScorpioSocialAutoConfiguration implements SmartInitializingSingleto
         return new SocialLoginService(registry, configSources, accountStore, authSession);
     }
 
+    /**
+     * 全部单例就绪后做启动检查或注册。
+     *
+     * {@inheritDoc}
+     */
     @Override
     public void afterSingletonsInstantiated() {
-        if (accountStoreProvider.getIfAvailable() == null) {
+        if (Objects.isNull(accountStoreProvider.getIfAvailable())) {
             throw new FrameworkException(SocialReason.SOCIAL_ACCOUNT_STORE_REQUIRED);
         }
         SocialLoginService service = loginServiceProvider.getIfAvailable();
-        if (service != null) {
+        if (Objects.nonNull(service)) {
             log.info("[scorpio][social] 已装配，平台={}", service.platforms());
         } else {
             log.warn("[scorpio][social] SocialAccountStore/AuthSession 未齐，SocialLoginService 未创建");

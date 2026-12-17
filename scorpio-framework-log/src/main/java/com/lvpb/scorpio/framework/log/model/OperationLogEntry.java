@@ -5,7 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDateTime;
 
 /**
- * 操作日志条目（39 号 Q6——36 号卡 5.2 全 26 字段）。
+ * 操作日志条目（全 26 字段）。
  *
  * @param id              主键
  * @param tenantId        租户
@@ -17,8 +17,8 @@ import java.time.LocalDateTime;
  * @param operationDesc   操作描述
  * @param pagePath        页面路径（展示字段——客户端 Header 不可作可信审计事实）
  * @param pageTitle       页面标题（同上）
- * @param requestId       请求标识（scorpio 单概念预留位——core Q-F1-01 废
- *                        requestId 双概念，采集恒 null，排障检索走 traceId）
+ * @param requestId       请求标识（scorpio 单概念预留位——core 废
+ * requestId 双概念，采集恒 null，排障检索走 traceId）
  * @param traceId         链路标识（排障串联）
  * @param httpMethod      HTTP 方法
  * @param requestUrl      请求 URL
@@ -37,6 +37,7 @@ import java.time.LocalDateTime;
  * @param durationMs      耗时毫秒
  * @param operationTime   操作时间
  * @author lvpb
+ * @since 2026-12-02
  */
 public record OperationLogEntry(
         @Nullable Long id,

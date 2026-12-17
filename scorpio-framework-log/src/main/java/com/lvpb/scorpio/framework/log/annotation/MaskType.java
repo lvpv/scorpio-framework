@@ -1,10 +1,11 @@
 package com.lvpb.scorpio.framework.log.annotation;
 
 /**
- * 日志脱敏类型（39 号 Q3——@LogMask 细粒度声明，规则族映射 crypto
+ * 日志脱敏类型（@LogMask 细粒度声明，规则族映射 crypto
  * DesensitizeService）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public enum MaskType {
 

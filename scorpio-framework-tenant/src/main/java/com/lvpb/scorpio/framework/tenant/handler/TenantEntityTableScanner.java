@@ -8,6 +8,7 @@ import com.lvpb.scorpio.framework.tenant.entity.TenantEntity;
 import com.lvpb.scorpio.framework.tenant.entity.TenantLogicDeleteEntity;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -16,20 +17,19 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 
 /**
- * 租户表扫描器——继承判定法的载体（16 号规格 Q-T04②）
+ * 租户表扫描器——继承判定法的载体
  *
  * <p><b>声明即改写</b>：启动期（单例就绪后）扫描 MP 全部实体注册表，
  * 收集"继承租户基类（TenantEntity/TenantLogicDeleteEntity）"的实体表名集合，
  * {@code ScorpioTenantLineHandler.ignoreTable} 以此判定改写范围——
  * 全局表（字典/配置）不继承基类天然忽略，<b>零 ignore 清单配置面</b>。</p>
  *
- * <p><b>启动 WARN 兜底</b>（吸收 Forge 动态探测的唯一优点为启动期防呆）：
- * 实体含 tenantId 字段却未继承租户基类 → WARN 提示（防"建了列忘继承"的
- * 静默 fail-open——比 Forge 运行期静默跳过安全一个量级）。有意自管租户的
+ * <p><b>启动 WARN 兜底</b>：实体有 tenantId 却没继承租户基类时打 WARN，避免建了列却没改写 SQL。有意自管租户的
  * 设计形态（关系表/Store 实现/联合主键）可加 {@code @SelfManagedTenant}
  * 显式声明静音——注解不改变行级改写行为，仅消除误报。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class TenantEntityTableScanner implements SmartInitializingSingleton {
 
@@ -48,15 +48,15 @@ public class TenantEntityTableScanner implements SmartInitializingSingleton {
         Set<String> tables = new HashSet<>();
         for (TableInfo tableInfo : TableInfoHelper.getTableInfos()) {
             Class<?> entityClass = tableInfo.getEntityType();
-            if (entityClass == null) {
+            if (Objects.isNull(entityClass)) {
                 continue;
             }
             if (TenantEntity.class.isAssignableFrom(entityClass)
                     || TenantLogicDeleteEntity.class.isAssignableFrom(entityClass)) {
-                tables.add((tableInfo.getTableName() == null ? "" : tableInfo.getTableName()).toLowerCase(Locale.ROOT));
+                tables.add((Objects.isNull(tableInfo.getTableName()) ? "" : tableInfo.getTableName()).toLowerCase(Locale.ROOT));
             } else if (hasTenantIdField(tableInfo)) {
                 SelfManagedTenant selfManaged = entityClass.getAnnotation(SelfManagedTenant.class);
-                if (selfManaged == null) {
+                if (Objects.isNull(selfManaged)) {
                     log.warn("[scorpio] 实体 {} 含 tenantId 字段但未继承租户基类（TenantEntity/TenantLogicDeleteEntity）"
                             + "——该表不参与租户行级改写，如需隔离请修正继承关系"
                             + "；若为有意自管（关系表/Store 实现/联合主键），请加 @SelfManagedTenant 显式声明 [表: {}]",
@@ -64,7 +64,7 @@ public class TenantEntityTableScanner implements SmartInitializingSingleton {
                 } else {
                     // 设计形态的自管租户——静音 WARN，原因走 debug 便于巡检
                     log.debug("[scorpio] 实体 {} 自管租户（@SelfManagedTenant）：{} [表: {}]",
-                            entityClass.getName(), (selfManaged.value() == null ? "" : selfManaged.value()),
+                            entityClass.getName(), (Objects.isNull(selfManaged.value()) ? "" : selfManaged.value()),
                             tableInfo.getTableName());
                 }
             }
@@ -81,7 +81,7 @@ public class TenantEntityTableScanner implements SmartInitializingSingleton {
      */
     public boolean isTenantTable(@NonNull String tableName) {
         String normalized = normalize(tableName);
-        return normalized != null && !normalized.isEmpty() && tenantTables.contains(normalized);
+        return Objects.nonNull(normalized) && !normalized.isEmpty() && tenantTables.contains(normalized);
     }
 
     /**

@@ -6,10 +6,11 @@ import org.jspecify.annotations.Nullable;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 事件类型注册表（27 号 Q7——eventType → Class 反序列化映射）
+ * 事件类型注册表（eventType → Class 反序列化映射）
  *
  * <p><b>构建</b>：装配期一次性扫描构建（不可变——运行期只读）；三态扫描规则见
  * 装配类：带 @DomainEventType 注册+查重、无注解跳过（仅 LOCAL 合法）、
@@ -19,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Class 反序列化——查不到即毒消息（调度投递直 DEAD、广播丢弃+ERROR）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class EventTypeRegistry {
 
@@ -34,8 +36,8 @@ public final class EventTypeRegistry {
     }
 
     /**
-     * 框架模块装配期追加注册（28 号 open §八-⑧：event-packages 不含框架包——
-     * open 审计事件经本方法自报；重复码冲突抛 IllegalStateException fail-fast）。
+     * 框架模块在装配期追加事件类型。配置的事件包不扫描框架自身，框架事件从这里登记。
+     * 类型码重复时抛出 {@link IllegalStateException}，拒绝启动。
      *
      * @param eventType 类型码
      * @param eventClass 事件类
@@ -43,11 +45,11 @@ public final class EventTypeRegistry {
      */
     public int register(String eventType, Class<? extends DomainEvent> eventClass) {
         Class<? extends DomainEvent> previous = mapping.putIfAbsent(eventType, eventClass);
-        if (previous != null && previous != eventClass) {
+        if (Objects.nonNull(previous) && previous != eventClass) {
             throw new IllegalStateException("事件类型码冲突（框架模块自报注册）: " + eventType
                     + " -> " + eventClass.getName() + " vs " + previous.getName());
         }
-        return previous == null ? 1 : 0;
+        return Objects.isNull(previous) ? 1 : 0;
     }
 
     /**

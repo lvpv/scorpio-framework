@@ -5,6 +5,7 @@ import com.lvpb.scorpio.framework.auth.constant.AuthExcludePaths;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.env.Environment;
 
@@ -19,6 +20,14 @@ public final class AuthExcludeList {
     private AuthExcludeList() {
     }
 
+    /**
+     * 按当前条件构建结果。
+     *
+     * @param properties 配置
+     * @param contributors 贡献方
+     * @param environment 环境
+     * @return 结果集合
+     */
     public static List<String> build(
             ScorpioAuthProperties properties,
             ObjectProvider<ExcludePathContributor> contributors,
@@ -27,7 +36,7 @@ public final class AuthExcludeList {
         if (Boolean.parseBoolean(environment.getProperty("scorpio.web.doc.enabled", "false"))) {
             excludes.addAll(AuthExcludePaths.getDocPaths());
         }
-        if (((properties.getExcludeUrls()) != null && !(properties.getExcludeUrls()).isEmpty())) {
+        if ((Objects.nonNull((properties.getExcludeUrls())) && !(properties.getExcludeUrls()).isEmpty())) {
             excludes.addAll(properties.getExcludeUrls());
         }
         contributors.orderedStream()

@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
  * <p>{@link #checkAlive} 没有缺省实现。不检查生命周期的适配器必须在自己的类里 {@code return true}。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface RealtimeAuthenticator {
 

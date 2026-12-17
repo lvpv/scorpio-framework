@@ -42,11 +42,13 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.core.env.Environment;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 文件存储、校验与台账自动装配。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 @AutoConfiguration
@@ -55,7 +57,7 @@ import java.util.List;
 public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton, SmartLifecycle {
 
     /**
-     * 清理线程引用（P1-13 修复：保存引用挂 SmartLifecycle 停机链——
+     * 清理线程引用（保存引用挂 SmartLifecycle 停机链
      * 此前裸 daemon 线程无人持有引用无 interrupt 路径，context close 后
      * 继续空转并经闭包持有已关闭的 Store/上下文）
      */
@@ -91,7 +93,7 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
     /**
      * 配额（governance 关闭则跳过汇总；单文件上限仍在）。
      *
-     * @param usageStoreProvider 占用 Store Provider（B-5-3——缺席防线在启动收口）
+     * @param usageStoreProvider 占用 Store Provider。缺席时由启动检查失败
      * @return 配额
      */
     @Bean
@@ -114,6 +116,11 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
         return new DelegatingObjectStorageFactory(factories);
     }
 
+    /**
+     * 装配 CDN 清理。
+     *
+     * @return 结果
+     */
     @Bean
     @ConditionalOnMissingBean
     public CdnPurge cdnPurge() {
@@ -180,7 +187,7 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
     /**
      * 分片服务。
      *
-     * @param sessionStoreProvider 会话 Store Provider（B-5-3——缺席防线在启动收口）
+     * @param sessionStoreProvider 会话 Store Provider。缺席时由启动检查失败
      * @param metadataStoreProvider 元数据 Store Provider
      * @param configStoreProvider  存储配置 Store Provider
      * @param fileService          文件服务
@@ -198,9 +205,9 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
     }
 
     /**
-     * 多维查询门面（Q4-Ext——统计支持面）。
+     * 多维查询门面（统计支持面）。
      *
-     * @param usageStoreProvider    占用 Store Provider（B-5-3——缺席防线在启动收口）
+     * @param usageStoreProvider    占用 Store Provider。缺席时由启动检查失败
      * @param metadataStoreProvider 元数据 Store Provider
      * @return 门面
      */
@@ -213,7 +220,10 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
     }
 
     /**
-     * S3 SDK 条件装配（AWS SDK 在场才加载——Q10 防线的一半；另一半在启动检查）。
+     * S3 SDK 条件装配（AWS SDK 在场才加载——防线的一半；另一半在启动检查）。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Slf4j
     @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
@@ -232,6 +242,11 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
             return new com.lvpb.scorpio.framework.file.storage.S3ObjectStorage();
         }
 
+        /**
+         * 装配 S3 对象存储工厂。
+         *
+         * @return 结果
+         */
         @Bean
         @ConditionalOnMissingBean
         public S3ObjectStorageFactory s3ObjectStorageFactory() {
@@ -255,6 +270,11 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
             FileUploadSessionStore.class,
             FileGrantStore.class,
             FileBlobStore.class
+    /**
+     * 返回入Memory文件Ledger。
+     *
+     * @return 结果
+     */
     })
     public InMemoryFileLedger inMemoryFileLedger() {
         log.warn("[scorpio-file] profile=library 且无 JDBC Store，使用进程内台账（重启即丢）");
@@ -277,10 +297,10 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
         FileBlobStore blobStore = applicationContext.getBeanProvider(FileBlobStore.class).getIfAvailable();
         FileGrantStore grantStore = applicationContext.getBeanProvider(FileGrantStore.class).getIfAvailable();
 
-        boolean hasLedger = configStore != null || metadataStore != null
-                || usageStore != null || downloadLogStore != null
-                || sessionStore != null || blobStore != null
-                || grantStore != null;
+        boolean hasLedger = Objects.nonNull(configStore) || Objects.nonNull(metadataStore)
+                || Objects.nonNull(usageStore) || Objects.nonNull(downloadLogStore)
+                || Objects.nonNull(sessionStore) || Objects.nonNull(blobStore)
+                || Objects.nonNull(grantStore);
 
         String profile = FileProfileSupport.resolveAndApply(properties, hasLedger);
 
@@ -293,13 +313,13 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
                     properties.resolvedDomain(),
                     properties.resolvedPublicPathPrefix(),
                     properties.getExposure(),
-                    s3Sdk != null ? "在场" : "缺席");
+                    Objects.nonNull(s3Sdk) ? "在场" : "缺席");
             return;
         }
 
-        if (configStore == null || metadataStore == null || usageStore == null
-                || downloadLogStore == null || sessionStore == null
-                || blobStore == null || grantStore == null) {
+        if (Objects.isNull(configStore) || Objects.isNull(metadataStore) || Objects.isNull(usageStore)
+                || Objects.isNull(downloadLogStore) || Objects.isNull(sessionStore)
+                || Objects.isNull(blobStore) || Objects.isNull(grantStore)) {
             throw new FrameworkException(FileReason.FILE_STORE_REQUIRED);
         }
         if (properties.isDurablePersistence()
@@ -308,8 +328,8 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
         }
         boolean s3Configured = configStore.listEnabled().stream()
                 .anyMatch(config -> StorageConfig.TYPE_S3.equals(config.storageType()));
-        if (s3Configured && applicationContext.getBeanProvider(
-                com.lvpb.scorpio.framework.file.storage.S3ObjectStorage.class).getIfAvailable() == null) {
+        if (s3Configured && Objects.isNull(applicationContext.getBeanProvider(
+                com.lvpb.scorpio.framework.file.storage.S3ObjectStorage.class).getIfAvailable())) {
             throw new FrameworkException(FileReason.FILE_S3_SDK_REQUIRED);
         }
         startCleanerThread(metadataStore, downloadLogStore);
@@ -320,7 +340,7 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
                 profile,
                 properties.getPersistence(),
                 properties.isGovernance(),
-                s3Sdk != null ? "在场" : "缺席（local-only）",
+                Objects.nonNull(s3Sdk) ? "在场" : "缺席（local-only）",
                 properties.getDeleteGracePeriod().toDays() + "d",
                 properties.getMultipart().getActiveTimeout().toMinutes() + "min/",
                 properties.getAudit().getRetention().toDays() + "d");
@@ -329,7 +349,7 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
     /**
      * 清理轻线程（单守护——宽限引用计数+过期 expireAt+分片会话+下载日志四件轮询）。
      *
-     * @param metadataStore    元数据 Store（防线已校验非空——B-5-3 起作参数传入）
+     * @param metadataStore    元数据 Store。启动检查通过后不为空
      * @param downloadLogStore 下载日志 Store（同上）
      */
     private void startCleanerThread(FileMetadataStore metadataStore, FileDownloadLogStore downloadLogStore) {
@@ -368,26 +388,34 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
     }
 
     /**
-     * SmartLifecycle 停机（P1-13）：中断清理线程——context close 后不再空转。
+     * SmartLifecycle 停机：中断清理线程——context close 后不再空转。
      */
     @Override
     public void stop() {
         Thread cleaner = this.cleanerThread;
-        if (cleaner != null) {
+        if (Objects.nonNull(cleaner)) {
             cleaner.interrupt();
             this.cleanerThread = null;
             log.info("[scorpio][file] 清理线程已中断（停机链执行）");
         }
     }
 
+    /**
+     * 按生命周期启动。
+     */
     @Override
     public void start() {
         // 线程在 afterSingletonsInstantiated 启动（单例齐备后才可取 Store Bean）——此处无动作
     }
 
+    /**
+     * 当前是否处于运行中。
+     *
+     * @return 是否满足
+     */
     @Override
     public boolean isRunning() {
-        return this.cleanerThread != null;
+        return Objects.nonNull(this.cleanerThread);
     }
 
     /**
@@ -404,7 +432,7 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
                             .storageOfById(findConfig(metadata))
                             .delete(metadata.bucket(), metadata.objectKey());
                     FileBlobStore blobs = applicationContext.getBeanProvider(FileBlobStore.class).getIfAvailable();
-                    if (blobs != null && metadata.blobId() != null) {
+                    if (Objects.nonNull(blobs) && Objects.nonNull(metadata.blobId())) {
                         blobs.findBlobById(metadata.blobId()).ifPresent(blob -> {
                             if (blob.refCount() <= 0) {
                                 blobs.delete(blob.id());
@@ -434,7 +462,7 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
     }
 
     private StorageConfig findConfig(com.lvpb.scorpio.framework.file.store.FileMetadata metadata) {
-        // B-5-3：清理线程经启动防线后运行——Store Bean 必在场，getBean 直取（防线语义收口在启动期）
+        // 启动检查通过后存储 Bean 一定存在，这里直接取
         return applicationContext.getBean(StorageConfigStore.class)
                 .findById(metadata.storageConfigId())
                 .orElseThrow(() -> new FrameworkException(FileReason.FILE_STORAGE_CONFIG_REQUIRED));

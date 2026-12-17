@@ -27,7 +27,7 @@ import org.springframework.core.env.Environment;
 /**
  * 会话核心：官方 {@link SaTokenConfig} 上的方式二合并 / Settings / StpInterface / AuthSession。
  *
- * <p>不再注册第二颗 {@code SaTokenConfig}；产品默认经 {@link SaTokenProductDefaults} 就地改
+ * <p>只使用官方那一颗 {@code SaTokenConfig}。产品默认由 {@link SaTokenProductDefaults} 就地修改
  * 官方 properties Bean。</p>
  *
  * @author lvpb
@@ -37,12 +37,28 @@ import org.springframework.core.env.Environment;
 @EnableConfigurationProperties(ScorpioAuthProperties.class)
 public class AuthCoreConfiguration {
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param environment 环境
+     * @return 结果
+     */
     @Bean
     @ConditionalOnMissingBean(SaTokenProductDefaults.class)
     public SaTokenProductDefaults saTokenProductDefaults(Environment environment) {
         return new SaTokenProductDefaults(environment);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param settingsProvider 设置提供方
+     * @param customizers 定制器
+     * @param applicationContext 应用上下文
+     * @param authProperties 认证配置
+     * @param saTokenConfig Sa-Token令牌配置
+     * @return 结果
+     */
     @Bean
     @ConditionalOnMissingBean
     public SaTokenSettingsManager saTokenSettingsManager(
@@ -55,6 +71,13 @@ public class AuthCoreConfiguration {
                 settingsProvider, customizers, applicationContext, authProperties, saTokenConfig);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param authProvider 认证提供方
+     * @param properties 配置
+     * @return 结果
+     */
     @Bean
     @ConditionalOnMissingBean(StpInterface.class)
     public StpInterfaceImpl stpInterfaceImpl(
@@ -63,6 +86,16 @@ public class AuthCoreConfiguration {
         return new StpInterfaceImpl(AuthProviders.requireUnique(authProvider), properties);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param authProvider 认证提供方
+     * @param eventBusProvider 事件总线提供方
+     * @param applicationEventPublisher 应用事件发布器
+     * @param properties 配置
+     * @param environment 环境
+     * @return 结果
+     */
     @Bean
     @ConditionalOnMissingBean
     public AuthSession authSession(
@@ -81,6 +114,14 @@ public class AuthCoreConfiguration {
                 applicationEventPublisher);
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param eventBusProvider 事件总线提供方
+     * @param applicationEventPublisher 应用事件发布器
+     * @param authProvider 认证提供方
+     * @return 结果
+     */
     @Bean
     @ConditionalOnMissingBean(SaTokenListener.class)
     public AuthTokenListener authTokenListener(
@@ -91,6 +132,12 @@ public class AuthCoreConfiguration {
                 eventBusProvider, applicationEventPublisher, AuthProviders.requireUnique(authProvider));
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param apiKeyProvider 接口键提供方
+     * @return 结果
+     */
     @Bean
     @ConditionalOnBean(ApiKeyProvider.class)
     @ConditionalOnMissingBean

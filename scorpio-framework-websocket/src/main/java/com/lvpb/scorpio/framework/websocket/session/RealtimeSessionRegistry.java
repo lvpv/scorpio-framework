@@ -9,6 +9,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
@@ -20,6 +21,7 @@ import java.util.concurrent.CopyOnWriteArraySet;
  * 关闭动作由调用方在锁外执行。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class RealtimeSessionRegistry {
 
@@ -65,9 +67,9 @@ public class RealtimeSessionRegistry {
             byUser.computeIfAbsent(userKey(principal), key -> new CopyOnWriteArraySet<>()).add(session);
             if (limit > 0) {
                 Set<RealtimeSession> sessions = byUser.get(userKey(principal));
-                while (sessions != null && sessions.size() > limit) {
+                while (Objects.nonNull(sessions) && sessions.size() > limit) {
                     RealtimeSession oldest = oldest(sessions);
-                    if (oldest == null) {
+                    if (Objects.isNull(oldest)) {
                         break;
                     }
                     detach(oldest);
@@ -102,11 +104,11 @@ public class RealtimeSessionRegistry {
      * @param session 会话
      */
     public void unregister(RealtimeSession session) {
-        if (session == null) {
+        if (Objects.isNull(session)) {
             return;
         }
         RealtimePrincipal principal = session.principal();
-        if (principal == null) {
+        if (Objects.isNull(principal)) {
             detach(session);
             return;
         }
@@ -123,7 +125,7 @@ public class RealtimeSessionRegistry {
      * @return true 新订阅
      */
     public boolean subscribe(RealtimeSession session, String channelKey) {
-        if (channelKey == null || channelKey.isEmpty()) {
+        if (Objects.isNull(channelKey) || channelKey.isEmpty()) {
             return false;
         }
         boolean added = session.subscribe(channelKey);
@@ -141,7 +143,7 @@ public class RealtimeSessionRegistry {
      * @return true 原来订过
      */
     public boolean unsubscribe(RealtimeSession session, String channelKey) {
-        if (channelKey == null) {
+        if (Objects.isNull(channelKey)) {
             return false;
         }
         boolean removed = session.unsubscribe(channelKey);
@@ -172,7 +174,7 @@ public class RealtimeSessionRegistry {
      */
     public Collection<RealtimeSession> findByChannel(String channelKey) {
         Set<RealtimeSession> sessions = byChannel.get(channelKey);
-        return sessions == null ? List.of() : List.copyOf(sessions);
+        return Objects.isNull(sessions) ? List.of() : List.copyOf(sessions);
     }
 
     /**
@@ -184,7 +186,7 @@ public class RealtimeSessionRegistry {
      */
     public Collection<RealtimeSession> findByUser(Long tenantId, Long userId) {
         Set<RealtimeSession> sessions = byUser.get(userKey(tenantId, userId));
-        return sessions == null ? List.of() : List.copyOf(sessions);
+        return Objects.isNull(sessions) ? List.of() : List.copyOf(sessions);
     }
 
     /**
@@ -244,7 +246,7 @@ public class RealtimeSessionRegistry {
         bySessionId.remove(session.sessionId(), session);
         unauthenticatedIds.remove(session.sessionId());
         RealtimePrincipal principal = session.principal();
-        if (principal != null) {
+        if (Objects.nonNull(principal)) {
             byUser.computeIfPresent(userKey(principal), (key, sessions) -> {
                 sessions.remove(session);
                 return sessions.isEmpty() ? null : sessions;

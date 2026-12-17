@@ -7,12 +7,12 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * 租户墓碑实体基类——审计 + 墓碑 + 租户（16 号规格 Q-T03 四层全量）
+ * 带逻辑删除的租户实体基类。
  *
- * <p>适用：标准租户业务表（订单/商品等——隔离 + 可删除 + 审计三属性全要）。
- * 继承链从左向右读即特性叠加清单（旧平台同款命名，团队既有心智）。</p>
+ * <p>在逻辑删除实体上增加租户 ID。用于既要租户隔离、又要逻辑删除和审计字段的业务表。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Data
 @EqualsAndHashCode(callSuper = false)

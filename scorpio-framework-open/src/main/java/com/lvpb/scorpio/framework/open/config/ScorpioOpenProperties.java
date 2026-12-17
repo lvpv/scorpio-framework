@@ -8,13 +8,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * open 模块配置面（28 号规格——全键有消费点纪律）
+ * open 模块配置面
  *
- * <p><b>enabled 缺省 false</b>（06 号"默认关闭"——开放接入显式 opt-in；true 时
- * 启动防线查 Redis 底座在场，28 号 Q8）。防线的窗口/退避参数不复读 protection
+ * <p><b>enabled 缺省 false</b>（"默认关闭"——开放接入显式 opt-in；true 时
+ * 启动防线查 Redis 底座在场）。防线的窗口/退避参数不复读 protection
  * 签名域（scorpio.protection.sign.* 既有面），open 只持幂等/策略自身参数。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Data
 @ConfigurationProperties(prefix = "scorpio.open")
@@ -26,17 +27,17 @@ public class ScorpioOpenProperties {
     private boolean enabled = false;
 
     /**
-     * 配置路径列表（28 号 Q3 声明辅通道——存量接口零侵入批量开放，全局默认行为）
+     * 配置路径列表（声明辅通道——存量接口零侵入批量开放，全局默认行为）
      */
     private List<String> paths = new ArrayList<>();
 
     /**
-     * 幂等参数（Q4）
+     * 幂等参数
      */
     private Idempotency idempotency = new Idempotency();
 
     /**
-     * 动态策略参数（Q3——快照校准兜底间隔）
+     * 动态策略参数（快照校准兜底间隔）
      */
     private Policy policy = new Policy();
 

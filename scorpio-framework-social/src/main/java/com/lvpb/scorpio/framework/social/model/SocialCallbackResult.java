@@ -3,6 +3,7 @@ package com.lvpb.scorpio.framework.social.model;
 import com.lvpb.scorpio.framework.social.constant.SocialConstants;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -24,7 +25,7 @@ public record SocialCallbackResult(
      * @return true 已绑定
      */
     public boolean bound() {
-        return boundUser != null;
+        return Objects.nonNull(boundUser);
     }
 
     /**
@@ -45,7 +46,7 @@ public record SocialCallbackResult(
         data.put(SocialConstants.Field.BOUND, bound());
         data.put(
                 SocialConstants.Field.USER_ID,
-                boundUser == null ? null : String.valueOf(boundUser.userId()));
+                Objects.isNull(boundUser) ? null : String.valueOf(boundUser.userId()));
         data.put(SocialConstants.Field.STATE, state);
         return data;
     }

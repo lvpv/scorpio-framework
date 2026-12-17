@@ -3,6 +3,7 @@ package com.lvpb.scorpio.framework.plugin.descriptor;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.plugin.constant.PluginConstants;
 import com.lvpb.scorpio.framework.plugin.exception.PluginReason;
+import org.springframework.util.StringUtils;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.MapperFeature;
@@ -12,9 +13,13 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.type.LogicalType;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 
 /**
  * 插件描述读取。只服务描述文件的严格 {@link JsonMapper}：未知字段、重复字段、尾部垃圾、数字强转字符串都在这一层失败。
+ *
+ * @author lvpb
+ * @since 2026-12-02
  */
 public final class PluginDescriptorReader {
 
@@ -38,7 +43,7 @@ public final class PluginDescriptorReader {
      * @return 描述
      */
     public static PluginDescriptor read(String json) {
-        if (json == null || json.isBlank()) {
+        if (!StringUtils.hasText(json)) {
             throw invalid("描述文件为空");
         }
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
@@ -53,7 +58,7 @@ public final class PluginDescriptorReader {
         } catch (RuntimeException ex) {
             throw invalid("JSON 解析失败: " + ex.getMessage(), ex);
         }
-        if (descriptor == null) {
+        if (Objects.isNull(descriptor)) {
             throw invalid("描述内容为 null");
         }
         requireText(descriptor.id(), "id");
@@ -67,7 +72,7 @@ public final class PluginDescriptorReader {
     }
 
     private static void requireText(String value, String field) {
-        if (value == null || value.isBlank()) {
+        if (!StringUtils.hasText(value)) {
             throw invalid("缺少必填字段: " + field);
         }
     }

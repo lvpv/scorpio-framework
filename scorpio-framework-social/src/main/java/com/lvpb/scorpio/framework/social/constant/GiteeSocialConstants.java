@@ -23,6 +23,7 @@ public final class GiteeSocialConstants {
     /** 用户信息响应字段。 */
     public static final class User {
 
+        /** 固定取值 {@code avatar_url}。 */
         public static final String AVATAR_URL = "avatar_url";
 
         private User() {

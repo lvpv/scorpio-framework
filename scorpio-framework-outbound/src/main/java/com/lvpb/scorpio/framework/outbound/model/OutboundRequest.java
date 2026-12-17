@@ -8,7 +8,7 @@ import java.util.Map;
 /**
  * 出站请求（业务唯一构造面）。
  *
- * <p>本波客户端<b>不自动重试</b>：连接失败不重放，GET/HEAD 也不循环。
+ * <p>客户端<b>不自动重试</b>：连接失败不重放，GET 和 HEAD 也不循环。
  * 幂等重试与 Webhook 退避归调用方（通常经 mq）。</p>
  *
  * @param scene   出站场景（注册表内）
@@ -18,6 +18,7 @@ import java.util.Map;
  * @param body    请求体（null=无体；超限拒）
  * @param timeout 请求级整体超时（只能缩小不能放大）
  * @author lvpb
+ * @since 2026-12-02
  */
 public record OutboundRequest(
         String scene,

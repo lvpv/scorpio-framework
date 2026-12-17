@@ -8,10 +8,12 @@ import org.jspecify.annotations.Nullable;
 /**
  * 执行身份上下文（ExecutionIdentity ThreadLocal）
  *
- * <p>auth 模块在认证成功后写入并桥接 UserContext；job/mcp/openapi 入口
- * 各自写入对应主体身份。异步/子线程经 {@link ContextSnapshot#open()} 恢复。</p>
+ * <p>auth 在认证成功后写入并桥接 UserContext；job、mcp、openapi 入口写入对应主体。
+ * 异步线程经 {@link ContextSnapshot#open()} 恢复。
+ * ThreadLocal 读写是每请求热路径，判空保留 {@code == null}，避免包装调用。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ExecutionIdentityContext {
@@ -32,7 +34,6 @@ public final class ExecutionIdentityContext {
 
     /**
      * 当前主体类型；未写入时 null。
-     * <p>热路径：每请求高频读，保留原始判空避免包装调用开销。</p>
      *
      * @return ActorType 或 null
      */

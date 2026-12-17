@@ -5,7 +5,7 @@ import com.lvpb.scorpio.framework.crypto.persistence.PersistentCiphertext;
 import java.util.concurrent.atomic.LongAdder;
 
 /**
- * 密文迁移报告（23 号 Q4 骨架——canRetireLegacy 复用 forge 语义）
+ * 密文迁移报告
  *
  * <p><b>计数语义</b>：total 覆盖全部处理值；格式桶 = 当前仍处于该形态的值
  * （execute 成功迁移的值计 migrated 不再计 legacy——盘点与终态判断一致）。</p>
@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.LongAdder;
  * <p>线程安全（LongAdder——业务并行分片盘点安全）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class CryptoMigrationReport {
 

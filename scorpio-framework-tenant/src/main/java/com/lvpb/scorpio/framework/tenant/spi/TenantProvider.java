@@ -3,16 +3,16 @@ package com.lvpb.scorpio.framework.tenant.spi;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 租户元数据提供者 SPI（16 号规格 Q-T05——两接口合并版，业务实现）
+ * 租户元数据提供者 SPI（两接口合并版，业务实现）
  *
- * <p>业务实现侧自由选择存储（租户表结构）与缓存策略（低频变高频读，建议缓存；
- * 模式变更时业务同侧 evict——16 号 Q-T07 SOP 第⑤步）。</p>
+ * <p>存储和缓存由业务实现。租户读多写少，建议缓存；隔离模式变更时由业务清除缓存。</p>
  *
- * <p>必需性按模式（Q-T05）：{@code isolation-mode=DATABASE} 时必需
+ * <p>{@code isolation-mode=DATABASE} 时必需
  * （无 Bean 启动报 10020050104）；FIELD 模式不需要（行级直读 TenantContext，
  * 本接口仅 Filter 的 status 防线可选使用——未注册时防线跳过）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface TenantProvider {
 

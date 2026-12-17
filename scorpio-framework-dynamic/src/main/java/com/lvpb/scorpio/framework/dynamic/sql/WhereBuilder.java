@@ -11,6 +11,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * WHERE 片段共享构建（Query / Update / Delete 共用）。引号在 append 时按方言落地。
+ *
+ * @author lvpb
+ * @since 2026-12-17
  */
 final class WhereBuilder {
 
@@ -63,11 +66,11 @@ final class WhereBuilder {
     }
 
     WhereBuilder andRaw(@NonNull String sqlFragment, Object... fragmentParams) {
-        if (sqlFragment == null || sqlFragment.isBlank()) {
+        if (Objects.isNull(sqlFragment) || sqlFragment.isBlank()) {
             throw new FrameworkException(DynamicReason.QUERY_UNSUPPORTED);
         }
         List<Object> bound = new ArrayList<>();
-        if (fragmentParams != null) {
+        if (Objects.nonNull(fragmentParams)) {
             for (Object fragmentParam : fragmentParams) {
                 bound.add(fragmentParam);
             }

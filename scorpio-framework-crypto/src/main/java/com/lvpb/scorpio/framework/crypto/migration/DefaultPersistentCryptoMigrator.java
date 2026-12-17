@@ -7,13 +7,14 @@ import com.lvpb.scorpio.framework.crypto.persistence.VersionedPersistentCryptoSe
 import org.jspecify.annotations.Nullable;
 
 /**
- * 迁移 SPI 默认实现（S-Default——FPC1 服务上的值级编排原语）
+ * 迁移 SPI 默认实现（FPC1 服务上的值级编排原语）
  *
  * <p><b>execute 语义</b>（幂等——重跑安全）：ACTIVE/EMPTY 原样返回（业务跳过
  * UPDATE）；LEGACY 走 reencrypt（按明文包成 FPC1）；STALE_KEY/UNKNOWN 与失败一律先
  * {@link CryptoMigrationReport#recordFailed()} 再抛——业务批事务断点续跑。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class DefaultPersistentCryptoMigrator implements PersistentCryptoMigrator {
 
@@ -41,6 +42,13 @@ public class DefaultPersistentCryptoMigrator implements PersistentCryptoMigrator
         report.record(service.inspect(value).format());
     }
 
+    /**
+     * 把旧格式或过期密钥的密文改写成当前格式，并计入报告。空值和现行格式原样返回。
+     *
+     * @param value 库中值
+     * @param report 迁移报告
+     * @return 改写后的值
+     */
     @Override
     public @Nullable String execute(@Nullable String value, CryptoMigrationReport report) {
         if (CryptoStrings.isBlank(value)) {

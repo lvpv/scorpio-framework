@@ -14,12 +14,16 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.StringJoiner;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
  * 社交 IdP HTTP（JDK {@link HttpClient} + {@link JsonUtils}）。
+ *
+ * @author lvpb
+ * @since 2026-12-17
  */
 final class SocialHttp {
 
@@ -65,7 +69,7 @@ final class SocialHttp {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(target))
                 .timeout(Duration.ofMillis(timeoutMs))
                 .GET();
-        if (headers != null) {
+        if (Objects.nonNull(headers)) {
             headers.forEach(builder::header);
         }
         return send(builder.build());
@@ -76,11 +80,11 @@ final class SocialHttp {
     }
 
     static @Nullable String str(@Nullable Map<String, Object> map, @NonNull String key) {
-        if (map == null) {
+        if (Objects.isNull(map)) {
             return null;
         }
         Object value = map.get(key);
-        if (value == null) {
+        if (Objects.isNull(value)) {
             return null;
         }
         String text = String.valueOf(value).trim();
@@ -91,7 +95,7 @@ final class SocialHttp {
         try {
             HttpResponse<String> response =
                     CLIENT.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            return response.body() == null ? "" : response.body();
+            return Objects.isNull(response.body()) ? "" : response.body();
         } catch (IOException | InterruptedException ex) {
             if (ex instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
@@ -103,7 +107,7 @@ final class SocialHttp {
     private static @NonNull String encodeForm(@NonNull Map<String, String> form) {
         StringJoiner joiner = new StringJoiner("&");
         for (Map.Entry<String, String> entry : form.entrySet()) {
-            if (entry.getKey() == null || entry.getValue() == null) {
+            if (Objects.isNull(entry.getKey()) || Objects.isNull(entry.getValue())) {
                 continue;
             }
             joiner.add(enc(entry.getKey()) + "=" + enc(entry.getValue()));
@@ -113,12 +117,12 @@ final class SocialHttp {
 
     private static @NonNull String appendQuery(
             @NonNull String url, @Nullable Map<String, String> query) {
-        if (query == null || query.isEmpty()) {
+        if (Objects.isNull(query) || query.isEmpty()) {
             return url;
         }
         StringJoiner joiner = new StringJoiner("&");
         for (Map.Entry<String, String> entry : query.entrySet()) {
-            if (entry.getKey() == null || entry.getValue() == null) {
+            if (Objects.isNull(entry.getKey()) || Objects.isNull(entry.getValue())) {
                 continue;
             }
             joiner.add(enc(entry.getKey()) + "=" + enc(entry.getValue()));

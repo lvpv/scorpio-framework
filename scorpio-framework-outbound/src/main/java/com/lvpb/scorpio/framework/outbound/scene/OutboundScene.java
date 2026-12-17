@@ -1,13 +1,14 @@
 package com.lvpb.scorpio.framework.outbound.scene;
 
 /**
- * 内置出站场景（29 号 Q4——六场景枚举；forge 五场景 + WEBHOOK_DELIVERY 补位）。
+ * 内置出站场景，含 WEBHOOK_DELIVERY。
  *
- * <p>能力声明经 {@link OutboundSceneDefinition} 统一形态（枚举也实现该接口——
+ * <p>能力声明经 {@link OutboundSceneDefinition} 统一形态（枚举也实现该接口
  * 注册表对枚举与业务 SPI 一视同仁）。私网能力=平台规则可给本场景开的上限，
- * 实际开仍要 PLATFORM-only 双条件（Q3/Q4 红线）。</p>
+ * 实际开仍要 PLATFORM-only 双条件。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public enum OutboundScene implements OutboundSceneDefinition {
 
@@ -51,16 +52,31 @@ public enum OutboundScene implements OutboundSceneDefinition {
         this.allowHttp = allowHttp;
     }
 
+    /**
+     * 返回场景编码。
+     *
+     * @return 文本
+     */
     @Override
     public String scene() {
         return code;
     }
 
+    /**
+     * 是否允许平台规则放行私网地址。
+     *
+     * @return 是否满足
+     */
     @Override
     public boolean allowPrivateByPlatformRule() {
         return allowPrivateByPlatformRule;
     }
 
+    /**
+     * 是否允许使用 HTTP。
+     *
+     * @return 是否满足
+     */
     @Override
     public boolean allowHttp() {
         return allowHttp;

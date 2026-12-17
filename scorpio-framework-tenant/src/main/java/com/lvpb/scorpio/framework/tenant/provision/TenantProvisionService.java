@@ -3,16 +3,15 @@ package com.lvpb.scorpio.framework.tenant.provision;
 import com.lvpb.scorpio.framework.tenant.spi.TenantInfo;
 
 /**
- * 租户开通门面（16 号规格 Q-T07③——机制编排+事件发布封装）
+ * 租户开通门面：编排建库、注册、迁移，并发布生命周期事件。
  *
- * <p>管理端（平台业务）一行调用；platform_tenant 表的 CRUD/界面/流程编排归业务，
- * 本门面只做机制动作与广播。与 datasource 的 Registrar 门面同构。</p>
+ * <p>管理端调用本接口。租户资料的增删改和界面归业务。</p>
  *
- * <p><b>模式变更 SOP</b>（16 号 Q-T07 附录）：disable → 备份 → 目标形态就绪 →
- * 业务搬迁 → 改列+evict → enable——禁用窗口即原子性与失败安全态，
- * 数据搬迁工具归平台业务（生成器域可低成本实现）。</p>
+ * <p>切换隔离模式时先 {@link #disable(Long)}，完成备份和数据搬迁后再 {@link #enable(Long)}。
+ * 禁用期间是失败安全窗口。数据搬迁由业务完成。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface TenantProvisionService {
 
@@ -31,7 +30,7 @@ public interface TenantProvisionService {
     void disable(Long tenantId);
 
     /**
-     * 启用：发 EnabledEvent（模式变更 SOP 第⑥步）。
+     * 启用：发布 EnabledEvent，结束禁用窗口。
      *
      * @param tenantId 租户 ID
      */

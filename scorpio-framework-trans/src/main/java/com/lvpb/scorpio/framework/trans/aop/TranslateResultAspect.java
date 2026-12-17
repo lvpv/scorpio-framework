@@ -10,11 +10,13 @@ import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
 
 import java.lang.reflect.Method;
+import java.util.Objects;
 
 /**
  * {@link TranslateResult} 切面。脱敏失败等 {@link FrameworkException} 原样抛出，不把明文留下。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 @Aspect
@@ -40,7 +42,7 @@ public class TranslateResultAspect {
         MethodSignature signature = (MethodSignature) joinPoint.getSignature();
         Method method = signature.getMethod();
         TranslateResult annotation = method.getAnnotation(TranslateResult.class);
-        if (annotation == null || !annotation.enabled() || result == null) {
+        if (Objects.isNull(annotation) || !annotation.enabled() || Objects.isNull(result)) {
             return result;
         }
         try {

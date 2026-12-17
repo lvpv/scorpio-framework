@@ -13,6 +13,7 @@ import java.lang.annotation.Target;
  * 带本注解的对象。不做 ORM 拦截翻译。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)

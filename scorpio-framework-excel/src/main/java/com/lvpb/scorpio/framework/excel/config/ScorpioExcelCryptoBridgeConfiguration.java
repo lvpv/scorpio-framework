@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Bean;
  * crypto 在场时注册脱敏桥（类型仅出现在本条件配置内）。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 @AutoConfiguration(beforeName = "com.lvpb.scorpio.framework.excel.config.ScorpioExcelAutoConfiguration")
 @ConditionalOnClass(DesensitizeService.class)

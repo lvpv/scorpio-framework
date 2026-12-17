@@ -20,6 +20,7 @@ import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
 import net.sf.jsqlparser.schema.Table;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,25 +29,26 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 数据权限处理器（19 号规格核心——MP 官方 MultiDataPermissionHandler 实现）
+ * 数据权限处理器（核心——MP 官方 MultiDataPermissionHandler 实现）
  *
  * <p><b>挂载</b>：MP 官方 DataPermissionInterceptor 按 Table 回调本 handler——
  * SELECT/UPDATE/DELETE 三语句自动全覆盖（processSelect/processUpdate/processDelete
- * 官方内建；count 包裹/JOIN 多表/别名处理官方处理——19 号 Q5 写守卫零额外代码）。</p>
+ * 官方内建；count 包裹/JOIN 多表/别名处理官方处理——写守卫零额外代码）。</p>
  *
  * <p><b>主流程</b>（每表一次）：</p>
  * <ol>
- *   <li>跳过通道检查（Q3-B：@IgnoreDataScope 的 ThreadLocal）</li>
- *   <li>表配置查询（未配置 → DENY——06 号宪法）</li>
+ *   <li>跳过通道检查（@IgnoreDataScope 的 ThreadLocal）</li>
+ *   <li>表配置查询（未配置 → DENY——宪法）</li>
  *   <li>用户上下文构建（匿名 → fail-closed 拒绝；UserInfo → 一次构建请求内复用）</li>
  *   <li>范围集并集聚合（DataScopeSet——ALL 短路 / 空→SELF 兜底 / 多范围 OR）</li>
- *   <li>逐范围构建谓词（内置 7 值 + SPI 100+ 委派）+ 缺列降级链（Q3-A）</li>
+ *   <li>逐范围构建谓词（内置 7 值 + SPI 100+ 委派）+ 缺列降级链</li>
  * </ol>
  *
- * <p><b>Q3-A 降级链</b>：某范围缺列 → 降级 SELF + ERROR 告警（含表名/缺列/降级）；
+ * <p><b> 降级链</b>：某范围缺列 → 降级 SELF + ERROR 告警（含表名/缺列/降级）；
  * SELF 列也缺 → fail-closed 拒绝（不可再降）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class DataScopeHandler implements MultiDataPermissionHandler {
@@ -77,7 +79,7 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
         this.userProvider = userProvider;
         this.orgClosureProvider = orgClosureProvider;
         this.regionProvider = regionProvider;
-        this.customProviders = customProviders == null ? Map.of() : customProviders.stream()
+        this.customProviders = Objects.isNull(customProviders) ? Map.of() : customProviders.stream()
                 .collect(Collectors.toMap(DataScopePredicateProvider::scopeCode,
                         Function.identity(), (a, b) -> b));
     }
@@ -93,22 +95,22 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
     @Override
     public @Nullable Expression getSqlSegment(@NonNull Table table, @Nullable Expression where,
                                               @NonNull String mappedStatementId) {
-        // ① 跳过通道（Q3-B：@IgnoreDataScope AOP 维护的 ThreadLocal）
+        // ① 跳过通道（@IgnoreDataScope AOP 维护的 ThreadLocal）
         if (DataScopeIgnoreContext.isSkip()) {
             return where;
         }
         String tableName = table.getName().toLowerCase();
-        String alias = table.getAlias() != null ? table.getAlias().getName() : tableName;
+        String alias = Objects.nonNull(table.getAlias()) ? table.getAlias().getName() : tableName;
 
         // ② 表配置（未配置 → 策略处理）
         DataScopeTableConfig config = configProvider.findByTableName(tableName);
-        if (config == null) {
+        if (Objects.isNull(config)) {
             log.error("[scorpio] 数据权限 DENY：表 {} 未配置（mapper={}）——"
                     + "请在 DataScopeConfigProvider 登记", tableName, mappedStatementId);
             throw new BusinessException(CoreExceptionCode.FORBIDDEN);
         }
 
-        // ③ 用户上下文（同请求构建一次——ThreadLocal 缓存；匿名 → Q3-B fail-closed）
+        // ③ 用户上下文（同请求构建一次——ThreadLocal 缓存；匿名 → fail-closed）
         DataScopeContext context = currentContext();
         if (context.isAnonymous()) {
             log.error("[scorpio] 数据权限 fail-closed：表 {} 已配置但无登录用户上下文（mapper={}）——"
@@ -116,7 +118,7 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
             throw new BusinessException(CoreExceptionCode.UNAUTHORIZED);
         }
 
-        // ④ 范围集并集聚合（19 号核心裁决：DataScopeSet）
+        // 合并多个角色的数据范围
         List<DataScopeUserProvider.DataScope> scopes = resolveScopes(context);
         if (scopes.stream().map(DataScopeUserProvider.DataScope::code)
                 .filter(Objects::nonNull)
@@ -127,11 +129,11 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
 
         // ⑤ 逐范围构建谓词（OR 并集）
         Expression scopeCondition = buildUnion(scopes, context, config, alias);
-        if (scopeCondition == null) {
+        if (Objects.isNull(scopeCondition)) {
             return where;
         }
         // 与原条件 AND 连接（官方契约：返回追加后的 WHERE）
-        if (where == null) {
+        if (Objects.isNull(where)) {
             return scopeCondition;
         }
         return new net.sf.jsqlparser.expression.operators.conditional.AndExpression(where, scopeCondition);
@@ -141,19 +143,19 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
      * 范围集解析（用户 SPI + SELF 兜底 + 请求级缓存）。
      */
     private List<DataScopeUserProvider.DataScope> resolveScopes(DataScopeContext context) {
-        if (context.scopes() != null) {
+        if (Objects.nonNull(context.scopes())) {
             return context.scopes();
         }
         List<DataScopeUserProvider.DataScope> scopes = userProvider.loadScopes(context.userId());
         if (scopes.isEmpty()) {
-            // 09 号需求 1：无任何范围 → SELF 兜底
+            // 需求 1：无任何范围 → SELF 兜底
             scopes = List.of(new DataScopeUserProvider.DataScope(DataScopeType.SELF.getCode(), null, null));
         }
         return scopes;
     }
 
     /**
-     * 并集聚合：多范围 OR 拼接（19 号 Q1 裁决——谓词并集非 min 取宽）。
+     * 并集聚合：多范围 OR 拼接（谓词并集非 min 取宽）。
      */
     @Nullable
     private Expression buildUnion(List<DataScopeUserProvider.DataScope> scopes,
@@ -161,11 +163,11 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
         List<Expression> conditions = new ArrayList<>();
         for (DataScopeUserProvider.DataScope scope : scopes) {
             Expression single = buildSingle(scope, context, config, alias);
-            if (single != null) {
+            if (Objects.nonNull(single)) {
                 conditions.add(single);
             }
         }
-        if ((conditions == null || conditions.isEmpty())) {
+        if ((Objects.isNull(conditions) || conditions.isEmpty())) {
             return null;
         }
         Expression union = conditions.getFirst();
@@ -176,23 +178,23 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
     }
 
     /**
-     * 单范围谓词构建（内置 7 值 + SPI 100+ 委派 + Q3-A 降级链）。
+     * 单范围谓词构建（内置 7 值 + SPI 100+ 委派 + 降级链）。
      */
     @Nullable
     private Expression buildSingle(DataScopeUserProvider.DataScope scope,
                                    DataScopeContext context, DataScopeTableConfig config, String alias) {
         Integer code = scope.code();
         DataScopeType type = DataScopeType.fromCode(code);
-        if (type == null) {
+        if (Objects.isNull(type)) {
             // 100+ 业务自定义码 → SPI 委派（未注册码 fail-closed 告警恒假）
             return buildCustom(code, context, config, alias);
         }
-        // Q3-A 降级链：先经 requireColumn 解析本范围可用列——降级发生时（返回的是 SELF 列）
+        // 降级链：先经 requireColumn 解析本范围可用列——降级发生时（返回的是 SELF 列）
         // 统一改走 SELF 等值语义（修复点：原实现降级后仍在原类型分支拼条件，如 ORG 缺列
         // 降级却拼 IN orgIds——语义错位，2026-11-01 单测实测暴露）
         String resolved = resolveColumn(type, config);
-        if (resolved == null) {
-            // 本范围列未配置且 SELF 列可用 → 降级 SELF（19 号 Q3-A 用户裁决）
+        if (Objects.isNull(resolved)) {
+            // 本范围列未配置且 SELF 列可用 → 降级 SELF
             log.error("[scorpio] 数据权限配置缺陷降级：表 {} 范围[{}]缺列，已降级按[本人]范围执行——请补配置",
                     config.tableName(), type.getDescription());
             String selfColumn = config.userIdColumn();
@@ -200,12 +202,12 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
                     .toExpression(qualified(alias, selfColumn));
         }
         return switch (type) {
-            // 19 号 Q2 裁决：TENANT_ALL=本租户（tenant_id=当前上下文租户）——不是
+            // TENANT_ALL=本租户（tenant_id=当前上下文租户）——不是
             // "全部租户"。平台管理员（上下文租户=PLATFORM_TENANT_ID）持本范围时
             // 只能看到平台自身数据（tenant_id=1），业务租户数据不在其列——要看全
             // 租户须配 ALL（并集短路直通，见上方 anyMatch 短路）。此语义为有意
             // 设计（与 tenant 模块职责切分：跨租户管理视图走 ALL 或业务层自建），
-            // 41 号评审登记"平台管理员视图全空"实为语义误读，此处澄清不改变行为。
+            // 登记"平台管理员视图全空"实为语义误读，此处澄清不改变行为。
             case TENANT_ALL -> SqlPredicate.equals(resolved, context.tenantId())
                     .toExpression(qualified(alias, resolved));
             case SELF -> SqlPredicate.equals(resolved, context.userId())
@@ -219,13 +221,13 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
     }
 
     /**
-     * ORG / ORG_AND_CHILD（Q1 裁决：子树经 OrgClosureProvider 谓词对象）。
+     * ORG / ORG_AND_CHILD（子树经 OrgClosureProvider 谓词对象）。
      */
     @Nullable
     private Expression buildOrg(DataScopeContext context, String column,
                                 String alias, boolean includeChild, DataScopeTableConfig config) {
-        if (context.orgIds() == null || context.orgIds().isEmpty()) {
-            // 无部门：恒假（fail-safe——对齐 forge 无组织语义）
+        if (Objects.isNull(context.orgIds()) || context.orgIds().isEmpty()) {
+            // 无部门：恒假（fail-safe）
             return alwaysFalse();
         }
         if (includeChild) {
@@ -241,7 +243,7 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
     @Nullable
     private Expression buildCustomOrg(DataScopeUserProvider.DataScope scope,
                                        String column, DataScopeTableConfig config, String alias) {
-        if (scope.customOrgIds() == null || scope.customOrgIds().isEmpty()) {
+        if (Objects.isNull(scope.customOrgIds()) || scope.customOrgIds().isEmpty()) {
             log.warn("[scorpio] CUSTOM_ORG 范围无部门明细，恒假兜底");
             return alwaysFalse();
         }
@@ -249,16 +251,16 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
     }
 
     /**
-     * REGION（Q6 裁决完整内置：省级放行 + 市级及以下 IN 集合——深度由 RegionProvider 自答）。
+     * REGION（完整内置：省级放行 + 市级及以下 IN 集合——深度由 RegionProvider 自答）。
      */
     @Nullable
     private Expression buildRegion(DataScopeContext context, String column,
                                    DataScopeTableConfig config, String alias) {
-        if ((context.regionCode() == null || context.regionCode().isBlank())) {
+        if ((!StringUtils.hasText(context.regionCode()))) {
             log.warn("[scorpio] REGION 范围用户无区划编码，恒假兜底: userId={}", context.userId());
             return alwaysFalse();
         }
-        // 省级（level=1）放行——等同全部（19 号 Q6：forge 生产验证语义）
+        // 省级（level=1）放行——等同全部
         if (Integer.valueOf(1).equals(context.regionLevel())) {
             return null;
         }
@@ -277,21 +279,21 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
     private Expression buildCustom(int code, DataScopeContext context,
                                    DataScopeTableConfig config, String alias) {
         DataScopePredicateProvider provider = customProviders.get(code);
-        if (provider == null) {
+        if (Objects.isNull(provider)) {
             log.error("[scorpio] 自定义范围码 {} 未注册 Provider——恒假兜底（表={}）",
                     code, config.tableName());
             return alwaysFalse();
         }
         SqlPredicate predicate = provider.buildPredicate(context.userId(),
-                (config.userIdColumn() == null || config.userIdColumn().isBlank() ? "" : config.userIdColumn()), config);
-        if (predicate == null) {
+                (!StringUtils.hasText(config.userIdColumn()) ? "" : config.userIdColumn()), config);
+        if (Objects.isNull(predicate)) {
             return alwaysFalse();
         }
         return predicate.toExpression(qualified(alias, config.userIdColumn()));
     }
 
     /**
-     * 解析本范围可用列（Q3-A 降级链前置）。
+     * 解析本范围可用列（降级链前置）。
      *
      * @return 有效列名；null=本范围缺列但 SELF 列可用（降级语义，由调用方统一处理）；
      *         SELF 列也缺时直接抛 CONFIG_COLUMN_MISSING（不可再降）
@@ -305,10 +307,10 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
             case REGION -> config.regionCodeColumn();
             case ALL -> null;
         };
-        if (column != null && !column.isBlank() && column.matches(SAFE_COLUMN)) {
+        if (StringUtils.hasText(column) && column.matches(SAFE_COLUMN)) {
             return column;
         }
-        if (column != null && !column.matches(SAFE_COLUMN)) {
+        if (Objects.nonNull(column) && !column.matches(SAFE_COLUMN)) {
             // 非法标识符（防注入红线）→ fail-closed 恒假
             log.error("[scorpio] 数据权限列配置非法标识符：表 {} 列名 {}——恒假兜底",
                     config.tableName(), column);
@@ -316,7 +318,7 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
         }
         // 本范围列缺失：SELF 列可用 → 降级（返回 null）；也缺 → fail-closed
         String selfColumn = config.userIdColumn();
-        if (selfColumn == null || selfColumn.isBlank() || !selfColumn.matches(SAFE_COLUMN)) {
+        if (!StringUtils.hasText(selfColumn) || !selfColumn.matches(SAFE_COLUMN)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM);
         }
         return null;
@@ -330,7 +332,7 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
      * @return 带别名的完整列名（alias.column）
      */
     private String qualified(@Nullable String alias, @NonNull String column) {
-        return (alias == null || alias.isBlank()) ? column : alias + "." + column;
+        return (!StringUtils.hasText(alias)) ? column : alias + "." + column;
     }
 
     /**
@@ -347,11 +349,13 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
      */
     private DataScopeContext currentContext() {
         var user = UserContext.getUser();
-        if (user == null || user.getUserId() == null) {
+        // 热路径：读取 ThreadLocal，保留原始判空。
+        if (user == null || Objects.isNull(user.getUserId())) {
             return DataScopeContext.anonymous();
         }
-        // 请求级缓存（同请求多表回调共享一次范围集查询——Q8 热路径优化）
+        // 请求级缓存（同请求多表回调共享一次范围集查询——热路径优化）
         DataScopeContext cached = DataScopeIgnoreContext.currentScopeContext();
+        // 热路径：读取 ThreadLocal，保留原始判空。
         if (cached != null && cached.userId().equals(user.getUserId())) {
             return cached;
         }

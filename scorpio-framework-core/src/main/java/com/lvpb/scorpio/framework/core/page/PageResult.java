@@ -5,6 +5,7 @@ import lombok.NoArgsConstructor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 分页结果。list 永不为 null。
@@ -47,7 +48,7 @@ public class PageResult<T> {
         result.setPageNum(pageNum);
         result.setPageSize(pageSize);
         result.setTotal(total);
-        result.setList((list == null || list.isEmpty()) ? new ArrayList<>() : list);
+        result.setList((Objects.isNull(list) || list.isEmpty()) ? new ArrayList<>() : list);
         result.setTotalPages(calcTotalPages(total, pageSize));
         return result;
     }

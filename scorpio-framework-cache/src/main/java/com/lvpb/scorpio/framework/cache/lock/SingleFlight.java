@@ -7,6 +7,7 @@ import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.WeakHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
@@ -14,7 +15,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * 击穿互斥单飞（24 号击穿互斥机制契约——Q1/Q3/Q5 裁决的机制实现）
+ * 击穿互斥单飞
  *
  * <p><b>锁通道</b>：Redisson 在场=per-key RLock（锁 key=物理 key+":lock"——跨实例
  * 互斥）；缺席=JVM 内 per-key ReentrantLock（单实例语义）。</p>
@@ -24,22 +25,19 @@ import java.util.function.Supplier;
  * 二次读仍 miss 才执行 loader。</p>
  *
  * <p><b>锁租期纪律</b>：RLock 走 {@code tryLock(0, unit)} <b>不设 leaseTime——
- * watchdog 自动续期</b>（旧平台 leaseTime=30s 无看门狗致超时并发的反面用例，
- * 修复姿态即本条）；loader 完成/异常 finally 释放。</p>
+ * watchdog 自动续期</b>；loader 完成/异常 finally 释放。</p>
  *
  * <p><b>fail-open</b>：等待超时=直穿执行 loader 不回填（互斥是性能优化不是正确性
  * 依赖，不阻塞业务）；锁通道异常=同超时语义全并发执行。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class SingleFlight {
 
     private final @Nullable RedissonClient redisson;
     /**
-     * 本地锁表（P1-23 修复：弱键——此前 ConcurrentHashMap 强持全部 lockKey，
-     * per-entry 粒度键[结构名:逻辑key:lock]在高基数缓存[per-user 数据]下
-     * 每个 miss key 泄漏一个锁条目；WeakHashMap 锁键无强引用时条目随 GC
-     * 回收，持锁期间方法栈锁键引用保证存活——同步守卫下 get/put 原子）
+     * 进程内锁表。键没有强引用时可以回收；持锁期间保持存活。
      */
     private final Map<String, ReentrantLock> localLocks = new WeakHashMap<>();
     private final Object localLocksGuard = new Object();
@@ -59,7 +57,7 @@ public class SingleFlight {
     private ReentrantLock acquireLocalLock(String lockKey) {
         synchronized (localLocksGuard) {
             ReentrantLock lock = localLocks.get(lockKey);
-            if (lock == null) {
+            if (Objects.isNull(lock)) {
                 lock = new ReentrantLock();
                 localLocks.put(lockKey, lock);
             }
@@ -88,7 +86,7 @@ public class SingleFlight {
                 return castValue(lookup.value());
             }
             Object lock = acquire(lockKey);
-            if (lock != null) {
+            if (Objects.nonNull(lock)) {
                 try {
                     // double-check：持锁后二次读（前一个持锁者可能刚回填）
                     CacheLookup second = cacheRead.get();
@@ -110,13 +108,13 @@ public class SingleFlight {
 
     private @Nullable Object acquire(String lockKey) {
         try {
-            if (redisson != null) {
+            if (Objects.nonNull(redisson)) {
                 RLock rLock = redisson.getLock(lockKey);
                 // tryLock(waitTime=0) 立即成败且不设 leaseTime——watchdog 自动续期
                 return rLock.tryLock(0, TimeUnit.SECONDS) ? rLock : null;
             }
             ReentrantLock local = acquireLocalLock(lockKey);
-            return local != null && local.tryLock() ? local : null;
+            return Objects.nonNull(local) && local.tryLock() ? local : null;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return null;

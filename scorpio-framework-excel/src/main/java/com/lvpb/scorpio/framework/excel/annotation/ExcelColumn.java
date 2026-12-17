@@ -10,6 +10,7 @@ import java.lang.annotation.Target;
  * 导出列。字段权限不在此裁剪。{@link #maskType()} 非空时必须脱敏成功，否则导出失败。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Documented
 @Target(ElementType.FIELD)

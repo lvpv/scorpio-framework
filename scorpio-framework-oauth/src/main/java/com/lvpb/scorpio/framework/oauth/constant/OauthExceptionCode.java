@@ -29,11 +29,25 @@ public enum OauthExceptionCode implements ExceptionCode {
         this.message = message;
     }
 
+    /**
+     * 按接口约定实现。
+     *
+     * {@inheritDoc}
+     *
+     * @return 数值
+     */
     @Override
     public long code() {
         return code;
     }
 
+    /**
+     * 返回给调用方看的说明。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String message() {
         return message;

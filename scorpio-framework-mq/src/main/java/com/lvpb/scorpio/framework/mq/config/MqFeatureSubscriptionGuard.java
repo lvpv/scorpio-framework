@@ -11,11 +11,16 @@ import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.context.event.AbstractApplicationEventMulticaster;
 import org.springframework.context.event.ApplicationEventMulticaster;
 import org.springframework.core.Ordered;
+import org.springframework.util.StringUtils;
 
 import java.lang.reflect.Method;
+import java.util.Objects;
 
 /**
  * 启动完成后摘掉功能未开放的 {@code @EventListener}。没有门禁 Bean 时不改订阅。
+ *
+ * @author lvpb
+ * @since 2026-12-15
  */
 public class MqFeatureSubscriptionGuard implements ApplicationListener<ContextRefreshedEvent>, Ordered {
 
@@ -28,6 +33,11 @@ public class MqFeatureSubscriptionGuard implements ApplicationListener<ContextRe
         this.context = context;
     }
 
+    /**
+     * 上下文刷新后，摘掉功能未开放的事件监听。
+     *
+     * @param event 事件
+     */
     @Override
     public void onApplicationEvent(ContextRefreshedEvent event) {
         if (event.getApplicationContext() != context) {
@@ -40,6 +50,11 @@ public class MqFeatureSubscriptionGuard implements ApplicationListener<ContextRe
         multicaster.removeApplicationListeners(listener -> !keep(listener));
     }
 
+    /**
+     * 返回执行顺序，数值越小越先执行。
+     *
+     * @return 数值
+     */
     @Override
     public int getOrder() {
         return Ordered.LOWEST_PRECEDENCE;
@@ -51,11 +66,11 @@ public class MqFeatureSubscriptionGuard implements ApplicationListener<ContextRe
         }
         Method method = adapter.getTargetMethod();
         String code = featureCode(method);
-        if (code == null) {
+        if (Objects.isNull(code)) {
             return true;
         }
         FeatureGate gate = current();
-        if (gate == null) {
+        if (Objects.isNull(gate)) {
             return true;
         }
         return FeatureGateChecker.shouldRegister(gate, code, method.getDeclaringClass().getSimpleName());
@@ -63,7 +78,7 @@ public class MqFeatureSubscriptionGuard implements ApplicationListener<ContextRe
 
     private FeatureGate current() {
         CheckingFeatureGate checking = context.getBeanProvider(CheckingFeatureGate.class).getIfAvailable();
-        if (checking != null) {
+        if (Objects.nonNull(checking)) {
             return checking.effective();
         }
         return context.getBeanProvider(FeatureGate.class).getIfAvailable();
@@ -71,11 +86,11 @@ public class MqFeatureSubscriptionGuard implements ApplicationListener<ContextRe
 
     private static String featureCode(Method method) {
         RequiresFeature onMethod = method.getAnnotation(RequiresFeature.class);
-        if (onMethod != null && !onMethod.value().isBlank()) {
+        if (Objects.nonNull(onMethod) && StringUtils.hasText(onMethod.value())) {
             return onMethod.value();
         }
         RequiresFeature onType = method.getDeclaringClass().getAnnotation(RequiresFeature.class);
-        if (onType != null && !onType.value().isBlank()) {
+        if (Objects.nonNull(onType) && StringUtils.hasText(onType.value())) {
             return onType.value();
         }
         return null;

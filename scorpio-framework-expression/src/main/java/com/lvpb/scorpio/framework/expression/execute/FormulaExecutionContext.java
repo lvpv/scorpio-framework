@@ -8,11 +8,11 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 公式执行上下文（35 号 Q6——引擎与业务数据的唯一接口）。
+ * 公式执行上下文（引擎与业务数据的唯一接口）。
  *
  * <p><b>设计语义</b>：fieldValues 是求值变量环境（调用方组装）；三
  * Provider 是数据访问挂点（LOOKUP/AGGREGATE 占位调用在执行期转此处）。
- * 引擎不持有 SqlSession/DataSource/任何 Store（Q1 冻结——无循环路径）。</p>
+ * 引擎不持有 SqlSession/DataSource/任何 Store（无循环路径）。</p>
  *
  * @param tenantId         租户
  * @param userId           用户
@@ -24,6 +24,7 @@ import java.util.Map;
  * @param aggregateProvider 子表聚合 Provider（可空——同上）
  * @param traceId          链路标识（trace 元数据）
  * @author lvpb
+ * @since 2026-11-27
  */
 public record FormulaExecutionContext(
         @Nullable Long tenantId,

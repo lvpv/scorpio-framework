@@ -7,7 +7,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 方法级写缓存注解（24 号 Q5——先执行业务再写缓存）
+ * 方法级写缓存注解（先执行业务再写缓存）
  *
  * <p><b>时序</b>：先执行方法 → key 解析 → <b>afterCommit</b> 写缓存（事务提交后
  * 才写——回滚不污染；无事务直行）；unless 支持 #result（方法返回值判断）。</p>
@@ -15,6 +15,7 @@ import java.lang.annotation.Target;
  * <p>缓存定义须已在类级声明（本注解不建定义——写通道只消费既有缓存）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Documented
 @Target(ElementType.METHOD)

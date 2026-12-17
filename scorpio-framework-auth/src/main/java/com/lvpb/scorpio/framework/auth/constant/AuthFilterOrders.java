@@ -5,8 +5,7 @@ import cn.dev33.satoken.util.SaTokenConsts;
 /**
  * auth Filter 顺序。
  *
- * <p>必须排在官方 {@code SaTokenContextFilter}（
- * {@link SaTokenConsts#SA_TOKEN_CONTEXT_FILTER_ORDER}=-104）之后，
+ * <p>必须排在官方 {@code SaTokenContextFilter}（{@link SaTokenConsts#SA_TOKEN_CONTEXT_FILTER_ORDER}=-104）之后，
  * 否则 {@code SaHolder}/{@code SaRouter} 会报「上下文尚未初始化」。</p>
  *
  * @author lvpb

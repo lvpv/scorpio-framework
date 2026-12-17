@@ -29,6 +29,7 @@ import java.util.List;
  * 行级数据权限拦截与范围装配。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 @AutoConfiguration
@@ -87,7 +88,7 @@ public class ScorpioDatapermissionAutoConfiguration implements SmartInitializing
     }
 
     /**
-     * 用@IgnoreDataScope 切面（Q3-B 通道——对齐 tenant IgnoreTenantAspect 先例）。
+     * 用@IgnoreDataScope 切面（对齐 tenant IgnoreTenantAspect 先例）。
      *
      * @return 切面
      */
@@ -98,7 +99,7 @@ public class ScorpioDatapermissionAutoConfiguration implements SmartInitializing
     }
 
     /**
-     * 请求出口清理 Filter（P1-31 修复：请求级缓存 ThreadLocal 的 finally 兜底——
+     * 请求出口清理 Filter（请求级缓存 ThreadLocal 的 finally 兜底
      * 此前仅 AOP/编程式两清理点，普通请求写入后线程池复用读到 stale 范围；
      * servlet 在场才装[name 形式——纯 job 进程跳过]，order 最高优先级先入后出
      * 覆盖全部请求路径）。

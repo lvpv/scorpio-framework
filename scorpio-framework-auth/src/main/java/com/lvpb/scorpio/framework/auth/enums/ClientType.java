@@ -7,6 +7,7 @@ package com.lvpb.scorpio.framework.auth.enums;
  * 有 {@code clientId} 时 Sa-Token deviceType 取 clientId；本枚举只作端类型与超时档兜底。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public enum ClientType {
     /** 管理端 Web（同端互斥+短会话） */

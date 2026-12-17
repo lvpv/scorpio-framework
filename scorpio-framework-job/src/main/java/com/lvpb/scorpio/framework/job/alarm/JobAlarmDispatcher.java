@@ -5,15 +5,17 @@ import java.util.Objects;
 import com.lvpb.scorpio.framework.core.util.JsonUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 告警分发器（30 号 Q9——地址簿解析 + 渠道路由 + 去重 + fail-open）。
+ * 告警分发器（地址簿解析 + 渠道路由 + 去重 + fail-open）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class JobAlarmDispatcher {
@@ -40,7 +42,7 @@ public class JobAlarmDispatcher {
      */
     public void dispatch(String jobName, Long tenantId, @Nullable Long executionId,
                          @Nullable String reason, @Nullable String alarmTargetsJson) {
-        if ((alarmTargetsJson == null || alarmTargetsJson.isBlank()) || channels.isEmpty()) {
+        if ((!StringUtils.hasText(alarmTargetsJson)) || channels.isEmpty()) {
             return;
         }
         List<Map<String, String>> targets;
@@ -53,13 +55,13 @@ public class JobAlarmDispatcher {
             return;
         }
         // fromJson 解析失败语义含返回 null（如 "null" 串/空对象）——显式判空消解引用告警
-        if (targets == null || targets.isEmpty()) {
+        if (Objects.isNull(targets) || targets.isEmpty()) {
             return;
         }
         for (Map<String, String> entry : targets) {
             String channelKey = entry.get("channel");
             String target = entry.get("target");
-            if ((channelKey == null || channelKey.isBlank()) || (target == null || target.isBlank())) {
+            if ((!StringUtils.hasText(channelKey)) || (!StringUtils.hasText(target))) {
                 continue;
             }
             channels.stream()
@@ -70,7 +72,7 @@ public class JobAlarmDispatcher {
                             channel.alarm(new JobAlarmMessage(jobName, tenantId, executionId,
                                     LocalDateTime.now().toString(), reason, target));
                         } catch (Exception e) {
-                            // Q9：告警失败只记日志不改任务结果
+                            // 告警失败只记日志不改任务结果
                             log.warn("[scorpio][job] 告警发送失败（channel: {} | target: {}）: {}",
                                     channelKey, target, e.getMessage());
                         }

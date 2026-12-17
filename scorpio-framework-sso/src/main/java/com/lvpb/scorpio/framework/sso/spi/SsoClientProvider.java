@@ -3,7 +3,7 @@ package com.lvpb.scorpio.framework.sso.spi;
 import java.util.List;
 
 /**
- * SSO 接入方数据 SPI（21 号规格——scorpio 必做差异项）
+ * SSO 接入方数据 SPI。官方注册表没有数据加载口，由业务实现本接口提供接入方。
  *
  * <p><b>缺口背景</b>：官方 SSO clients 注册只有 yml/代码注册
  * （{@code SaSsoServerConfig.addClient}），无 Data Loader——DB 化注册表是
@@ -20,6 +20,7 @@ import java.util.List;
  * 启动失败（{@code SSO_CLIENT_PROVIDER_REQUIRED}）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface SsoClientProvider {
 

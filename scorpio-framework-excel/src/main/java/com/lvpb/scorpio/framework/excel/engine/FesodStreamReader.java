@@ -14,12 +14,14 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiConsumer;
 
 /**
  * Fesod 流式读。按表头名绑定字段，不按下标。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class FesodStreamReader {
 
@@ -33,12 +35,12 @@ public final class FesodStreamReader {
      * @param expectedColumns       期望列；null 时字段名为 column{下标}
      * @param unknownColumnStrategy ignore 或 error
      * @param maxRows               数据行上限；超过失败。小于等于 0 视为 1
-     * @param rowConsumer           行回调（Excel 行号从 2 起，1 是表头；行 Map 的键是字段名）
+     * @param rowConsumer 行回调（Excel 行号从 2 起，1 是表头；行 Map 的键是字段名）
      */
     public static void read(InputStream inputStream, @Nullable List<ExcelColumnDefinition> expectedColumns,
                             @Nullable String unknownColumnStrategy, int maxRows,
                             BiConsumer<Integer, Map<String, Object>> rowConsumer) {
-        boolean errorOnUnknown = "error".equalsIgnoreCase((unknownColumnStrategy == null ? "" : unknownColumnStrategy));
+        boolean errorOnUnknown = "error".equalsIgnoreCase((Objects.isNull(unknownColumnStrategy) ? "" : unknownColumnStrategy));
         Map<String, ExcelColumnDefinition> byName = index(expectedColumns);
         Map<Integer, String> headIndex = new HashMap<>();
         int limit = maxRows > 0 ? maxRows : 1;
@@ -48,10 +50,10 @@ public final class FesodStreamReader {
                 @Override
                 public void invokeHeadMap(Map<Integer, String> headMap, AnalysisContext context) {
                     headIndex.clear();
-                    if (headMap != null) {
+                    if (Objects.nonNull(headMap)) {
                         headIndex.putAll(headMap);
                     }
-                    if (expectedColumns != null) {
+                    if (Objects.nonNull(expectedColumns)) {
                         validateHead(headIndex, byName, errorOnUnknown);
                     }
                 }
@@ -87,10 +89,10 @@ public final class FesodStreamReader {
                                              Map<Integer, String> headIndex,
                                              boolean errorOnUnknown) {
         Map<String, Object> row = new LinkedHashMap<>();
-        if (data == null) {
+        if (Objects.isNull(data)) {
             return row;
         }
-        if (expectedColumns == null) {
+        if (Objects.isNull(expectedColumns)) {
             data.forEach((index, value) -> row.put("column" + index, value));
             return row;
         }
@@ -100,7 +102,7 @@ public final class FesodStreamReader {
                 continue;
             }
             ExcelColumnDefinition column = byName.get(normalized);
-            if (column == null) {
+            if (Objects.isNull(column)) {
                 if (errorOnUnknown) {
                     throw new FrameworkException(ExcelReason.EXCEL_HEADER_MISMATCH, "未知列: " + normalized);
                 }
@@ -113,7 +115,7 @@ public final class FesodStreamReader {
 
     private static Map<String, ExcelColumnDefinition> index(@Nullable List<ExcelColumnDefinition> columns) {
         Map<String, ExcelColumnDefinition> byName = new LinkedHashMap<>();
-        if (columns == null) {
+        if (Objects.isNull(columns)) {
             return byName;
         }
         for (ExcelColumnDefinition column : columns) {
@@ -121,7 +123,7 @@ public final class FesodStreamReader {
             if (name.isEmpty()) {
                 throw new FrameworkException(ExcelReason.EXCEL_HEADER_MISMATCH, "列名为空: " + column.fieldName());
             }
-            if (byName.put(name, column) != null) {
+            if (Objects.nonNull(byName.put(name, column))) {
                 throw new FrameworkException(ExcelReason.EXCEL_HEADER_MISMATCH, "列名重复: " + name);
             }
         }
@@ -136,7 +138,7 @@ public final class FesodStreamReader {
             if (name.isEmpty()) {
                 continue;
             }
-            if (actual.put(name, header) != null) {
+            if (Objects.nonNull(actual.put(name, header))) {
                 throw new FrameworkException(ExcelReason.EXCEL_HEADER_MISMATCH, "表头重复: " + name);
             }
         }
@@ -156,7 +158,7 @@ public final class FesodStreamReader {
 
     private static RuntimeException unwrap(RuntimeException error) {
         Throwable cursor = error;
-        while (cursor != null) {
+        while (Objects.nonNull(cursor)) {
             if (cursor instanceof FrameworkException || cursor instanceof ExcelTaskCanceledException) {
                 return (RuntimeException) cursor;
             }

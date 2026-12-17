@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 import org.redisson.api.RSemaphore;
 import org.redisson.api.RedissonClient;
 
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.Semaphore;
@@ -16,6 +17,7 @@ import java.util.concurrent.Semaphore;
  * 出站韧性护栏。bulkhead 按场景；熔断管理器缺席时该段直接放行。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class OutboundResilienceGuard {
 
@@ -25,7 +27,7 @@ public class OutboundResilienceGuard {
     private final ConcurrentMap<String, Semaphore> localBulkhead = new ConcurrentHashMap<>();
 
     /**
-     * @param redisson              Redisson，可空（本地信号量）
+     * @param redisson Redisson，可空（本地信号量）
      * @param circuitBreakerManager 熔断，可空（不熔断）
      * @param maxConcurrent        场景并发上限
      */
@@ -47,7 +49,7 @@ public class OutboundResilienceGuard {
             throw new FrameworkException(OutboundReason.OUTBOUND_BULKHEAD_FULL);
         }
         CircuitBreakerManager breaker = circuitBreaker();
-        if (breaker != null
+        if (Objects.nonNull(breaker)
                 && !breaker.tryAcquire(OutboundConstants.CIRCUIT_BREAKER_KEY_PREFIX + scene)) {
             release(scene);
             throw new FrameworkException(OutboundReason.OUTBOUND_CIRCUIT_OPEN);
@@ -61,7 +63,7 @@ public class OutboundResilienceGuard {
      */
     public void recordSuccess(String scene) {
         CircuitBreakerManager breaker = circuitBreaker();
-        if (breaker != null) {
+        if (Objects.nonNull(breaker)) {
             breaker.recordSuccess(OutboundConstants.CIRCUIT_BREAKER_KEY_PREFIX + scene);
         }
     }
@@ -73,7 +75,7 @@ public class OutboundResilienceGuard {
      */
     public void recordFailure(String scene) {
         CircuitBreakerManager breaker = circuitBreaker();
-        if (breaker != null) {
+        if (Objects.nonNull(breaker)) {
             breaker.recordFailure(OutboundConstants.CIRCUIT_BREAKER_KEY_PREFIX + scene);
         }
     }
@@ -84,9 +86,9 @@ public class OutboundResilienceGuard {
      * @param scene 场景
      */
     public void release(String scene) {
-        if (redisson == null) {
+        if (Objects.isNull(redisson)) {
             Semaphore local = localBulkhead.get(scene);
-            if (local != null) {
+            if (Objects.nonNull(local)) {
                 local.release();
             }
             return;
@@ -95,7 +97,7 @@ public class OutboundResilienceGuard {
     }
 
     private boolean tryAcquireBulkhead(String scene) {
-        if (redisson == null) {
+        if (Objects.isNull(redisson)) {
             Semaphore local = localBulkhead.computeIfAbsent(scene, key -> new Semaphore(maxConcurrent));
             return local.tryAcquire();
         }
@@ -111,6 +113,6 @@ public class OutboundResilienceGuard {
     }
 
     private @Nullable CircuitBreakerManager circuitBreaker() {
-        return circuitBreakerManager == null ? null : (CircuitBreakerManager) circuitBreakerManager;
+        return Objects.isNull(circuitBreakerManager) ? null : (CircuitBreakerManager) circuitBreakerManager;
     }
 }

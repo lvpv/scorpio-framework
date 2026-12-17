@@ -5,6 +5,7 @@ import com.lvpb.scorpio.framework.excel.spi.ExcelDictProvider;
 import com.lvpb.scorpio.framework.excel.spi.ExcelRowError;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -14,12 +15,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.PatternSyntaxException;
 
 /**
  * 导入行校验。字典列在 {@link ExcelDictProvider} 在场时接受标签或存储值，并把单元格改写成存储值。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class ExcelValidationKernel {
@@ -56,14 +59,14 @@ public class ExcelValidationKernel {
             Object value = row.get(column.fieldName());
             String text = cellText(value);
             ExcelImportRule rule = ruleMap.get(column.fieldName());
-            if (rule != null && rule.required() && (text == null || text.isBlank())) {
+            if (Objects.nonNull(rule) && rule.required() && (!StringUtils.hasText(text))) {
                 errors.add(new ExcelRowError(rowIndex, column.fieldName(), "必填项为空"));
                 continue;
             }
-            if ((text == null || text.isBlank())) {
+            if ((!StringUtils.hasText(text))) {
                 continue;
             }
-            if (rule != null && (rule.regex() != null && !rule.regex().isBlank())) {
+            if (Objects.nonNull(rule) && (StringUtils.hasText(rule.regex()))) {
                 try {
                     if (!text.matches(rule.regex())) {
                         errors.add(new ExcelRowError(rowIndex, column.fieldName(), "格式不符"));
@@ -72,19 +75,19 @@ public class ExcelValidationKernel {
                     log.warn("[scorpio][excel] 列 {} 的正则非法（{}），跳过该层", column.fieldName(), rule.regex());
                 }
             }
-            if ((column.dictType() != null && !column.dictType().isBlank()) && dictProvider != null) {
+            if ((StringUtils.hasText(column.dictType())) && Objects.nonNull(dictProvider)) {
                 String stored = storedDictValue(column.dictType(), text);
-                if (stored == null) {
+                if (Objects.isNull(stored)) {
                     errors.add(new ExcelRowError(rowIndex, column.fieldName(), "值不在字典范围内"));
                 } else {
                     row.put(column.fieldName(), stored);
                 }
             }
             String formatError = validateFormat(column, value);
-            if ((formatError != null && !formatError.isBlank())) {
+            if ((StringUtils.hasText(formatError))) {
                 errors.add(new ExcelRowError(rowIndex, column.fieldName(), formatError));
             }
-            if (rule != null && rule.hasLengthConstraint()) {
+            if (Objects.nonNull(rule) && rule.hasLengthConstraint()) {
                 int length = text.length();
                 boolean tooShort = rule.minLength() > 0 && length < rule.minLength();
                 boolean tooLong = rule.maxLength() > 0 && length > rule.maxLength();
@@ -101,7 +104,7 @@ public class ExcelValidationKernel {
      * 标签命中则返回存储值；已经是存储值则原样返回；字典为空时保持原文；都不是则返回 null。
      */
     private @Nullable String storedDictValue(String dictType, String text) {
-        if (dictProvider == null) {
+        if (Objects.isNull(dictProvider)) {
             return text;
         }
         Map<String, String> labels = dictProvider.labelValueMap(dictType);
@@ -122,7 +125,7 @@ public class ExcelValidationKernel {
             if (value instanceof LocalDateTime) {
                 return null;
             }
-            String pattern = (column.dateFormat() == null || column.dateFormat().isBlank() ? DEFAULT_DATE_PATTERN : column.dateFormat());
+            String pattern = (!StringUtils.hasText(column.dateFormat()) ? DEFAULT_DATE_PATTERN : column.dateFormat());
             try {
                 LocalDateTime.parse(String.valueOf(value), DateTimeFormatter.ofPattern(pattern));
                 return null;
@@ -143,7 +146,7 @@ public class ExcelValidationKernel {
     }
 
     private static @Nullable String cellText(@Nullable Object value) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             return null;
         }
         if (value instanceof Number number) {
@@ -166,7 +169,7 @@ public class ExcelValidationKernel {
     }
 
     private static boolean isParsableNumber(String text) {
-        if (text == null || text.isBlank()) {
+        if (!StringUtils.hasText(text)) {
             return false;
         }
         try {

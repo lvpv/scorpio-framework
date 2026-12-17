@@ -8,9 +8,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 依赖图。拓扑序把被依赖者放在前面。
+ *
+ * @author lvpb
+ * @since 2026-12-02
  */
 public final class DependencyResolver {
 
@@ -25,7 +29,7 @@ public final class DependencyResolver {
     public static List<PluginDescriptor> resolve(String coreVersion, List<PluginDescriptor> descriptors) {
         Map<String, PluginDescriptor> byId = new HashMap<>();
         for (PluginDescriptor descriptor : descriptors) {
-            if (byId.putIfAbsent(descriptor.id(), descriptor) != null) {
+            if (Objects.nonNull(byId.putIfAbsent(descriptor.id(), descriptor))) {
                 throw dependency("插件 ID 重复: " + descriptor.id());
             }
         }
@@ -60,7 +64,7 @@ public final class DependencyResolver {
         color.put(descriptor.id(), 1);
         for (String required : descriptor.requiresPlugins()) {
             PluginDescriptor dependency = byId.get(required);
-            if (dependency == null) {
+            if (Objects.isNull(dependency)) {
                 throw dependency("插件 " + descriptor.id() + " 依赖缺失: " + required);
             }
             int depColor = color.getOrDefault(required, 0);

@@ -14,6 +14,7 @@ import java.util.Objects;
  * 受众执法（无 simple 跳过）。附着文件在未委托时同样按受众。
  *
  * @author lvpb
+ * @since 2026-12-13
  */
 final class FileAccessGuard {
 
@@ -24,17 +25,17 @@ final class FileAccessGuard {
         if (isAdmin(context)) {
             return;
         }
-        switch (metadata.audience() == null ? FileAudience.PRIVATE : metadata.audience()) {
+        switch (Objects.isNull(metadata.audience()) ? FileAudience.PRIVATE : metadata.audience()) {
             case PUBLIC -> {
                 // 匿名可读
             }
             case TENANT -> {
-                if (context.userId() == null || !Objects.equals(context.tenantId(), metadata.tenantId())) {
+                if (Objects.isNull(context.userId()) || !Objects.equals(context.tenantId(), metadata.tenantId())) {
                     throw denied();
                 }
             }
             case PRIVATE -> {
-                boolean self = context.userId() != null && context.userId().equals(metadata.uploaderId());
+                boolean self = Objects.nonNull(context.userId()) && context.userId().equals(metadata.uploaderId());
                 if (!self && !hasGrant(metadata, context, grants, FileGrant.ACTION_READ)) {
                     throw denied();
                 }
@@ -49,7 +50,7 @@ final class FileAccessGuard {
         if (isAdmin(context)) {
             return;
         }
-        boolean self = context.userId() != null && context.userId().equals(metadata.uploaderId());
+        boolean self = Objects.nonNull(context.userId()) && context.userId().equals(metadata.uploaderId());
         if (self || hasGrant(metadata, context, grants, FileGrant.ACTION_DELETE)) {
             return;
         }
@@ -73,12 +74,12 @@ final class FileAccessGuard {
      */
     private static boolean hasGrant(FileMetadata metadata, FileAccessContext context,
                                     FileGrantStore grants, String action) {
-        if (grants == null) {
+        if (Objects.isNull(grants)) {
             return false;
         }
         Long tenantId = metadata.tenantId();
         String fileId = metadata.fileId();
-        if (context.userId() != null && grants.hasAction(
+        if (Objects.nonNull(context.userId()) && grants.hasAction(
                 tenantId, fileId, FileGrant.SUBJECT_USER, String.valueOf(context.userId()), action)) {
             return true;
         }

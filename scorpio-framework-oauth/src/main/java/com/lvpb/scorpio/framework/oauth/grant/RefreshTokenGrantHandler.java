@@ -20,6 +20,16 @@ import java.util.Objects;
  */
 public class RefreshTokenGrantHandler extends RefreshTokenGrantTypeHandler {
 
+    /**
+     * 用授权码或刷新流程换访问令牌。
+     *
+     * {@inheritDoc}
+     *
+     * @param request 请求
+     * @param clientId 客户端标识
+     * @param scopes 范围
+     * @return 结果
+     */
     @Override
     public AccessTokenModel getAccessToken(SaRequest request, String clientId, List<String> scopes) {
         String refreshToken = request.getParamNotNull(SaOAuth2Consts.Param.refresh_token);

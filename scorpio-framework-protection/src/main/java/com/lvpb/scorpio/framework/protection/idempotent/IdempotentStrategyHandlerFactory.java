@@ -9,20 +9,22 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
- * 幂等策略 Handler 工厂（25 号 Q3——单例 Map + fail-fast 穷举校验）
+ * 幂等策略 Handler 工厂（单例 Map + fail-fast 穷举校验）
  *
- * <p><b>fail-fast 纪律</b>（修 forge 坑：handler 缺失 warn 后放行）：构建期
+ * <p><b>fail-fast 纪律</b>：构建期
  * 按策略枚举穷举——任一策略无 Handler 即启动失败（防护静默失效零容忍）。</p>
  *
- * <p>Handler <b>无状态单例</b>（注解参数随调用走——SPI 重构裁决）；TOKEN_REQUIRED
+ * <p>Handler <b>无状态单例</b>（注解参数随调用走）；TOKEN_REQUIRED
  * 委托 RETURN_CACHE 的装饰器组合在此组装。</p>
  *
  * <p>规范化 mapper 与 {@code ProtectionKeyResolver} 同配置双排序特性
  * （独立构建——评审 P2 的 NoUnique 风险规避）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class IdempotentStrategyHandlerFactory {
 
@@ -51,9 +53,9 @@ public class IdempotentStrategyHandlerFactory {
         assembled.put(IdempotentStrategy.RETURN_CACHE, returnCache);
         assembled.put(IdempotentStrategy.TOKEN_REQUIRED, new TokenRequiredStrategyHandler(
                 tokenService, returnCache));
-        // fail-fast 穷举：任一策略无 Handler 即启动失败（零静默放行——修 forge 坑）
+        // fail-fast 穷举：任一策略无 Handler 即启动失败（零静默放行）
         for (IdempotentStrategy strategy : IdempotentStrategy.values()) {
-            if (assembled.get(strategy) == null) {
+            if (Objects.isNull(assembled.get(strategy))) {
                 throw new IllegalStateException("幂等策略 " + strategy + " 无对应 Handler——装配缺失");
             }
         }
@@ -68,7 +70,7 @@ public class IdempotentStrategyHandlerFactory {
      */
     public IdempotentStrategyHandler handler(IdempotentStrategy strategy) {
         IdempotentStrategyHandler handler = handlers.get(strategy);
-        if (handler == null) {
+        if (Objects.isNull(handler)) {
             // 理论不可达（穷举已校验）——防御性 fail-fast 不放行
             throw new IllegalStateException("幂等策略 " + strategy + " 无对应 Handler");
         }

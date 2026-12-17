@@ -10,12 +10,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * protection 模块配置面（25 号规格——全键有消费点纪律）
+ * 防护模块配置。
  *
- * <p>配置极简：防护策略在注解里显式声明（Q8 单源同族）；配置面只管
+ * <p>配置极简：防护策略在注解里显式声明；配置面只管
  * 实例级参数与签名域。评审 P2 增补：Token 端点路径可配（防业务路由冲突）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Data
 @ConfigurationProperties(prefix = "scorpio.protection")
@@ -37,7 +38,7 @@ public class ScorpioProtectionProperties {
     private Sign sign = new Sign();
 
     /**
-     * 熔断域（29 号 outbound Q9——25 号五能力熔断位补课）
+     * 熔断域
      */
     private CircuitBreaker circuitBreaker = new CircuitBreaker();
 
@@ -45,6 +46,7 @@ public class ScorpioProtectionProperties {
      * 幂等域配置段。
      *
      * @author lvpb
+     * @since 2026-11-27
      */
     @Data
     public static class Idempotent {
@@ -63,6 +65,7 @@ public class ScorpioProtectionProperties {
          * Token 子配置。
          *
          * @author lvpb
+         * @since 2026-11-27
          */
         @Data
         public static class Token {
@@ -83,13 +86,14 @@ public class ScorpioProtectionProperties {
      * 签名验签域配置段。
      *
      * @author lvpb
+     * @since 2026-11-27
      */
     @Data
     public static class Sign {
 
         /**
          * 受签路径（per-path 签名域——默认空=不启用，opt-in；
-         * /sso/*、/oauth2/* 协议端点天然不在域内——22 号红线免疫）
+         * 协议端点不在默认范围内。
          */
         private List<String> paths = new ArrayList<>();
 
@@ -112,6 +116,7 @@ public class ScorpioProtectionProperties {
          * 应用凭据（配置面形态——activeKey/previousKey 双密钥轮换窗 + 身份链绑定）。
          *
          * @author lvpb
+         * @since 2026-11-27
          */
         @Data
         public static class AppCredential {
@@ -137,7 +142,7 @@ public class ScorpioProtectionProperties {
             private Long serviceUserId;
 
             /**
-             * 调用方配额 QPS（28 号 open Q5——null=不限；0=显式熔断）
+             * 调用方配额 QPS（null=不限，0=显式熔断）
              */
             private Integer rateLimitQps;
         }

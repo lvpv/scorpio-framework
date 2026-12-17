@@ -14,6 +14,7 @@ import com.lvpb.scorpio.framework.tenant.spi.TenantProvider;
 import com.lvpb.scorpio.framework.tenant.executor.TenantExecutor;
 import com.lvpb.scorpio.framework.tenant.web.IgnoreTenantAspect;
 import com.lvpb.scorpio.framework.tenant.web.TenantDatabaseRoutingFilter;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -31,6 +32,7 @@ import org.springframework.context.annotation.Configuration;
  * 多租户隔离与解析自动装配。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 @AutoConfiguration
@@ -68,9 +70,9 @@ public class ScorpioTenantAutoConfiguration implements SmartInitializingSingleto
     }
 
     /**
-     * 租户行级处理器（双严格度唯一裁决点）。
+     * 租户行级处理器。
      *
-     * <p>policy 接线（26 号 Q-C）：decider Provider 可空——policy 缺席时判
+     * <p>policy 接线：decider Provider 可空——policy 缺席时判
      * null 走原租户语义（policy 是增强非前置）。</p>
      *
      * @param scanner              租户表扫描器
@@ -86,8 +88,7 @@ public class ScorpioTenantAutoConfiguration implements SmartInitializingSingleto
     }
 
     /**
-     * MP 租户拦截器（批次 4：mybatis 编排 Bean 以收集模式插入预留位①——
-     * 行级无条件装配，Q-T05② 修正：一库多租户防串域）。
+     * MyBatis 租户行拦截器。一库多租户时给 SQL 追加租户条件。
      *
      * @param handler 行级处理器
      * @return 拦截器
@@ -114,10 +115,7 @@ public class ScorpioTenantAutoConfiguration implements SmartInitializingSingleto
 
     /**
      * 租户开通门面（机制编排+事件发布；业务一行调用）。
-     * <p>@ConditionalOnClass(name) 字符串探测（optional 依赖红线：方法签名泛型
-     * 引用 datasource 类——缺类场景解析签名即 TypeNotPresentException 炸启动，
-     * 2026-10-31 example-tenant 实测回填）——仅引 tenant 不引 datasource 的
-     * FIELD-only 项目不装本 Bean（Provision 职责含租户库开通/迁移）。</p>
+     * <p>用类名字符串判断 datasource 是否在 classpath。只引入 tenant、不引入 datasource 时不注册本 Bean，避免启动期缺类。</p>
      *
      * @param eventPublisher          事件发布器
      * @param isolationResolver       模式判定器
@@ -140,11 +138,7 @@ public class ScorpioTenantAutoConfiguration implements SmartInitializingSingleto
     }
 
     /**
-     * 越租户切面（core Scope 语法糖）。@ConditionalOnClass(name) 字符串探测
-     * （optional 依赖红线：切面类引用 AspectJ——无 AOP 环境（未引 spring-boot-
-     * starter-aop）时类反射即 NoClassDefFoundError 炸启动，2026-10-31
-     * example-tenant 实测回填）——切面退场后 @IgnoreTenant 注解为无害标记
-     * （需 AOP 的项目自引 aop starter）。
+     * 越租户切面。classpath 没有 AspectJ 时不注册；此时 {@code @IgnoreTenant} 不生效。
      *
      * @return 切面
      */
@@ -212,7 +206,7 @@ public class ScorpioTenantAutoConfiguration implements SmartInitializingSingleto
         }
     }
 
-    // ==================== DATABASE 库级路由（41 号遗留③补齐——16 号 Q-T05） ====================
+    // ==================== DATABASE 库级路由 ====================
 
     /**
      * 租户执行模板（编程式双轨——后台任务/定时作业/消息消费场景的
@@ -250,11 +244,23 @@ public class ScorpioTenantAutoConfiguration implements SmartInitializingSingleto
          */
         private static final TenantDatabaseRoutingFilter.DatasourceKeyRouter DYNAMIC_DS_ROUTER =
                 new TenantDatabaseRoutingFilter.DatasourceKeyRouter() {
+                    /**
+                     * 压入数据源标识。
+                     *
+                     * {@inheritDoc}
+                     *
+                     * @param dsKey 数据源键
+                     */
                     @Override
                     public void push(String dsKey) {
                         com.baomidou.dynamic.datasource.toolkit.DynamicDataSourceContextHolder.push(dsKey);
                     }
 
+                    /**
+                     * 弹出数据源标识。
+                     *
+                     * {@inheritDoc}
+                     */
                     @Override
                     public void poll() {
                         com.baomidou.dynamic.datasource.toolkit.DynamicDataSourceContextHolder.poll();
@@ -316,9 +322,7 @@ public class ScorpioTenantAutoConfiguration implements SmartInitializingSingleto
     @Override
     public void afterSingletonsInstantiated() {
         if (properties.getIsolationMode() == TenantIsolationMode.DATABASE) {
-            // datasource 模块类存在性探测（optional 依赖——字符串类名反射探测，
-            // 不得编译期 .class 引用：缺类场景直接 TypeNotPresentException 炸启动；
-            // 2026-10-31 example-tenant 实测 bug 回填——仅引 tenant 不引 datasource）
+            // 用类名探测 datasource，避免未引入该模块时在编译期或启动期引用其类型。
             Class<?> managerClass;
             try {
                 managerClass = Class.forName(
@@ -335,6 +339,6 @@ public class ScorpioTenantAutoConfiguration implements SmartInitializingSingleto
         }
         log.info("[scorpio] tenant 已装配（隔离模式 {} | multi-tenant {} | 实体四层 | 继承判定 | 双严格度 | Provision 门面 | policy 接线 {}）",
                 properties.getIsolationMode(), properties.isMultiTenant(),
-                applicationContext.getBeanProvider(PolicyTenantDecider.class).getIfAvailable() != null);
+                Objects.nonNull(applicationContext.getBeanProvider(PolicyTenantDecider.class).getIfAvailable()));
     }
 }

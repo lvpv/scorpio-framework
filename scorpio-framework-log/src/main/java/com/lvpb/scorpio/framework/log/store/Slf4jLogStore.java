@@ -20,11 +20,21 @@ public class Slf4jLogStore implements LogStore {
 
     private static final Logger log = LoggerFactory.getLogger("scorpio.audit");
 
+    /**
+     * 保存操作。
+     *
+     * @param entry 条目
+     */
     @Override
     public void saveOperation(OperationLogEntry entry) {
         log.info("operation {}", entry);
     }
 
+    /**
+     * 保存批量。
+     *
+     * @param entries 条目
+     */
     @Override
     public void saveBatch(List<OperationLogEntry> entries) {
         for (OperationLogEntry entry : entries) {
@@ -32,11 +42,21 @@ public class Slf4jLogStore implements LogStore {
         }
     }
 
+    /**
+     * 保存登录。
+     *
+     * @param entry 条目
+     */
     @Override
     public void saveLogin(LoginLogEntry entry) {
         log.info("login {}", entry);
     }
 
+    /**
+     * 保存安全。
+     *
+     * @param entry 条目
+     */
     @Override
     public void saveSecurity(SecurityLogEntry entry) {
         log.warn("security {}", entry);

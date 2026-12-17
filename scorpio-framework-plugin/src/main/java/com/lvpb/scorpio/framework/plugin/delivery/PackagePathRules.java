@@ -4,13 +4,18 @@ import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.plugin.exception.PluginReason;
 
 import java.util.Locale;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
  * ZIP 条目路径。按 {@code /} 分段拒绝 {@code .}、{@code ..}、反斜杠、NUL、绝对路径、保留设备名和过深层级。
+ *
+ * @author lvpb
+ * @since 2026-12-15
  */
 public final class PackagePathRules {
 
+    /** 固定取值 32。 */
     public static final int MAX_DEPTH = 32;
 
     private static final Pattern RESERVED = Pattern.compile("CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]");
@@ -22,7 +27,7 @@ public final class PackagePathRules {
      * @param name ZIP 条目名
      */
     public static void validate(String name) {
-        if (name == null || name.isEmpty()) {
+        if (Objects.isNull(name) || name.isEmpty()) {
             throw invalid("空路径条目");
         }
         if (name.indexOf('\0') >= 0) {

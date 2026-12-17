@@ -1,12 +1,12 @@
 package com.lvpb.scorpio.framework.excel.spi;
 
 /**
- * 导出行接收器（32 号 Q3——数据源流式逐行写的通道）。
+ * 导出行接收器（数据源流式逐行写的通道）。
  *
- * <p>数据源内部迭代分页拉取，每行一调——<b>绝不返回 List</b>（修 forge 问题 7
- * 全量加载）。写出行数经 {@link #written()} 上报（进度锚）。</p>
+ * <p>数据源内部迭代分页拉取，每行一调——<b>绝不返回 List</b>（全量加载）。写出行数经 {@link #written()} 上报（进度锚）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface ExcelRowSink {
 

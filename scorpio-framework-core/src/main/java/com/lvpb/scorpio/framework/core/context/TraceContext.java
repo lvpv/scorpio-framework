@@ -6,19 +6,15 @@ import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 链路追踪上下文（TraceId ThreadLocal）
+ * 链路 traceId（ThreadLocal）。标识只有 traceId。
  *
- * <p>traceId 单一概念（废 requestId 双概念）。生成规则（Q-F1-01）：</p>
- * <ul>
- *   <li>Web：web 模块 TraceFilter 入口生成（或透传 X-Request-Id），写 MDC + 响应头</li>
- *   <li>非 Web：谁开执行边界谁签发（job/mq/异步入口），Snapshot 透传</li>
- *   <li>缺失：允许 null，<b>本类不自动编造</b></li>
- * </ul>
+ * <p>Web 由 TraceFilter 生成，或透传 {@code X-Request-Id}。非 Web 由 job、mq、异步入口签发。
+ * 未签发时为 null，本类不自动生成。写入方法标 {@link FrameworkInternal}，业务代码不要写。</p>
  *
- * <p>写 API 标注 {@link FrameworkInternal}，仅 web 的 TraceFilter、job 执行器、
- * mq 消费者等框架模块（ArchUnit 白名单）可调用；业务代码禁止写入。</p>
+ * <p>ThreadLocal 读写是每请求热路径，判空保留 {@code == null}，避免包装调用。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class TraceContext {

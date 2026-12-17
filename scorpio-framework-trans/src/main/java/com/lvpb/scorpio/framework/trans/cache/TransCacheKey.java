@@ -1,6 +1,7 @@
 package com.lvpb.scorpio.framework.trans.cache;
 
 import com.lvpb.scorpio.framework.trans.constant.TransConstants;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -11,6 +12,7 @@ import org.jspecify.annotations.Nullable;
  * @param type        字典类型；展示名场景为空串
  * @param value       待翻译值
  * @author lvpb
+ * @since 2026-12-02
  */
 public record TransCacheKey(
         @Nullable Long tenantId,
@@ -48,7 +50,7 @@ public record TransCacheKey(
      * @return 租户段
      */
     public static String tenantSegment(@Nullable Long tenantId) {
-        if (tenantId == null) {
+        if (Objects.isNull(tenantId)) {
             return TransConstants.TENANT_GLOBAL;
         }
         return TransConstants.TENANT_KEY_PREFIX + tenantId;

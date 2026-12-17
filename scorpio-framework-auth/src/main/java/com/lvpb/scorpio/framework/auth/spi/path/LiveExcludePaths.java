@@ -3,11 +3,13 @@ package com.lvpb.scorpio.framework.auth.spi.path;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.server.PathContainer;
+import org.springframework.util.StringUtils;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -18,6 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * {@code method} 为 {@code *} 时该模式的全部方法免登录。</p>
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 public final class LiveExcludePaths {
 
@@ -34,10 +37,10 @@ public final class LiveExcludePaths {
      * @param pattern Spring / PathPattern 路径
      */
     public static void add(@Nullable String method, @Nullable String pattern) {
-        if ((pattern == null || pattern.isBlank()) || pattern.contains("/**")) {
+        if ((!StringUtils.hasText(pattern)) || pattern.contains("/**")) {
             return;
         }
-        String httpMethod = (method == null || method.isBlank() ? "*" : method).trim().toUpperCase(Locale.ROOT);
+        String httpMethod = (!StringUtils.hasText(method) ? "*" : method).trim().toUpperCase(Locale.ROOT);
         PathPattern compiled;
         try {
             compiled = PARSER.parse(pattern);
@@ -67,10 +70,10 @@ public final class LiveExcludePaths {
      * @return true 免登录校验
      */
     public static boolean matches(@Nullable String method, @Nullable String path) {
-        if ((path == null || path.isBlank()) || RULES.isEmpty()) {
+        if ((!StringUtils.hasText(path)) || RULES.isEmpty()) {
             return false;
         }
-        String httpMethod = (method == null || method.isBlank() ? "" : method).trim().toUpperCase(Locale.ROOT);
+        String httpMethod = (!StringUtils.hasText(method) ? "" : method).trim().toUpperCase(Locale.ROOT);
         PathContainer container;
         try {
             container = PathContainer.parsePath(normalize(path));
@@ -97,10 +100,10 @@ public final class LiveExcludePaths {
     public static String servletPath(HttpServletRequest request) {
         String uri = request.getRequestURI();
         String contextPath = request.getContextPath();
-        if ((contextPath != null && !contextPath.isBlank()) && uri != null && uri.startsWith(contextPath)) {
+        if ((StringUtils.hasText(contextPath)) && Objects.nonNull(uri) && uri.startsWith(contextPath)) {
             uri = uri.substring(contextPath.length());
         }
-        return normalize(uri == null ? "/" : uri);
+        return normalize(Objects.isNull(uri) ? "/" : uri);
     }
 
     static void clear() {
@@ -117,13 +120,21 @@ public final class LiveExcludePaths {
         if (semi >= 0) {
             value = value.substring(0, semi);
         }
-        if ((value == null || value.isEmpty())) {
+        if ((Objects.isNull(value) || value.isEmpty())) {
             return "/";
         }
         return value.startsWith("/") ? value : "/" + value;
     }
 
     private record Rule(String method, String expression, PathPattern compiled) {
+        /**
+         * 比较两者是否相等。
+         *
+         * {@inheritDoc}
+         *
+         * @param other 另一方
+         * @return 是否成立
+         */
         @Override
         public boolean equals(Object other) {
             if (this == other) {
@@ -135,6 +146,13 @@ public final class LiveExcludePaths {
             return method.equals(rule.method) && expression.equals(rule.expression);
         }
 
+        /**
+         * 返回哈希值。
+         *
+         * {@inheritDoc}
+         *
+         * @return 数值
+         */
         @Override
         public int hashCode() {
             return 31 * method.hashCode() + expression.hashCode();

@@ -24,29 +24,17 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 落库字段加密拦截器（23 号 Q3 裁决 A——旧平台姿势采纳 + forge 坑规避）
+ * 按 {@link EncryptedField} 在写库前加密、读库后解密。
  *
- * <p><b>写路径</b>（ParameterHandler.setParameters）：参数对象图内加密字段
- * 临时替换为密文 → 委托原 handler → <b>finally 还原明文</b>——业务对象全程
- * 持有明文（免旧平台"保存后实体变密文"的认知陷阱）。对象图遍历：实体直引 /
- * Map 参数（MP 的 et/ew 包装）/ Collection 参数（批量），深度护栏防环。</p>
+ * <p>写路径临时把字段换成密文，{@code setParameters} 结束后还原明文，业务对象不残留密文。
+ * 读路径只处理实体行，不处理 Map。没有 {@link TextEncryptor} 时原样放行；
+ * 已声明加密字段却没有实现时，由自动装配拒绝启动。</p>
  *
- * <p><b>读路径</b>（ResultSetHandler.handleResultSets）：结果实体加密字段逐个
- * 解密（FPC1 → 明文；非 FPC1 拒读——语义在
- * TextEncryptor 实现侧，本拦截器只做字段路由）。Map 结果不参与（无属性可映射）。</p>
- *
- * <p><b>装配语义</b>：encryptor 可空——容器无 core.TextEncryptor 时透传零干预
- * （此时注册表必为空，否则启动期 S-Fail 拒绝——见 mybatis 装配类断言）。
- * 互不相识纪律：本类只 import core 契约与 MyBatis API。</p>
- *
- * <p><b>已知边界</b>（注解 Javadoc 同述）：Wrapper set/eq 值不加密、加密列
- * 不可等值查询、结果 Map 不解密。</p>
- *
- * <p><b>遍历去重</b>（F32）：MyBatis 对带 @Param 的单参方法（MP updateById
- * 等）构造 ParamMap 以 et/param1 双键别名引用同一实体——对象图按身份判等
- * 去重，同对象只加密/解密一次，杜绝"密文的密文"落库。</p>
+ * <p>同一对象在一次参数图里只处理一次。MyBatis 可能用多个键指向同一实体，重复加密会把密文再加密。
+ * Wrapper 条件值不加密，加密列不能做等值查询。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Intercepts({
         @Signature(type = ParameterHandler.class, method = "setParameters", args = {PreparedStatement.class}),
@@ -59,10 +47,10 @@ public class FieldCryptoInterceptor implements Interceptor {
      */
     private static final int MAX_GRAPH_DEPTH = 5;
 
-    /**
-     * 加密字段注册表（快速路径判空 + 字段路由）
-     */
+    /** 加密字段注册表 */
     private final EncryptedFieldRegistry registry;
+
+    /** 加密器；没有实现时写读都原样放行 */
     private final @Nullable TextEncryptor encryptor;
 
     /**
@@ -113,13 +101,11 @@ public class FieldCryptoInterceptor implements Interceptor {
      */
     private Object interceptWrite(Invocation invocation, ParameterHandler handler) throws Throwable {
         Object parameter = handler.getParameterObject();
-        if (encryptor == null || parameter == null) {
+        if (Objects.isNull(encryptor) || Objects.isNull(parameter)) {
             return invocation.proceed();
         }
         List<FieldRestore> restores = new ArrayList<>();
-        // F32：对象图按身份去重——MyBatis 对带 @Param 的单参方法构造 ParamMap
-        // {et: entity, param1: entity} 双键别名引用同一实体（updateById 真实形态）；
-        // 不去重则第二遍遍历读到第一遍刚写入的密文再加密——密文的密文落库（读侧只解一层出脏数据）。
+        // 按对象身份去重。MyBatis 可能用多个键指向同一实体，重复加密会把密文再加密。
         Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         try {
             collectEncryptions(parameter, MAX_GRAPH_DEPTH, restores, visited);
@@ -139,10 +125,10 @@ public class FieldCryptoInterceptor implements Interceptor {
      */
     private Object interceptRead(Invocation invocation) throws Throwable {
         Object result = invocation.proceed();
-        if (encryptor == null || !(result instanceof List<?> rows)) {
+        if (Objects.isNull(encryptor) || !(result instanceof List<?> rows)) {
             return result;
         }
-        // F32 对称防御：同对象重复入列只解密一次（二次解密会把明文喂给解密器——FPC1 头校验失败）
+        // 同一对象只解密一次。再解一次会把明文交给解密器。
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Object row : rows) {
             if (seen.add(row)) {
@@ -155,11 +141,7 @@ public class FieldCryptoInterceptor implements Interceptor {
     /**
      * 参数对象图遍历加密（实体/Map/Collection，深度护栏防环）。
      *
-     * <p><b>身份去重</b>（F32）：同一对象（Map/Collection/实体）在一次遍历中
-     * 只处理一次——按 {@code ==} 判等（实体 equals 可能按业务键）。覆盖：
-     * ParamMap 键别名（et/param1 同实体）、Collection 重复元素、嵌套容器
-     * 交叉引用。去重必须在"写字段"之前生效，否则第二遍读到的是第一遍刚写入
-     * 的密文。</p>
+     * <p>同一对象只处理一次，按引用判等。必须在写字段之前记入已访问集合，否则第二遍读到的是刚写入的密文。</p>
      *
      * @param target 当前对象
      * @param depth 剩余深度
@@ -167,7 +149,7 @@ public class FieldCryptoInterceptor implements Interceptor {
      * @param visited 已访问对象集（身份判等）
      */
     private void collectEncryptions(Object target, int depth, List<FieldRestore> restores, Set<Object> visited) {
-        if (target == null || depth <= 0) {
+        if (Objects.isNull(target) || depth <= 0) {
             return;
         }
         if (!visited.add(target)) {
@@ -199,7 +181,7 @@ public class FieldCryptoInterceptor implements Interceptor {
      * @param row 结果对象
      */
     private void decryptRow(Object row) {
-        if (row == null || row instanceof Map || row instanceof Collection) {
+        if (Objects.isNull(row) || row instanceof Map || row instanceof Collection) {
             return;
         }
         for (EncryptedFieldMeta meta : registry.fieldsOf(row.getClass())) {
@@ -211,11 +193,11 @@ public class FieldCryptoInterceptor implements Interceptor {
     }
 
     /**
-     * 加密器非空断言（启动 S-Fail 保证在场——理论不可达的防御性 fail-closed）。
+     * 取加密器。启动检查保证有加密字段时实现存在；这里只防绕过。
      * @return 加密器
      */
     private TextEncryptor requireEncryptor() {
-        // 启动断言保证"有加密字段必有实现"——此处理论不可达，防御性 fail-closed
+        // 没有实现时失败，避免明文落库。
         return Objects.requireNonNull(encryptor, "TextEncryptor 缺失而加密字段在场——启动断言被绕过");
     }
 

@@ -13,19 +13,20 @@ import com.lvpb.scorpio.framework.crypto.spi.KeySource;
 import com.lvpb.scorpio.framework.crypto.spi.KeySource.ResolvedKey;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 租户密钥源（内置链位 200——23 号 Q1 租户级裁决）
+ * 租户密钥源（内置链位 200）
  *
  * <p><b>解析路径</b>：租户上下文 → {@code CryptoKeyProvider} SPI → 信封解包。
  * 三处"未命中"均返回 null 落链下源（全局兜底），属正常业务态：</p>
  * <ul>
- *   <li>无租户上下文（单租户部署/内部任务）</li>
- *   <li>业务未注册 Provider（租户隔离特性未启用）</li>
- *   <li>租户未配置独立密钥（材料返回 null）</li>
- * </ul>
+ * <li>无租户上下文（单租户部署/内部任务）</li>
+ * <li>业务未注册 Provider（租户隔离特性未启用）</li>
+ * <li>租户未配置独立密钥（材料返回 null）</li>
  *
+ * </ul>
  * <p><b>fail-fast 红线</b>：Provider 在场 + 租户有材料 + 主密钥未配置/解包失败
  * ——非"未命中"而是配置缺陷，直接抛错拒绝（加密体系不静默降级）。</p>
  *
@@ -34,6 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 轮换即换串天然失效，容量=租户数×密钥版本数（有界）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class TenantKeySource implements KeySource {
 
@@ -63,14 +65,19 @@ public class TenantKeySource implements KeySource {
         this.envelope = envelope;
     }
 
+    /**
+     * 按当前租户解析密钥。没有租户、没有 Provider 或没有材料时返回 null。
+     *
+     * @return 租户密钥；未命中为 null
+     */
     @Override
     public @Nullable ResolvedKey resolve() {
         Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null || provider == null) {
+        if (Objects.isNull(tenantId) || Objects.isNull(provider)) {
             return null;
         }
         CryptoKeyMaterial material = provider.findByTenant(tenantId);
-        if (material == null) {
+        if (Objects.isNull(material)) {
             return null;
         }
         String plainKey = unsealedCache.computeIfAbsent(material.encryptedKey(), envelope::unseal);

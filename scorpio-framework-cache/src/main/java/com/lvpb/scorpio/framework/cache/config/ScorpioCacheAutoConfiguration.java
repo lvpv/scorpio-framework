@@ -26,13 +26,16 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.util.StringUtils;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+import java.util.Objects;
 
 /**
  * 缓存（受管注解 + 编程门面 + Redisson/本地）自动装配。
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 @AutoConfiguration
@@ -63,17 +66,17 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
     }
 
     /**
-     * 应用编码解析（配置 > spring.application.name > "scorpio"——Q6 第二段）。
+     * 应用编码解析（配置 > spring.application.name > "scorpio"）。
      *
      * @return 应用编码
      */
     @Bean("scorpioCacheApplicationCode")
     @ConditionalOnMissingBean(name = "scorpioCacheApplicationCode")
     public String applicationCode() {
-        if ((properties.getApplicationCode() != null && !properties.getApplicationCode().isBlank())) {
+        if (StringUtils.hasText(properties.getApplicationCode())) {
             return properties.getApplicationCode();
         }
-        return (springApplicationName != null && !springApplicationName.isBlank()) ? springApplicationName : "scorpio";
+        return StringUtils.hasText(springApplicationName) ? springApplicationName : "scorpio";
     }
 
     /**
@@ -89,7 +92,7 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
     }
 
     /**
-     * 身份 SPI 默认实现（core 上下文直读——Q4；业务可 Bean 覆盖换源）。
+     * 身份 SPI 默认实现（core 上下文直读，业务可 Bean 覆盖换源）。
      *
      * @return 身份提供者
      */
@@ -100,7 +103,7 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
     }
 
     /**
-     * key 解析器（四段混合结构——Q6）。
+     * key 解析器（四段混合结构）。
      *
      * @return 解析器
      */
@@ -145,6 +148,7 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
      * @param identity     身份 SPI
      * @param keyResolver  key 解析器
      * @param singleFlight 单飞器
+     * @param definitionResolver 注解缓存定义合成
      * @param appCode      应用编码（锁键结构前缀同源）
      * @return 切面
      */
@@ -158,7 +162,7 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
     }
 
     /**
-     * 缓存定义合成器（切面运行期与启动 Registrar 预注册共用——批 8 评审抽离）。
+     * 缓存定义合成器（切面运行期与启动 Registrar 预注册共用）。
      *
      * @return 合成器
      */
@@ -197,7 +201,7 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
         RedissonClient redisson = applicationContext.getBeanProvider(RedissonClient.class).getIfAvailable();
         CacheRegistry registry = applicationContext.getBean(CacheRegistry.class);
         int preRegistered = preRegisterDefinitions();
-        if (redisson == null) {
+        if (Objects.isNull(redisson)) {
             log.warn("[scorpio][cache] RedissonClient 缺席——REDIS/MULTI 按 fail-open 穿透，"
                     + "多实例本地缓存可能不一致；需要 Redis 时请引入 redisson 并配置 spring.data.redis");
         }
@@ -208,12 +212,11 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
     }
 
     /**
-     * 启动期全量预注册（批 8 评审补齐——批 5 规格承诺兑现）。
+     * 启动期全量预注册。
      *
      * <p>遍历全部 bean 定义类型，对声明了类级 @ScorpioCacheConfig 的类扫描其 public
      * 方法上的三注解，按定义合成器预注册（valueType=方法返回泛型——启动即可见）；
-     * 合成失败（拼错 cacheName/无类声明）启动期 fail-fast（修 forge 拼错静默坑的
-     * 最终防线）。切面运行期幂等注册为兜底（双重保险）。</p>
+     * 合成失败（拼错 cacheName/无类声明）启动期 fail-fast。切面运行期幂等注册为兜底（双重保险）。</p>
      *
      * @return 预注册成功数
      */
@@ -223,14 +226,14 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
         int count = 0;
         for (String beanName : applicationContext.getBeanDefinitionNames()) {
             Class<?> type = safeBeanType(beanName);
-            if (type == null || resolver.classConfigs(type).isEmpty()) {
+            if (Objects.isNull(type) || resolver.classConfigs(type).isEmpty()) {
                 continue;
             }
             for (java.lang.reflect.Method method : type.getMethods()) {
                 try {
                     var annotations = resolver.methodAnnotations(method);
-                    if (annotations.cacheable() == null
-                            && annotations.put() == null
+                    if (Objects.isNull(annotations.cacheable())
+                            && Objects.isNull(annotations.put())
                             && annotations.evicts().isEmpty()) {
                         continue;
                     }
@@ -257,12 +260,12 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
                                           java.lang.reflect.Method method, Class<?> type,
                                           CacheDefinitionResolver.MethodAnnotations annotations) {
         int count = 0;
-        if (annotations.cacheable() != null) {
+        if (Objects.nonNull(annotations.cacheable())) {
             registry.register(resolver.resolve(method, type, annotations.cacheable().cacheName(),
                     annotations.cacheable().scope(), annotations.cacheable().sync()));
             count++;
         }
-        if (annotations.put() != null) {
+        if (Objects.nonNull(annotations.put())) {
             registry.register(resolver.resolve(method, type, annotations.put().cacheName(), null, null));
             count++;
         }
@@ -274,11 +277,11 @@ public class ScorpioCacheAutoConfiguration implements SmartInitializingSingleton
     }
 
     private String describeTopology(@Nullable RedissonClient redisson) {
-        if (redisson == null) {
+        if (Objects.isNull(redisson)) {
             return "缺席（LOCAL 模式可用，REDIS/MULTI 将按 fail-open 穿透，KV 直通明确拒绝）";
         }
         org.redisson.config.Config config = redisson.getConfig();
-        // 模式探测用 Config 公开三布尔（地址详情 getter 为 protected——批 5 增强项）
+        // 模式探测用 Config 公开三布尔（地址详情 getter 为 protected）
         if (config.isSingleConfig()) {
             return "SINGLE（单机）";
         }

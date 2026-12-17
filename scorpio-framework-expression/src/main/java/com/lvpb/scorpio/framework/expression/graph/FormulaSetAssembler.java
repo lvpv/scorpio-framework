@@ -17,10 +17,11 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * 公式集组装器（35 号 Q8——版本化组装：环检测+深度校验+批量编译）。
+ * 公式集组装器（版本化组装：环检测+深度校验+批量编译）。
  *
  * <p><b>组装四步</b>：①逐条编译+校验（白名单三重校验+LRU 预热）
  * → ②依赖提取（getVariableNames 权威+显式 dependsOn 合并——变量即
@@ -31,6 +32,7 @@ import java.util.Set;
  * 同输出；调用方可自行缓存组装产物，key=formVersion）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 public class FormulaSetAssembler {
@@ -115,7 +117,7 @@ public class FormulaSetAssembler {
         String cacheKey = CompileCache.keyOf(text, functionSetVersion,
                 scope.fingerprint(), configFingerprint());
         com.googlecode.aviator.Expression cached = compileCache.get(cacheKey);
-        if ((cached) != null) {
+        if (Objects.nonNull(cached)) {
             return cached;
         }
         com.googlecode.aviator.Expression expression = engine.compile(text);
@@ -173,7 +175,7 @@ public class FormulaSetAssembler {
     }
 
     /**
-     * 依赖深度校验（fail-closed——深链是模型设计问题的信号）。
+     * 依赖深度校验（依赖链最大深度。超出即失败。。
      *
      * <p>实现：按拓扑序动态规划最长链——每字段的深度=其公式依赖中最大
      * 深度+1；超 max-dependency-depth 即组装失败。</p>

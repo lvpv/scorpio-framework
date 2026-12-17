@@ -11,6 +11,7 @@ import com.lvpb.scorpio.framework.expression.exception.ExpressionReason;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -20,6 +21,9 @@ import java.util.concurrent.TimeoutException;
 
 /**
  * 沙箱 Aviator 引擎（空类白名单 + Feature 禁用 + 真超时）。
+ *
+ * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 public class SandboxedAviatorEngine {
@@ -28,6 +32,11 @@ public class SandboxedAviatorEngine {
     private final ScorpioExpressionProperties properties;
     private final ExecutorService timeoutExecutor;
 
+    /**
+     * 按配置装配禁用危险特性的 Aviator 实例，并准备超时线程。
+     *
+     * @param properties 表达式配置
+     */
     public SandboxedAviatorEngine(ScorpioExpressionProperties properties) {
         this.properties = properties;
         this.instance = AviatorEvaluator.newInstance();
@@ -49,6 +58,12 @@ public class SandboxedAviatorEngine {
                 properties.getTimeout(), properties.getMaxLoopCount(), properties.getMaxStackDepth());
     }
 
+    /**
+     * 编译表达式文本。失败时抛出机制异常。
+     *
+     * @param text 表达式
+     * @return 已编译表达式
+     */
     public Expression compile(String text) {
         try {
             return instance.compile(text, false);
@@ -58,6 +73,13 @@ public class SandboxedAviatorEngine {
         }
     }
 
+    /**
+     * 在配置的超时内执行。超时则取消任务并失败。
+     *
+     * @param expression 已编译表达式
+     * @param env 变量环境
+     * @return 执行结果
+     */
     public Object execute(Expression expression, Map<String, Object> env) {
         Future<Object> future = timeoutExecutor.submit(() -> expression.execute(env));
         try {
@@ -67,7 +89,7 @@ public class SandboxedAviatorEngine {
             throw new FrameworkException(ExpressionReason.EXPR_TIMEOUT, "表达式执行超时", e);
         } catch (Exception e) {
             future.cancel(true);
-            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            Throwable cause = Objects.nonNull(e.getCause()) ? e.getCause() : e;
             if (cause instanceof FrameworkException frameworkException) {
                 throw frameworkException;
             }
@@ -80,12 +102,12 @@ public class SandboxedAviatorEngine {
     }
 
     private static boolean isTimeout(Throwable error) {
-        for (Throwable current = error; current != null; current = current.getCause()) {
+        for (Throwable current = error; Objects.nonNull(current); current = current.getCause()) {
             if (current instanceof TimeoutException) {
                 return true;
             }
             String message = current.getMessage();
-            if (message != null) {
+            if (Objects.nonNull(message)) {
                 String lower = message.toLowerCase();
                 if (lower.contains("timeout") || message.contains("超时")) {
                     return true;
@@ -96,7 +118,9 @@ public class SandboxedAviatorEngine {
     }
 
     /**
-     * 仅装配期注册函数使用；运行期不得再 addFunction。
+     * 沙箱实例。只在装配期注册函数，运行期不得再 addFunction。
+     *
+     * @return Aviator 实例
      */
     public AviatorEvaluatorInstance instance() {
         return instance;

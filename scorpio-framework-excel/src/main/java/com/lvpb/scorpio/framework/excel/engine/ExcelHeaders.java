@@ -1,11 +1,13 @@
 package com.lvpb.scorpio.framework.excel.engine;
 
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
  * 表头名归一：去空白，并剥掉模板必填标记（末尾 {@code *} / {@code ＊}）。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 public final class ExcelHeaders {
 
@@ -19,7 +21,7 @@ public final class ExcelHeaders {
      * @return 用于和列名对齐的文本；空表头得到空串
      */
     public static String normalize(@Nullable String raw) {
-        if (raw == null) {
+        if (Objects.isNull(raw)) {
             return "";
         }
         String text = raw.trim();

@@ -3,6 +3,7 @@ package com.lvpb.scorpio.framework.tenant.context;
 import com.lvpb.scorpio.framework.core.context.TenantContext;
 import com.lvpb.scorpio.framework.core.exception.BusinessException;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
+import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
@@ -22,7 +23,7 @@ public final class TenantContexts {
      */
     public static Long requireTenantId() {
         Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
+        if (Objects.isNull(tenantId)) {
             throw new BusinessException(CoreExceptionCode.TENANT_REQUIRED);
         }
         return tenantId;

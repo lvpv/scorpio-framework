@@ -6,15 +6,15 @@ import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.tenant.spi.TenantDatasourceConfig;
 import com.lvpb.scorpio.framework.tenant.spi.TenantProvider;
 import com.lvpb.scorpio.framework.tenant.web.TenantDatabaseRoutingFilter;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 租户执行模板（16 号 Q-T05 编程式双轨的 Executor 半轨——41 号遗留③补齐）
+ * 编程式租户执行模板。后台任务、定时作业和消息消费没有 Filter 链时使用。
  *
- * <p><b>定位：</b>后台任务/定时作业/消息消费等无 Filter 链场景，业务需要
- * 以指定租户身份执行一段逻辑（库路由+行级改写双效）。模板保证三件套
- * 原子性：租户上下文写入 → 数据源 key 入栈 → finally 双清理。</p>
+ * <p>执行前写入租户上下文并压入数据源标识，{@code finally} 中成对清理。
+ * 效果是行级条件带上该租户，DATABASE 模式同时切到对应库。</p>
  *
  * <pre>{@code
  * tenantExecutor.execute(42L, () -> {
@@ -23,15 +23,12 @@ import org.jspecify.annotations.Nullable;
  * });
  * }</pre>
  *
- * <p><b>双轨分工（Q-T05 契约）：</b>Filter 自动式覆盖 Web 请求；本模板覆盖
- * 编程场景（漏标注解式已否决——漏标=租户数据落主库的事故）。注解切面式
- * 在 16 号裁决中明确否决。</p>
+ * <p>Web 请求由 Filter 处理。本模板只覆盖编程调用，避免漏标后数据落到主库。</p>
  *
- * <p><b>optional 隔离（F23 教训）：</b>datasource 模块缺席（纯 FIELD 模式）
- * 时 keyRouter 为 null——execute 退化为纯租户上下文模板（行级改写仍生效，
- * 库路由跳过）；装配层负责按类在场性选择构造形态。</p>
+ * <p>未引入 datasource 时只切换租户上下文，行级条件仍然生效，不切换库。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class TenantExecutor {
 
@@ -78,9 +75,9 @@ public class TenantExecutor {
         TenantContext.setTenantId(tenantId);
         String pushedKey = null;
         try {
-            if (keyRouter != null && tenantProvider != null) {
+            if (Objects.nonNull(keyRouter) && Objects.nonNull(tenantProvider)) {
                 TenantDatasourceConfig config = tenantProvider.findDatasourceConfig(tenantId);
-                if (config == null) {
+                if (Objects.isNull(config)) {
                     throw new FrameworkException(TenantReason.TENANT_ROUTING_FAILED);
                 }
                 keyRouter.push(config.dsKey());
@@ -88,10 +85,10 @@ public class TenantExecutor {
             }
             return action.run();
         } finally {
-            if (pushedKey != null) {
+            if (Objects.nonNull(pushedKey)) {
                 keyRouter.poll();
             }
-            if (outer == null) {
+            if (Objects.isNull(outer)) {
                 TenantContext.clear();
             } else {
                 TenantContext.setTenantId(outer);
@@ -123,7 +120,7 @@ public class TenantExecutor {
         /**
          * 业务逻辑（执行期处于租户上下文与租户库路由内）。
          *
-         * @return 返回值
+         * @return 结果
          */
         T run();
     }

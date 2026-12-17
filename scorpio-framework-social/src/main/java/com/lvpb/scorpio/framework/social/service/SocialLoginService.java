@@ -27,6 +27,7 @@ import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
+import org.springframework.util.StringUtils;
 
 /**
  * 社交登录编排：授权跳转、换码、绑定解析、纯 auth 建会话。
@@ -179,11 +180,11 @@ public class SocialLoginService {
      * @return 绑定用户
      */
     public @NonNull SocialBoundUser requireBound(@NonNull SocialPlatform platform, @NonNull String openId) {
-        if (openId == null || openId.isBlank()) {
+        if (!StringUtils.hasText(openId)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "openId 不能为空");
         }
         SocialBoundUser bound = accountStore.findBound(platform, openId.trim());
-        if (bound == null) {
+        if (Objects.isNull(bound)) {
             throw new BusinessException(CoreExceptionCode.UNAUTHORIZED, "社交账号未绑定用户");
         }
         return bound;
@@ -219,12 +220,12 @@ public class SocialLoginService {
      * @param openId   平台用户 ID
      */
     public void unbind(@NonNull Long userId, @NonNull SocialPlatform platform, @NonNull String openId) {
-        if (userId == null || openId == null || openId.isBlank()) {
+        if (Objects.isNull(userId) || !StringUtils.hasText(openId)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "userId/openId 不能为空");
         }
         String trimmed = openId.trim();
         SocialBoundUser bound = accountStore.findBound(platform, trimmed);
-        if (bound == null || !userId.equals(bound.userId())) {
+        if (Objects.isNull(bound) || !userId.equals(bound.userId())) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "未找到可解绑的社交账号");
         }
         accountStore.unbind(userId, platform, trimmed);
@@ -245,7 +246,7 @@ public class SocialLoginService {
             @Nullable String state,
             @Nullable SocialLoginOptions options) {
         SocialCallbackResult result = complete(platform, code, state);
-        if (!result.bound() || result.boundUser() == null) {
+        if (!result.bound() || Objects.isNull(result.boundUser())) {
             throw new BusinessException(CoreExceptionCode.UNAUTHORIZED, "社交账号未绑定用户");
         }
         return loginBound(result.boundUser(), options);
@@ -266,7 +267,7 @@ public class SocialLoginService {
 
     private @NonNull SessionToken loginBound(
             @NonNull SocialBoundUser bound, @Nullable SocialLoginOptions options) {
-        SocialLoginOptions opts = options == null ? SocialLoginOptions.empty() : options;
+        SocialLoginOptions opts = Objects.isNull(options) ? SocialLoginOptions.empty() : options;
         return authSession.login(new SessionLoginRequest(
                 bound.userId(),
                 opts.tenantId(),
@@ -285,13 +286,13 @@ public class SocialLoginService {
     }
 
     private void consumeState(@NonNull SocialPlatform expected, @Nullable String state) {
-        if (state == null || state.isBlank()) {
+        if (!StringUtils.hasText(state)) {
             throw new BusinessException(CoreExceptionCode.INVALID_PARAM, "缺少 state");
         }
         String key = SocialConstants.STATE_KEY_PREFIX + state.trim();
         String cached = SaManager.getSaTokenDao().get(key);
         SaManager.getSaTokenDao().delete(key);
-        if (cached == null || cached.isBlank() || !expected.code().equals(cached)) {
+        if (!StringUtils.hasText(cached) || !expected.code().equals(cached)) {
             throw new BusinessException(CoreExceptionCode.UNAUTHORIZED, "无效或过期的 state");
         }
     }
@@ -299,10 +300,10 @@ public class SocialLoginService {
     private @NonNull SocialPlatformConfig requireConfig(@NonNull SocialPlatform platform) {
         for (SocialPlatformConfigSource source : configSources) {
             SocialPlatformConfig config = source.getConfig(platform);
-            if (config != null
-                    && config.clientId() != null && !config.clientId().isBlank()
-                    && config.clientSecret() != null && !config.clientSecret().isBlank()
-                    && config.redirectUri() != null && !config.redirectUri().isBlank()) {
+            if (Objects.nonNull(config)
+                    && StringUtils.hasText(config.clientId())
+                    && StringUtils.hasText(config.clientSecret())
+                    && StringUtils.hasText(config.redirectUri())) {
                 return config;
             }
         }

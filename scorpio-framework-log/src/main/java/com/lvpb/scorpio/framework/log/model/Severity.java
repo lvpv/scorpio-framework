@@ -1,9 +1,10 @@
 package com.lvpb.scorpio.framework.log.model;
 
 /**
- * 安全日志严重级（39 号 Q6）。
+ * 安全日志严重级。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public enum Severity {
 

@@ -4,6 +4,7 @@ package com.lvpb.scorpio.framework.excel.spi;
  * 脱敏桥。实现由 crypto 在场时的装配类注册；列上有 maskType 但本桥不在时导出失败。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 public interface ExcelMasker {
 

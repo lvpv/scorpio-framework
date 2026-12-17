@@ -2,6 +2,7 @@ package com.lvpb.scorpio.framework.log.delivery;
 
 import com.lvpb.scorpio.framework.log.annotation.LogDeliveryMode;
 import java.util.Map;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -40,7 +41,7 @@ public final class LogDeliveryContract {
     @Nullable
     public static LogDelivery selectFallback(@NonNull Map<LogDeliveryMode, LogDelivery> deliveries) {
         LogDelivery async = deliveries.get(LogDeliveryMode.ASYNC);
-        if (async != null) {
+        if (Objects.nonNull(async)) {
             return async;
         }
         return deliveries.values().stream().findFirst().orElse(null);

@@ -15,6 +15,7 @@ import java.io.InputStream;
  * {@code instantUploadEnabled=false} 时跳过内容块去重（如必须独立物理对象的场景）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Builder
 public record FileUploadCommand(

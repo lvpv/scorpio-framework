@@ -6,9 +6,10 @@ import com.lvpb.scorpio.framework.crypto.enums.HashAlgorithm;
 import com.lvpb.scorpio.framework.crypto.spi.Digester;
 
 /**
- * 国密 SM3 散列器（23 号 Q1）
+ * 国密 SM3 散列器
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class Sm3Digester implements Digester {
 

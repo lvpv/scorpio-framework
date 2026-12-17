@@ -8,10 +8,15 @@ package com.lvpb.scorpio.framework.oauth.constant;
  */
 public final class OauthGrantTypes {
 
+    /** 固定取值 {@code authorization_code}。 */
     public static final String AUTHORIZATION_CODE = "authorization_code";
+    /** 固定取值 {@code implicit}。 */
     public static final String IMPLICIT = "implicit";
+    /** 固定取值 {@code password}。 */
     public static final String PASSWORD = "password";
+    /** 固定取值 {@code client_credentials}。 */
     public static final String CLIENT_CREDENTIALS = "client_credentials";
+    /** 固定取值 {@code refresh_token}。 */
     public static final String REFRESH_TOKEN = "refresh_token";
     /** 自定义：短信 */
     public static final String SMS_CODE = "sms_code";

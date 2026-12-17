@@ -10,20 +10,16 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDateTime;
 
 /**
- * 领域事件抽象基类（Q-F1-13）
+ * 领域事件基类。
  *
- * <p><b>框架自动填充</b>（构造时）：eventId(UUID)/timestamp/tenantId/userId/traceId
- * ——取自当前上下文；eventType/eventVersion 由类上的
- * {@link DomainEventType}/{@link DomainEventVersion} 注解解析填充。</p>
+ * <p>构造时填充 eventId、timestamp，以及当前租户、用户和 traceId。
+ * 类型与版本取自类上的 {@link DomainEventType}、{@link DomainEventVersion}。
+ * {@code source}、{@code aggregateId}、{@code aggregateType} 由发布方在发送前设置；core 不填写 source。</p>
  *
- * <p><b>业务携带</b>（发布前 setter 设置）：source（事件来源标识——TODO(规格对齐)：
- * 规格记"框架填 source"，但 core 层无应用身份可依（不依赖 Spring 启动环境），
- * 实现为业务/mq 发布时携带，core 不自动编造）/ aggregateId / aggregateType。</p>
- *
- * <p>投递模式（LOCAL/RELIABLE/BROADCAST/DELAYED）由调用的
- * {@link EventBus} 方法决定，不在事件上存字段。</p>
+ * <p>投递方式由调用的 {@link EventBus} 方法决定，不记在事件上。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Getter
 public abstract class DomainEvent {

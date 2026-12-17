@@ -8,6 +8,7 @@ import org.apache.fesod.sheet.ExcelWriter;
 import org.apache.fesod.sheet.FesodSheet;
 import org.apache.fesod.sheet.write.builder.ExcelWriterBuilder;
 import org.apache.fesod.sheet.write.metadata.WriteSheet;
+import org.springframework.util.StringUtils;
 
 import java.io.OutputStream;
 import java.lang.reflect.Field;
@@ -17,11 +18,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Fesod 流式写。{@link #written()} 按已接收行计数，不等到刷盘批次。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class FesodStreamWriter implements AutoCloseable {
 
@@ -43,7 +46,7 @@ public class FesodStreamWriter implements AutoCloseable {
      */
     public FesodStreamWriter(OutputStream outputStream, String sheetName,
                              List<ExcelColumnDefinition> columns, ExcelCellFormatter formatter) {
-        if ((columns == null || columns.isEmpty())) {
+        if ((Objects.isNull(columns) || columns.isEmpty())) {
             throw new FrameworkException(ExcelReason.EXCEL_COLUMNS_REQUIRED);
         }
         this.columns = List.copyOf(columns);
@@ -55,7 +58,7 @@ public class FesodStreamWriter implements AutoCloseable {
             }
         });
         this.writer = builder.build();
-        this.sheet = FesodSheet.writerSheet((sheetName == null || sheetName.isBlank() ? "Sheet1" : sheetName)).build();
+        this.sheet = FesodSheet.writerSheet((!StringUtils.hasText(sheetName) ? "Sheet1" : sheetName)).build();
     }
 
     /**
@@ -89,6 +92,9 @@ public class FesodStreamWriter implements AutoCloseable {
         writer.finish();
     }
 
+    /**
+     * 关闭并释放占用的资源。
+     */
     @Override
     public void close() {
         try {
@@ -133,13 +139,13 @@ public class FesodStreamWriter implements AutoCloseable {
     public static List<ExcelColumnDefinition> resolveColumns(Class<?> clazz) {
         List<ExcelColumnDefinition> columns = new ArrayList<>();
         Class<?> current = clazz;
-        while (current != null && current != Object.class) {
+        while (Objects.nonNull(current) && current != Object.class) {
             for (Field field : current.getDeclaredFields()) {
                 if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) {
                     continue;
                 }
                 ExcelColumn annotation = field.getAnnotation(ExcelColumn.class);
-                if (annotation == null || !annotation.export()) {
+                if (Objects.isNull(annotation) || !annotation.export()) {
                     continue;
                 }
                 boolean longText = annotation.longText()
@@ -147,10 +153,10 @@ public class FesodStreamWriter implements AutoCloseable {
                         || field.getType() == long.class
                         || field.getType() == BigInteger.class;
                 String columnType = longText ? ExcelColumnDefinition.TYPE_TEXT : resolveType(field.getType());
-                if (!longText && (annotation.dictType() != null && !annotation.dictType().isBlank())) {
+                if (!longText && (StringUtils.hasText(annotation.dictType()))) {
                     columnType = ExcelColumnDefinition.TYPE_DICT;
                 }
-                String columnName = (annotation.value() == null || annotation.value().isBlank() ? field.getName() : annotation.value());
+                String columnName = (!StringUtils.hasText(annotation.value()) ? field.getName() : annotation.value());
                 columns.add(new ExcelColumnDefinition(field.getName(), columnName, columnType,
                         annotation.width(), annotation.order(), annotation.dateFormat(),
                         blankToNull(annotation.numberFormat()), blankToNull(annotation.dictType()),
@@ -166,7 +172,7 @@ public class FesodStreamWriter implements AutoCloseable {
     }
 
     private static String blankToNull(String value) {
-        return (value == null || value.isBlank()) ? null : value;
+        return (!StringUtils.hasText(value)) ? null : value;
     }
 
     private static String resolveType(Class<?> type) {

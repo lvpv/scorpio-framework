@@ -9,7 +9,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * 操作日志可靠事件（39 号 Q4——RELIABLE 档载荷，Outbox 落库可恢复）。
+ * 操作日志可靠事件（RELIABLE 档载荷，Outbox 落库可恢复）。
  *
  * <p><b>消费者</b>：{@code LogStoreEventListener} → {@code LogStore#saveOperation}（建表归业务 Store）；
  * <b>红线</b>：Entry 的 payload 三字段（requestParams/responseResult/
@@ -19,6 +19,7 @@ import lombok.EqualsAndHashCode;
  * （未注册发布点抛码——早暴露防线）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @EqualsAndHashCode(callSuper = true)
 @Data

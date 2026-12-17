@@ -4,12 +4,13 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 存储配置 Store SPI（31 号 Q3——管理端 CRUD 数据面，框架读；B-5-3 削面：纯 SPI，实现归能力中心/业务）。
+ * 存储配置 Store SPI（管理端 CRUD 数据面，框架读；由使用方实现）。
  *
  * <p><b>写入端防线</b>（管理端 Service 责任——Store 实现兜底）：禁用/删除默认
  * 配置前必须先切换默认；secret 以 FPC1 密文存储。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface StorageConfigStore {
 
@@ -36,7 +37,7 @@ public interface StorageConfigStore {
     List<StorageConfig> listEnabled();
 
     /**
-     * 变更回调（SDK 客户端缓存失效——Q3 markChanged 链）。
+     * 变更回调（SDK 客户端缓存失效——markChanged 链）。
      */
     default void markChanged() {
     }

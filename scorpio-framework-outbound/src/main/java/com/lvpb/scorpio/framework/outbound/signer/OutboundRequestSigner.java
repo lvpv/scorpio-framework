@@ -6,9 +6,10 @@ import org.jspecify.annotations.Nullable;
 import java.util.Map;
 
 /**
- * 出站签名 SPI（29 号 Q7——supports 场景路由，只加头不碰安全链）。
+ * 出站签名 SPI（supports 场景路由，只加头不碰安全链）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface OutboundRequestSigner {
 

@@ -1,15 +1,16 @@
 package com.lvpb.scorpio.framework.id.segment;
 
+import java.util.Objects;
 
 /**
- * 单号格式化器（37 号修订版——业务单号面向人读的格式层）。
+ * 单号格式化器（业务单号面向人读的格式层）。
  *
  * <p><b>格式</b>：{@code prefix + [周期段] + 补零序号}。示例：
  * {@code SN-20261114-000123}（周期单号）、{@code PO000123}（无周期）。
- * <b>永不重用</b>：格式化层不复位序号（37 号修订版裁决——与 31 号版本
- * 历史哲学一致，审计要求编号不可复用；CosId seal 语义配合）。</p>
+ * <b>永不重用</b>：格式化层不复位序号（CosId seal 语义配合）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public final class SequenceFormatter {
 
@@ -25,7 +26,7 @@ public final class SequenceFormatter {
      * @return 单号（如 PO000123）
      */
     public static String format(String prefix, long value, int length) {
-        return (prefix == null ? "" : prefix) + pad(value, length);
+        return (Objects.isNull(prefix) ? "" : prefix) + pad(value, length);
     }
 
     /**
@@ -38,7 +39,7 @@ public final class SequenceFormatter {
      * @return 单号（如 SN-20261114-000123）
      */
     public static String formatPeriodic(String prefix, String period, long value, int length) {
-        String head = (prefix == null ? "" : prefix);
+        String head = (Objects.isNull(prefix) ? "" : prefix);
         if (head.isEmpty()) {
             return period + "-" + pad(value, length);
         }

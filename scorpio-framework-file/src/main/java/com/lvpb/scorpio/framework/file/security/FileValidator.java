@@ -7,19 +7,22 @@ import com.lvpb.scorpio.framework.file.config.ScorpioFileProperties;
 import com.lvpb.scorpio.framework.file.exception.FileReason;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.mime.MimeType;
 import org.apache.tika.mime.MimeTypeException;
 import org.apache.tika.mime.MimeTypes;
+import org.springframework.util.StringUtils;
 
 /**
- * 文件校验器（31 号 Q5 ①步——basename/扩展名/MIME/魔数/大小五防线）。
+ * 文件校验器（①步——basename/扩展名/MIME/魔数/大小五防线）。
  *
  * <p><b>魔数嗅探</b>：Apache Tika（{@link FileMagicDetector}）按内容判 MIME——
  * 修"改后缀绕过"坑；扩展名↔MIME 一致性。黑名单恒生效不可配置关闭。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class FileValidator {
 
@@ -70,7 +73,7 @@ public class FileValidator {
      * @return 剥离后的安全 basename
      */
     public String validateName(String originalName) {
-        if ((originalName == null || originalName.isBlank()) || originalName.length() > 255) {
+        if ((!StringUtils.hasText(originalName)) || originalName.length() > 255) {
             throw new FrameworkException(FileReason.FILE_NAME_INVALID);
         }
         // basename 剥离（跨平台分隔符——../、/、\ 全处理；勿用 Path.of：空字节等非法名会抛 NIO 异常）
@@ -78,7 +81,7 @@ public class FileValidator {
         int slash = normalized.lastIndexOf('/');
         String basename = slash < 0 ? normalized : normalized.substring(slash + 1);
         // 空文件名 / `.` / `..` / 再含分隔符残余——拒
-        if ((basename == null || basename.isBlank()) || ".".equals(basename) || "..".equals(basename)
+        if ((!StringUtils.hasText(basename)) || ".".equals(basename) || "..".equals(basename)
                 || basename.contains("/") || basename.contains("\\")) {
             throw new FrameworkException(FileReason.FILE_NAME_INVALID);
         }
@@ -98,16 +101,16 @@ public class FileValidator {
      * @return 归一化扩展名（小写无点）
      */
     public String validateType(String basename, String declaredMime, byte[] magicHeader) {
-        String extension = ((basename) == null ? null : ((basename).contains(".") ? (basename).substring((basename).lastIndexOf(".") + (".").length()) : "")).toLowerCase(Locale.ROOT);
+        String extension = (Objects.isNull((basename)) ? null : ((basename).contains(".") ? (basename).substring((basename).lastIndexOf(".") + (".").length()) : "")).toLowerCase(Locale.ROOT);
         // 危险黑名单恒生效（allow-all 也不能关）
-        if ((extension != null && !extension.isBlank()) && properties.getDangerousTypes().contains(extension)) {
+        if ((StringUtils.hasText(extension)) && properties.getDangerousTypes().contains(extension)) {
             throw new FrameworkException(FileReason.FILE_TYPE_FORBIDDEN);
         }
         if (properties.isAllowAllTypes()) {
-            return (extension == null ? "" : extension);
+            return (Objects.isNull(extension) ? "" : extension);
         }
         List<String> allowed = properties.getAllowedTypes();
-        if ((extension == null || extension.isBlank())) {
+        if ((!StringUtils.hasText(extension))) {
             if (!allowed.isEmpty()) {
                 throw new FrameworkException(FileReason.FILE_TYPE_FORBIDDEN);
             }
@@ -117,7 +120,7 @@ public class FileValidator {
             throw new FrameworkException(FileReason.FILE_TYPE_FORBIDDEN);
         }
         // 内容 MIME↔扩展名一致（改名绕过免疫——jpg 内容改 .png 后缀拒）
-        if (magicHeader != null && magicHeader.length > 0) {
+        if (Objects.nonNull(magicHeader) && magicHeader.length > 0) {
             String detectedMime = FileMagicDetector.detectMime(magicHeader);
             if (!isConsistent(extension, detectedMime)) {
                 throw new FrameworkException(FileReason.FILE_TYPE_MISMATCH,
@@ -146,7 +149,7 @@ public class FileValidator {
      * <p>无法识别（octet-stream）放行；否则优先族映射，再回落 Tika 注册表扩展名。</p>
      */
     private boolean isConsistent(String extension, String mime) {
-        if ((mime == null || mime.isBlank()) || MediaType.OCTET_STREAM.toString().equalsIgnoreCase(mime)) {
+        if ((!StringUtils.hasText(mime)) || MediaType.OCTET_STREAM.toString().equalsIgnoreCase(mime)) {
             return true;
         }
         String normalized = mime.toLowerCase(Locale.ROOT);

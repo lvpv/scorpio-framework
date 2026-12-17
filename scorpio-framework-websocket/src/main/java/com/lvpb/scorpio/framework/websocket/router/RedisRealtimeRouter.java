@@ -13,6 +13,7 @@ import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.DisposableBean;
 
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -23,6 +24,7 @@ import java.util.Set;
  * <p>undelivered：定向会话在本节点与索引中都不存在，或索引命中但发布失败。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class RedisRealtimeRouter extends LocalRealtimeRouter implements DisposableBean {
@@ -93,11 +95,19 @@ public class RedisRealtimeRouter extends LocalRealtimeRouter implements Disposab
         this.bus = bus;
     }
 
+    /**
+     * 路由To会话。
+     *
+     * @param tenantId 租户标识
+     * @param userId 用户标识
+     * @param sessionId 会话标识
+     * @param frame 帧
+     */
     @Override
     public void routeToSession(Long tenantId, Long userId, String sessionId, RealtimeFrame frame) {
-        if (sessionId != null) {
+        if (Objects.nonNull(sessionId)) {
             RealtimeSession session = registry().findBySessionId(sessionId);
-            if (session != null && session.isActive()) {
+            if (Objects.nonNull(session) && session.isActive()) {
                 deliver(session, frame);
                 return;
             }
@@ -131,6 +141,12 @@ public class RedisRealtimeRouter extends LocalRealtimeRouter implements Disposab
         }
     }
 
+    /**
+     * 路由To通道。
+     *
+     * @param channelKey 通道键
+     * @param frame 帧
+     */
     @Override
     public void routeToChannel(String channelKey, RealtimeFrame frame) {
         for (RealtimeSession session : registry().findByChannel(channelKey)) {
@@ -141,6 +157,13 @@ public class RedisRealtimeRouter extends LocalRealtimeRouter implements Disposab
         publishBroadcast(RouteEnvelope.channel(nodeId, channelKey, frame));
     }
 
+    /**
+     * kick。
+     *
+     * @param tenantId 租户标识
+     * @param userId 用户标识
+     * @param reason 原因
+     */
     @Override
     public void kick(Long tenantId, Long userId, String reason) {
         closeLocal(tenantId, userId, reason);
@@ -148,11 +171,19 @@ public class RedisRealtimeRouter extends LocalRealtimeRouter implements Disposab
         publishBroadcast(RouteEnvelope.kick(nodeId, tenantId, userId, reason));
     }
 
+    /**
+     * 返回模式。
+     *
+     * @return 文本
+     */
     @Override
     public String mode() {
         return "redis";
     }
 
+    /**
+     * shutdown。
+     */
     @Override
     public synchronized void shutdown() {
         if (closed) {
@@ -163,6 +194,9 @@ public class RedisRealtimeRouter extends LocalRealtimeRouter implements Disposab
         index.shutdown();
     }
 
+    /**
+     * destroy。
+     */
     @Override
     public void destroy() {
         shutdown();
@@ -193,14 +227,14 @@ public class RedisRealtimeRouter extends LocalRealtimeRouter implements Disposab
     private void onRemote(String message) {
         try {
             RouteEnvelope envelope = JsonUtils.fromJson(message, RouteEnvelope.class);
-            if (envelope == null || nodeId.equals(envelope.fromNode())) {
+            if (Objects.isNull(envelope) || nodeId.equals(envelope.fromNode())) {
                 return;
             }
-            String kind = envelope.kind() == null ? "" : envelope.kind();
+            String kind = Objects.isNull(envelope.kind()) ? "" : envelope.kind();
             switch (kind) {
                 case KIND_CHANNEL -> {
                     for (RealtimeSession session : registry().findByChannel(envelope.channel())) {
-                        if (session.isActive() && envelope.frame() != null) {
+                        if (session.isActive() && Objects.nonNull(envelope.frame())) {
                             deliver(session, envelope.frame());
                         }
                     }
@@ -218,12 +252,12 @@ public class RedisRealtimeRouter extends LocalRealtimeRouter implements Disposab
     }
 
     private void deliverRemoteSession(RouteEnvelope envelope) {
-        if (envelope.frame() == null) {
+        if (Objects.isNull(envelope.frame())) {
             return;
         }
-        if (envelope.sessionId() != null) {
+        if (Objects.nonNull(envelope.sessionId())) {
             RealtimeSession session = registry().findBySessionId(envelope.sessionId());
-            if (session != null && session.isActive()) {
+            if (Objects.nonNull(session) && session.isActive()) {
                 deliver(session, envelope.frame());
             }
             return;
@@ -237,6 +271,9 @@ public class RedisRealtimeRouter extends LocalRealtimeRouter implements Disposab
 
     /**
      * 跨节点信封。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     record RouteEnvelope(
             String fromNode,

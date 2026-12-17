@@ -13,6 +13,7 @@ import java.util.Map;
  * outbound 配置。enabled 后缺省 {@link OutboundProfile#STRICT}。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Data
 @ConfigurationProperties(prefix = "scorpio.outbound")
@@ -48,7 +49,7 @@ public class ScorpioOutboundProperties {
     private int maxResponseBytes = 2 * 1024 * 1024;
 
     /**
-     * 重定向保持关闭。本波客户端不跟随重定向。
+     * 是否跟随重定向。保持关闭，客户端不跟随重定向。
      */
     private boolean redirectsEnabled = false;
     private int maxRedirects = 3;
@@ -80,6 +81,9 @@ public class ScorpioOutboundProperties {
 
     /**
      * yml 白名单一行。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Data
     public static class RuleSpec {
@@ -142,6 +146,9 @@ public class ScorpioOutboundProperties {
 
     /**
      * bulkhead 段。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Data
     public static class Bulkhead {
@@ -154,6 +161,9 @@ public class ScorpioOutboundProperties {
 
     /**
      * 快照段。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Data
     public static class Snapshot {
@@ -166,6 +176,9 @@ public class ScorpioOutboundProperties {
 
     /**
      * 审计段。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Data
     public static class Audit {
@@ -183,6 +196,9 @@ public class ScorpioOutboundProperties {
 
     /**
      * 签密段。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Data
     public static class Signer {

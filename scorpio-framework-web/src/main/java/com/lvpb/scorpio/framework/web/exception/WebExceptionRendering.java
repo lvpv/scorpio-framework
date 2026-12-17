@@ -11,31 +11,18 @@ import com.lvpb.scorpio.framework.core.exception.NotLoginTypeCodes;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
+import org.springframework.util.StringUtils;
 
 /**
- * 业务/机制异常 → HTTP 响应的共享渲染工具（13 号规格 v1.5 修订，2026-10-31；
- * FrameworkException 对客通道 2026-12-12 回填）。
+ * 把业务异常和机制异常渲染成 HTTP 状态与 {@link ActionResult}。
+ * {@link GlobalExceptionHandler} 与 {@link com.lvpb.scorpio.framework.web.filter.ExceptionTranslationFilter} 共用。
  *
- * <p><b>抽取动因（example-tenant 实测双缺陷回填）：</b></p>
- * <ul>
- *   <li><b>Filter 层异常断供</b>——TenantWebFilter 抛 BusinessException
- *       （TENANT_DISABLED 等）时无人转译，冒到容器层成 Tomcat 裸 500——
- *       web 模块新增 {@code ExceptionTranslationFilter}（Filter 链异常统一
- *       转译），需与 GlobalExceptionHandler 共享同一套映射纪律
- *       （200 方案 + 协议级码段 401/403/429 同值同义）——本类即唯一事实源；</li>
- *   <li><b>MyBatis 包装透传</b>——SQL 改写期（TenantLineInnerInterceptor）
- *       抛的业务异常被 MyBatisSystemException 包装，兜底处理器需沿 cause 链
- *       解包（{@link #findBusinessException}）；</li>
- *   <li><b>机制异常误兑底</b>——file 校验（类型不符/超限/越权）等抛
- *       {@link FrameworkException} 时若一律兑成「系统内部错误」，前端无法纠错
- *       （file-lab 实测两轮）。请求期机制失败一律对客透出 reason 文案，
- *       禁止再兑底成 {@link CoreExceptionCode#INTERNAL_ERROR}。</li>
- * </ul>
- *
- * <p>traceId 依赖 core 的 ActionResult 工厂自动填充（Filter 场景由
- * ExceptionTranslationFilter 的 order 保证 TraceFilter 已先序签发且未清理）。</p>
+ * <p>业务码默认 HTTP 200，正文带 11 位码；码自带 {@code httpStatus()}，或为未登录、无权限、限流时，改用对应状态。
+ * {@link FrameworkException} 对客输出原因文案，不换成「系统内部错误」。
+ * 沿 cause 链解包被持久层包装的业务异常和机制异常。traceId 由 ActionResult 从 TraceContext 填入。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public final class WebExceptionRendering {
 
@@ -70,7 +57,7 @@ public final class WebExceptionRendering {
      * @return 映射；非本族返回 null
      */
     public static @Nullable AuthProtocolMapping mapSaTokenException(@Nullable Throwable ex) {
-        if (ex == null) {
+        if (Objects.isNull(ex)) {
             return null;
         }
         return mapSaTokenByClassName(ex.getClass().getName(), ex);
@@ -95,7 +82,7 @@ public final class WebExceptionRendering {
                     CoreExceptionCode.FORBIDDEN.code(), CoreExceptionCode.FORBIDDEN.message());
         }
         if (name.startsWith("cn.dev33.satoken.oauth2.exception.")) {
-            String msg = ex.getMessage() == null || ex.getMessage().isBlank()
+            String msg = !StringUtils.hasText(ex.getMessage())
                     ? CoreExceptionCode.UNAUTHORIZED.message()
                     : ex.getMessage();
             return new AuthProtocolMapping(HttpStatus.UNAUTHORIZED.value(),
@@ -110,9 +97,9 @@ public final class WebExceptionRendering {
     public static @Nullable AuthProtocolMapping findSaTokenException(@Nullable Throwable ex) {
         Throwable current = ex;
         int depth = 0;
-        while (current != null && depth < CAUSE_CHAIN_MAX_DEPTH) {
+        while (Objects.nonNull(current) && depth < CAUSE_CHAIN_MAX_DEPTH) {
             AuthProtocolMapping mapped = mapSaTokenException(current);
-            if (mapped != null) {
+            if (Objects.nonNull(mapped)) {
                 return mapped;
             }
             current = current.getCause();
@@ -124,7 +111,7 @@ public final class WebExceptionRendering {
     private static @Nullable String readNotLoginType(Throwable notLogin) {
         try {
             Object type = notLogin.getClass().getMethod("getType").invoke(notLogin);
-            return type == null ? null : String.valueOf(type);
+            return Objects.isNull(type) ? null : String.valueOf(type);
         } catch (ReflectiveOperationException ignored) {
             return null;
         }
@@ -148,28 +135,24 @@ public final class WebExceptionRendering {
      * @return ActionResult
      */
     public static ActionResult<Object> renderFramework(@NonNull FrameworkException ex) {
-        String message = ex.getMessage() == null || ex.getMessage().isBlank()
+        String message = !StringUtils.hasText(ex.getMessage())
                 ? ex.getReason().message()
                 : ex.getMessage();
         return ActionResult.error(CoreExceptionCode.INVALID_PARAM.code(), message);
     }
 
     /**
-     * 协议级业务码的 HTTP 状态映射（Q-F1-04 冻结规格落地 + 25 号批 1 评审扩展）：
+     * 业务异常的 HTTP 状态。
      *
-     * <p><b>优先通道</b>：码自带 {@code ExceptionCode.httpStatus()}（core 契约扩展——
-     * protection 等防护域码表五档携带 401/400/409/429/503，REST 语义对外可见）。</p>
-     *
-     * <p><b>回落通道</b>（无携带——现有行为不变）：UNAUTHORIZED → 401 /
-     * FORBIDDEN → 403 / TOO_MANY_REQUESTS → 429；其余业务码 → 200（200 方案核心
-     * ——业务错误落 body，禁止 200+500 错位态）。</p>
+     * <p>码自带 {@code ExceptionCode.httpStatus()} 且不是 200 时用该值。
+     * 否则未登录 401、无权限 403、限流 429，其余业务码 200，错误在正文。</p>
      *
      * @param ex 业务异常（非 null）
      * @return HTTP 状态
      */
     public static HttpStatus httpStatusOf(@NonNull BusinessException ex) {
-        // 优先：码自带 HTTP 语义（ExceptionCode 契约扩展——default 200 不破坏现有码表）
-        if (ex.getExceptionCode() != null && ex.getExceptionCode().httpStatus() != 200) {
+        // 码自带非 200 状态时优先使用
+        if (Objects.nonNull(ex.getExceptionCode()) && ex.getExceptionCode().httpStatus() != 200) {
             return HttpStatus.valueOf(ex.getExceptionCode().httpStatus());
         }
         long code = ex.getCode();
@@ -229,7 +212,7 @@ public final class WebExceptionRendering {
     public static @Nullable BusinessException findBusinessException(@Nullable Throwable ex) {
         Throwable current = ex;
         int depth = 0;
-        while (current != null && depth < CAUSE_CHAIN_MAX_DEPTH) {
+        while (Objects.nonNull(current) && depth < CAUSE_CHAIN_MAX_DEPTH) {
             if (current instanceof BusinessException business) {
                 return business;
             }
@@ -248,7 +231,7 @@ public final class WebExceptionRendering {
     public static @Nullable FrameworkException findFrameworkException(@Nullable Throwable ex) {
         Throwable current = ex;
         int depth = 0;
-        while (current != null && depth < CAUSE_CHAIN_MAX_DEPTH) {
+        while (Objects.nonNull(current) && depth < CAUSE_CHAIN_MAX_DEPTH) {
             if (current instanceof FrameworkException framework) {
                 return framework;
             }

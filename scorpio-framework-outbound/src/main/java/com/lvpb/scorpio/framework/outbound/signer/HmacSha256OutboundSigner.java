@@ -1,10 +1,12 @@
 package com.lvpb.scorpio.framework.outbound.signer;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import com.lvpb.scorpio.framework.outbound.security.OutboundUrlNormalizer;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -12,15 +14,13 @@ import java.util.HexFormat;
 import java.util.Map;
 
 /**
- * HMAC-SHA256 出站签名器（29 号 Q7——protection 验签面的镜像生成面）。
+ * HMAC-SHA256 出站签名器。
  *
- * <p><b>镜像成对</b>：签名串与 protection SignatureService 的验签串字面一致
- * （appId\ntimestamp\nnonce\nmethod\nuri\nbodyDigest）——对方若也是 scorpio 系，
- * 直接用验签面校验（平台群互调零协议协商）。算法核心（HMAC-SHA256 工具）留在
- * 本实现的私有方法并同源对齐 protection——算法升级时一处改两端（批 7 镜像
- * 对验用例守护字面一致）。</p>
+ * <p>签名串为 {@code appId\ntimestamp\nnonce\nmethod\nuri\nbodyDigest}，
+ * 与 protection 的验签串一致，对方可直接验签。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class HmacSha256OutboundSigner implements OutboundRequestSigner {
@@ -30,34 +30,50 @@ public class HmacSha256OutboundSigner implements OutboundRequestSigner {
     /**
      * 构造注入。
      *
-     * @param supportedScenes 服务场景集（Q7 配置面）
+     * @param supportedScenes 服务场景集（配置面）
      */
     public HmacSha256OutboundSigner(java.util.Set<String> supportedScenes) {
         this.supportedScenes = supportedScenes;
     }
 
+    /**
+     * 是否处理该场景的签名。
+     *
+     * @param scene 场景
+     * @return 是否满足
+     */
     @Override
     public boolean supports(String scene) {
         return supportedScenes.contains(scene);
     }
 
+    /**
+     * 按场景为出站请求写入签名头。
+     *
+     * @param scene 场景
+     * @param method 方法
+     * @param target 目标
+     * @param headers 请求头
+     * @param body 体
+     * @param secretProvider 密钥提供者
+     */
     @Override
     public void sign(String scene, String method, OutboundUrlNormalizer.NormalizedTarget target,
                      Map<String, String> headers, byte[] body,
                      @Nullable OutboundSecretProvider secretProvider) {
-        if (secretProvider == null) {
+        if (Objects.isNull(secretProvider)) {
             log.warn("[scorpio][outbound] 签名场景 {} 无密钥面——跳过签名", scene);
             return;
         }
         String secret = secretProvider.secretOf(scene);
-        if ((secret == null || secret.isBlank())) {
+        if ((!StringUtils.hasText(secret))) {
             log.warn("[scorpio][outbound] 场景 {} 无签名密钥——跳过签名", scene);
             return;
         }
-        String appId = (secretProvider.appId() == null || secretProvider.appId().isBlank() ? "" : secretProvider.appId());
+        String appId = (!StringUtils.hasText(secretProvider.appId()) ? "" : secretProvider.appId());
         long timestamp = System.currentTimeMillis();
         String nonce = UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", "");
-        String uri = (target.path() == null || target.path().isBlank() ? "/" : target.path());
+        String uri = (!StringUtils.hasText(target.path()) ? "/" : target.path());
         String canonical = appId + "\n" + timestamp + "\n" + nonce + "\n"
                 + method.toUpperCase() + "\n" + uri + "\n" + sha256Hex(body);
         String signature = hmacSha256Hex(canonical, secret);
@@ -73,7 +89,7 @@ public class HmacSha256OutboundSigner implements OutboundRequestSigner {
     private String sha256Hex(byte[] body) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(body == null ? new byte[0] : body));
+            return HexFormat.of().formatHex(digest.digest(Objects.isNull(body) ? new byte[0] : body));
         } catch (Exception e) {
             throw new IllegalStateException("SHA-256 摘要算法不可用", e);
         }

@@ -7,16 +7,15 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * 租户实体基类——纯审计 + 租户（16 号规格 Q-T03，14 号 v1.2 四层翻案）
+ * 租户实体基类：审计字段加租户 ID，不含逻辑删除。
  *
- * <p>四层组合第一租户层：{@code BaseEntity(纯审计) + tenantId}。适用：
- * <b>要租户隔离、不要墓碑</b>的表——租户流水/审计日志/append-only 租户表。</p>
+ * <p>继承 {@code BaseEntity} 并增加 {@code tenantId}。用于要租户隔离、不要逻辑删除的表，
+ * 例如租户流水、审计日志和只追加的租户表。</p>
  *
- * <p>需要墓碑的标准租户业务表继承 {@link TenantLogicDeleteEntity}。
- * 翻案理由（14 号 v1.2）：租户与墓碑是独立维度（Q-M04 同构论证）——
- * 三层耦合（TenantBaseEntity extends LogicDeleteEntity）下此类表无基类可继承。</p>
+ * <p>需要逻辑删除时继承 {@link TenantLogicDeleteEntity}。租户与逻辑删除分开继承。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Data
 @EqualsAndHashCode(callSuper = false)

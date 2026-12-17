@@ -4,6 +4,7 @@ import com.lvpb.scorpio.framework.auth.event.AuthUserKickoutEvent;
 import com.lvpb.scorpio.framework.auth.event.AuthUserLogoutEvent;
 import com.lvpb.scorpio.framework.auth.event.AuthUserReplacedEvent;
 import com.lvpb.scorpio.framework.websocket.push.RealtimePushService;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
@@ -12,6 +13,7 @@ import org.springframework.context.event.EventListener;
  * 登出 / 踢人 / 顶人后关闭该用户的 WebSocket 连接。事件踢线走 Push.kick（Redis 档广播）。
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -44,7 +46,7 @@ public class WebsocketKickOnAuthEvents {
     }
 
     private void kick(Long tenantId, Long userId, String reason) {
-        if (tenantId == null || userId == null) {
+        if (Objects.isNull(tenantId) || Objects.isNull(userId)) {
             return;
         }
         try {

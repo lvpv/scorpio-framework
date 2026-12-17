@@ -18,6 +18,7 @@ import com.lvpb.scorpio.framework.core.action.ActionResult;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import com.lvpb.scorpio.framework.core.util.JsonUtils;
 import java.util.List;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -30,6 +31,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.util.StringUtils;
 
 /**
  * 全局门禁 Filter：Policy 匿名 + ApiKey 校验。
@@ -48,6 +50,16 @@ import org.springframework.http.MediaType;
         matchIfMissing = true)
 public class AuthGlobalLoginConfiguration {
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param properties 配置
+     * @param contributors 贡献方
+     * @param policyDeciderProvider 策略判定器提供方
+     * @param apiKeyProvider 接口键提供方
+     * @param environment 环境
+     * @return 结果
+     */
     @Bean
     @ConditionalOnMissingBean(name = "scorpioSaServletFilter")
     public FilterRegistrationBean<SaServletFilter> scorpioSaServletFilter(
@@ -58,7 +70,7 @@ public class AuthGlobalLoginConfiguration {
             Environment environment) {
         List<String> excludes = AuthExcludeList.build(properties, contributors, environment);
         PolicyAuthDecider policyDecider = policyDeciderProvider.getIfAvailable();
-        boolean apiKeyEnabled = (apiKeyProvider.getIfAvailable()) != null;
+        boolean apiKeyEnabled = Objects.nonNull((apiKeyProvider.getIfAvailable()));
         SaServletFilter filter = new SaServletFilter()
                 .addInclude("/**")
                 .setExcludeList(excludes)
@@ -69,7 +81,7 @@ public class AuthGlobalLoginConfiguration {
                                     SaHolder.getRequest().getRequestPath())) {
                                 return;
                             }
-                            if (policyDecider != null && policyDecider.skipAuth()) {
+                            if (Objects.nonNull(policyDecider) && policyDecider.skipAuth()) {
                                 return;
                             }
                             if (apiKeyEnabled) {
@@ -100,7 +112,7 @@ public class AuthGlobalLoginConfiguration {
             SaHolder.getResponse().setStatus(HttpStatus.UNAUTHORIZED.value());
             return JsonUtils.toJson(ActionResult.error(
                     CoreExceptionCode.TOKEN_INVALID.code(),
-                    ex.getMessage() == null || ex.getMessage().isBlank()
+                    !StringUtils.hasText(ex.getMessage())
                             ? CoreExceptionCode.TOKEN_INVALID.message()
                             : ex.getMessage()));
         }

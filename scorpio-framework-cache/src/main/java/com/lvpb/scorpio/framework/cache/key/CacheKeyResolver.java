@@ -13,16 +13,18 @@ import org.springframework.expression.Expression;
 import org.springframework.expression.ExpressionParser;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
+import org.springframework.util.StringUtils;
 
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
- * 四段混合 key 解析器（24 号 Q6 裁决）
+ * 四段混合 key 解析器
  *
  * <p><b>物理 key 四段</b>：{@code scorpio:{app}:{cacheName}:{身份段}:{参数摘要16hex}}——
  * 骨架明文（运维 SCAN/按租户定位）+ 参数段 sha256 摘要（无密码共享实例敏感参数
@@ -34,12 +36,13 @@ import java.util.Optional;
  * 键空间需完整段隔离）。</p>
  *
  * <p><b>双材料源</b>：注解路径——显式 SpEL 之值 JSON / 默认<b>方法签名+全参</b>
- * JSON（修 forge 撞 key 坑）；门面路径——业务 key 字符串原文 JSON。</p>
+ * JSON；门面路径——业务 key 字符串原文 JSON。</p>
  *
- * <p><b>身份缺失穿透</b>（Q4）：TENANT 缺租户 / TENANT_USER 缺用户 →
+ * <p><b>身份缺失穿透</b>：TENANT 缺租户 / TENANT_USER 缺用户 →
  * {@link Optional#empty()}（调用方穿透执行不缓存）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class CacheKeyResolver {
 
@@ -65,7 +68,7 @@ public class CacheKeyResolver {
     public Optional<String> resolve(CacheDefinition definition, CacheIdentity identity,
                                     Method method, Object[] args, @Nullable String keySpel) {
         String identitySegment = identitySegment(definition.scope(), identity);
-        if (identitySegment == null) {
+        if (Objects.isNull(identitySegment)) {
             return Optional.empty();
         }
         String material = annotationMaterial(method, args, keySpel);
@@ -83,7 +86,7 @@ public class CacheKeyResolver {
     public Optional<String> resolveBusinessKey(CacheDefinition definition, CacheIdentity identity,
                                                String businessKey) {
         String identitySegment = identitySegment(definition.scope(), identity);
-        if (identitySegment == null) {
+        if (Objects.isNull(identitySegment)) {
             return Optional.empty();
         }
         return Optional.of(identitySegment + ":" + digest(JsonUtils.toJson(businessKey)));
@@ -103,15 +106,15 @@ public class CacheKeyResolver {
     private @Nullable String identitySegment(CacheScope scope, CacheIdentity identity) {
         return switch (scope) {
             case GLOBAL -> CacheConstants.IDENTITY_GLOBAL;
-            case TENANT -> identity.tenantId() == null
+            case TENANT -> Objects.isNull(identity.tenantId())
                     ? null
                     : CacheConstants.IDENTITY_TENANT_PREFIX + identity.tenantId();
-            case TENANT_USER -> identity.tenantId() == null || identity.userId() == null
+            case TENANT_USER -> Objects.isNull(identity.tenantId()) || Objects.isNull(identity.userId())
                     ? null
                     : CacheConstants.IDENTITY_TENANT_PREFIX + identity.tenantId()
                     + CacheConstants.IDENTITY_USER_PREFIX + identity.userId();
-            case TENANT_USER_ORG -> identity.tenantId() == null
-                    || identity.userId() == null || identity.orgId() == null
+            case TENANT_USER_ORG -> Objects.isNull(identity.tenantId())
+                    || Objects.isNull(identity.userId()) || Objects.isNull(identity.orgId())
                     ? null
                     : CacheConstants.IDENTITY_TENANT_PREFIX + identity.tenantId()
                     + CacheConstants.IDENTITY_USER_PREFIX + identity.userId()
@@ -122,10 +125,10 @@ public class CacheKeyResolver {
     }
 
     private String annotationMaterial(Method method, Object[] args, @Nullable String keySpel) {
-        if ((keySpel == null || keySpel.isBlank())) {
-            // 默认材料：方法签名 + 全参（修 forge 撞 key 坑——同 cacheName 多方法免疫）
-            // Arrays.asList 而非 List.of——null 实参合法（List.of 遇 null NPE，批 8 评审修复）
-            Object[] safeArgs = args == null ? new Object[0] : args;
+        if (!StringUtils.hasText(keySpel)) {
+            // 默认材料：方法签名 + 全参（同 cacheName 多方法免疫）
+            // Arrays.asList 而非 List.of——null 实参合法
+            Object[] safeArgs = Objects.isNull(args) ? new Object[0] : args;
             return method.toGenericString() + "|" + JsonUtils.toJson(java.util.Arrays.asList(safeArgs));
         }
         StandardEvaluationContext context = new MethodBasedEvaluationContext(
@@ -138,7 +141,7 @@ public class CacheKeyResolver {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hash = digest.digest(material.getBytes(StandardCharsets.UTF_8));
-            // 16 hex=64bit——单缓存 10^7 量级 key 空间碰撞可忽略（24 号 Q6）
+            // 16 hex=64bit——单缓存 10^7 量级 key 空间碰撞可忽略
             return HexFormat.of().formatHex(hash).substring(0, CacheConstants.DIGEST_HEX_LENGTH);
         } catch (NoSuchAlgorithmException e) {
             // SHA-256 JDK 内建必在——理论不可达

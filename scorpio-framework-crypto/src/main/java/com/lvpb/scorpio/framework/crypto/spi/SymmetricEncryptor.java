@@ -3,7 +3,7 @@ package com.lvpb.scorpio.framework.crypto.spi;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 对称加密 SPI（23 号规格——算法层契约，混搭配置的执行面）
+ * 对称加密 SPI。
  *
  * <p>实现经 EncryptorFactory 注册制收集（业务可扩自定义算法——同
  * DataScopePredicateProvider 注册模式）；密文 Base64 传递。</p>
@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
  * 实现层不做密钥兜底（单一密钥职责归解析链）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public interface SymmetricEncryptor {
 

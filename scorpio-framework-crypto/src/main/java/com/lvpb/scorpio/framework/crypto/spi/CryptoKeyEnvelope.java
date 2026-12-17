@@ -9,9 +9,10 @@ import com.lvpb.scorpio.framework.crypto.core.AesGcmEncryptor;
 import com.lvpb.scorpio.framework.crypto.exception.CryptoReason;
 
 import java.util.Arrays;
+import java.util.Objects;
 
 /**
- * 信封加密器（23 号 Q1——全局主密钥加密/解包租户密钥）
+ * 信封加密器（全局主密钥加密/解包租户密钥）
  *
  * <p><b>职责</b>：租户密钥经全局主密钥（须显式配置 scorpio.crypto.master-key）
  * 加解密。<b>框架持有主密钥</b>（实现方不接触）；{@code CryptoKeyProvider} 实现方只
@@ -27,6 +28,7 @@ import java.util.Arrays;
  * <p>线程安全：主密钥与加密器实例构造后不可变，方法无状态可并发调用。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class CryptoKeyEnvelope {
 
@@ -74,7 +76,7 @@ public class CryptoKeyEnvelope {
      * @return true 就绪；false=租户密钥隔离不可用（未配置主密钥）
      */
     public boolean isReady() {
-        return masterKey != null;
+        return Objects.nonNull(masterKey);
     }
 
     /**
@@ -108,7 +110,7 @@ public class CryptoKeyEnvelope {
      * 就绪校验（未配置主密钥 fail-fast——不静默降级）
      */
     private void requireReady() {
-        if (masterKey == null) {
+        if (Objects.isNull(masterKey)) {
             throw new FrameworkException(CryptoReason.MASTER_KEY_REQUIRED);
         }
     }

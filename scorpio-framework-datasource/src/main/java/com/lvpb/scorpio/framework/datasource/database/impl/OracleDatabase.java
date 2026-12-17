@@ -7,7 +7,7 @@ import com.lvpb.scorpio.framework.datasource.database.AbstractDatabase;
  * Oracle 数据库实现
  *
  * @author lvpb
- * @date 2026-09-08
+ * @since 2026-09-08
  */
 public class OracleDatabase extends AbstractDatabase {
 
@@ -20,21 +20,52 @@ public class OracleDatabase extends AbstractDatabase {
     /** 默认驱动 */
     private static final String DEFAULT_DRIVER = "oracle.jdbc.OracleDriver";
 
+    /**
+     * 返回数据库类型。
+     *
+     * {@inheritDoc}
+     *
+     * @return 结果
+     */
     @Override
     public DbType getDbType() {
         return DbType.ORACLE;
     }
 
+    /**
+     * 返回默认 JDBC 驱动类名。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String getDefaultDriver() {
         return DEFAULT_DRIVER;
     }
 
+    /**
+     * 返回默认端口。
+     *
+     * {@inheritDoc}
+     *
+     * @return 数值
+     */
     @Override
     public int getDefaultPort() {
         return DEFAULT_PORT;
     }
 
+    /**
+     * 按主机、端口和库名拼接 JDBC URL。
+     *
+     * {@inheritDoc}
+     *
+     * @param host 主机
+     * @param port 端口
+     * @param dbName 库名称
+     * @return 文本
+     */
     @Override
     public String getConnUrl(String host, int port, String dbName) {
         int actualPort = port == 0 ? DEFAULT_PORT : port;
@@ -42,11 +73,25 @@ public class OracleDatabase extends AbstractDatabase {
         return "jdbc:oracle:thin:@" + host + ":" + actualPort + ":" + dbName;
     }
 
+    /**
+     * 返回检测连接是否可用的 SQL。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String getValidationQuery() {
         return "SELECT 1 FROM DUAL";
     }
 
+    /**
+     * 返回查询表清单的 SQL。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String getTablesSql() {
         return "SELECT t.TABLE_NAME AS tableName, c.COMMENTS AS tableComment, "
@@ -58,6 +103,14 @@ public class OracleDatabase extends AbstractDatabase {
                 + "ORDER BY t.TABLE_NAME";
     }
 
+    /**
+     * 返回查询表字段的 SQL。
+     *
+     * {@inheritDoc}
+     *
+     * @param tableName 表名称
+     * @return 文本
+     */
     @Override
     public String getFieldsSql(String tableName) {
         return "SELECT col.COLUMN_NAME AS fieldName, col.DATA_TYPE AS dataType, "
@@ -76,6 +129,13 @@ public class OracleDatabase extends AbstractDatabase {
                 + "ORDER BY col.COLUMN_ID";
     }
 
+    /**
+     * 返回本方言识别的 JDBC URL 前缀。
+     *
+     * {@inheritDoc}
+     *
+     * @return 文本
+     */
     @Override
     public String getUrlPrefix() {
         return URL_PREFIX;
@@ -83,6 +143,9 @@ public class OracleDatabase extends AbstractDatabase {
 
     /**
      * 标识符转义（Oracle 双引号敏感——与基类默认一致，显式声明语义）。
+     *
+     * @param identifier SQL 标识符
+     * @return 文本
      */
     @Override
     public String quoteIdentifier(String identifier) {
@@ -90,7 +153,11 @@ public class OracleDatabase extends AbstractDatabase {
     }
 
     /**
-     * LIMIT 语法覆盖：Oracle 用 ROWNUM 包装（15 号 Q-D07）。
+     * LIMIT 语法覆盖：Oracle 用 ROWNUM 包装。
+     *
+     * @param sql SQL
+     * @param limit 行数上限
+     * @return 文本
      */
     @Override
     public String buildLimitSql(String sql, int limit) {

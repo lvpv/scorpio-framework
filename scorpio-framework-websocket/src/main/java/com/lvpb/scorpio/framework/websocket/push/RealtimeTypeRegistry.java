@@ -4,6 +4,7 @@ import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.websocket.exception.WebsocketReason;
 
 import java.util.Collection;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -11,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 推送类型表。内置三类型由装配层放入。{@code auth.*} 保留给服务端。
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 public final class RealtimeTypeRegistry {
 
@@ -20,7 +22,7 @@ public final class RealtimeTypeRegistry {
      * @param initial 初始类型，含内置三类型
      */
     public RealtimeTypeRegistry(Collection<String> initial) {
-        if (initial != null) {
+        if (Objects.nonNull(initial)) {
             types.addAll(initial);
         }
     }
@@ -31,7 +33,7 @@ public final class RealtimeTypeRegistry {
      * @param more 类型
      */
     public void addAll(Collection<String> more) {
-        if (more != null) {
+        if (Objects.nonNull(more)) {
             types.addAll(more);
         }
     }
@@ -43,7 +45,7 @@ public final class RealtimeTypeRegistry {
      * @return true 已注册
      */
     public boolean registered(String type) {
-        return type != null && types.contains(type);
+        return Objects.nonNull(type) && types.contains(type);
     }
 
     /**
@@ -53,7 +55,7 @@ public final class RealtimeTypeRegistry {
      * @return true 保留
      */
     public static boolean reserved(String type) {
-        return type != null && type.startsWith("auth.");
+        return Objects.nonNull(type) && type.startsWith("auth.");
     }
 
     /**

@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
  * 全部收敛本类。密钥须使用方显式配置，框架不自举。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public final class CryptoConstants {
 
@@ -38,7 +39,7 @@ public final class CryptoConstants {
     public static final String GLOBAL_KEY_ID_DEFAULT = "global";
 
     /**
-     * 持久化密文版本前缀（FPC1 格式：FPC1:{ALGO}:{keyId}:{payload}——23 号 Q4 裁决）
+     * 持久化密文版本前缀（FPC1 格式：FPC1:{ALGO}:{keyId}:{payload}）
      */
     public static final String PERSISTENT_FORMAT_VERSION = "FPC1";
 

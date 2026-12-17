@@ -7,32 +7,33 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * datasource 模块配置面（15 号规格 Q-D03 终稿——四项 + 两组兼容保留）
+ * datasource 模块配置面（四项 + 两组兼容保留）
  *
  * <p><b>零透传纪律</b>：dynamic-ds 原生配置 {@code spring.datasource.dynamic.*}
  * 直用不转发；本配置面只承载 scorpio 增强层自有项。</p>
  *
- * <p><b>白名单是"预置类型种子"而非完整清单</b>（用户裁决动态化修正）：完整
+ * <p><b>白名单是"预置类型种子"而非完整清单</b>：完整
  * 三元组登记走 {@code DriverWhitelistRegistry} 运行时注册表——静态种子在装配期
  * 经 DatabaseRegistry 补全三元组后灌入；动态接入新驱动由管理端 register API
  * 登记，持久化归平台业务（框架注册表内存态）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Data
 @ConfigurationProperties("scorpio.datasource")
 public class ScorpioDataSourceProperties {
 
-    /** 增强层开关（X 裁决标准形态：默认开、引入即生效；false=回退 dynamic-ds 原生） */
+    /** 增强层开关（标准形态：默认开、引入即生效；false=回退 dynamic-ds 原生） */
     private boolean enabled = true;
 
     /** 驱动白名单预置类型种子（类型名列表，如 [mysql, dm]——三元组由方言表补全） */
     private List<String> driverWhitelist = new ArrayList<>();
 
-    /** 多库迁移编排（Q-D06：默认关——重操作显式开启；migrate-ds 清单制） */
+    /** 多库迁移编排。默认关，显式开启；按 migrate-ds 清单执行。 */
     private FlywaySettings flyway = new FlywaySettings();
 
-    /** 默认连接池参数（平台管理界面新建数据源时的预填值——旧平台形态兼容保留） */
+    /** 新建数据源时的默认连接池参数，供管理界面预填。 */
     private Defaults defaults = new Defaults();
 
     /** 数据源感知线程池配置（跨线程传递路由标识） */

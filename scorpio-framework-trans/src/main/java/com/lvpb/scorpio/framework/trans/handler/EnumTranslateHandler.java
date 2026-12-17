@@ -2,6 +2,7 @@ package com.lvpb.scorpio.framework.trans.handler;
 
 import java.lang.reflect.Field;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -14,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * TranslationService 内联调用）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class EnumTranslateHandler {
 
@@ -41,12 +43,12 @@ public final class EnumTranslateHandler {
         Field labelField = LABEL_FIELD_CACHE
                 .computeIfAbsent(value.getDeclaringClass(), EnumTranslateHandler::findLabelField)
                 .orElse(null);
-        if (labelField == null) {
+        if (Objects.isNull(labelField)) {
             return value.name();
         }
         try {
             Object label = labelField.get(value);
-            return label == null ? value.name() : String.valueOf(label);
+            return Objects.isNull(label) ? value.name() : String.valueOf(label);
         } catch (IllegalAccessException e) {
             // setAccessible 已在 findLabelField 做过——理论不可达；兜底 name()
             return value.name();

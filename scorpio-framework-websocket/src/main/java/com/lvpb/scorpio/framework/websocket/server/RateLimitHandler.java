@@ -13,6 +13,7 @@ import io.netty.util.ReferenceCountUtil;
  * 每连接入站限流。固定 1 秒桶：本秒配额用尽则丢弃该帧并回 ERROR，不断开连接。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class RateLimitHandler extends ChannelInboundHandlerAdapter {
 
@@ -30,6 +31,12 @@ public class RateLimitHandler extends ChannelInboundHandlerAdapter {
         this.bytesPerSecond = properties.getRateLimit().getBytesPerSecond();
     }
 
+    /**
+     * 通道Read。
+     *
+     * @param ctx ctx
+     * @param msg msg
+     */
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) {
         if (msg instanceof TextWebSocketFrame frame) {

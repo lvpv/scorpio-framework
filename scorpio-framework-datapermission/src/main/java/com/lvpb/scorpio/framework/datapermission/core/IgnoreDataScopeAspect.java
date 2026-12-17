@@ -6,12 +6,12 @@ import org.aspectj.lang.annotation.Aspect;
 import org.jspecify.annotations.NonNull;
 
 /**
- * 数据权限豁免切面（19 号规格 Q3-B——@IgnoreDataScope 的执行器）
+ * 数据权限豁免切面（@IgnoreDataScope 的执行器）
  *
- * <p><b>补全 forge 未竟项</b>：forge 的 @DataScopeIgnore 注解定义了但拦截器从未消费
- * （05 文档坑 10）——scorpio 按 tenant IgnoreTenantAspect 先例完整实现。</p>
+ * <p>把 {@code @IgnoreDataScope} 接到数据权限拦截器上，请求内跳过行级改写。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Aspect
 public class IgnoreDataScopeAspect {

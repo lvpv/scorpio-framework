@@ -39,6 +39,11 @@ public class ScorpioAuthAutoConfiguration implements SmartInitializingSingleton 
     private final @NonNull ApplicationContext applicationContext;
     private final @NonNull ScorpioAuthProperties properties;
 
+    /**
+     * 全部单例就绪后做启动检查或注册。
+     *
+     * {@inheritDoc}
+     */
     @Override
     public void afterSingletonsInstantiated() {
         AuthProviders.requireUnique(applicationContext.getBeanProvider(AuthProvider.class));

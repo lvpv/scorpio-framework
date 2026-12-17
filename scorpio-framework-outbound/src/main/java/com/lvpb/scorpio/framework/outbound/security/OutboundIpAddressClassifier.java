@@ -11,10 +11,11 @@ import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * 出站 IP 分类器（Forge 清单 + IPv6 补洞）。
+ * 出站 IP 分类器，覆盖 IPv4 与 IPv6。
  *
  * <p>BLOCKED 任何档位、任何白名单都不可放。PRIVATE 仅内置 JOB_RPC/FLOW_API
  * 且 PLATFORM 行显式 allowPrivate 才可能放行。本机网卡地址一律 BLOCKED；
@@ -24,6 +25,7 @@ import java.util.Set;
  * AWS IMDSv6 {@code fd00:ec2::254} 在 ULA 判断之前 BLOCKED。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class OutboundIpAddressClassifier {
 
@@ -36,6 +38,9 @@ public final class OutboundIpAddressClassifier {
 
     /**
      * 同包测试缝。生产路径走真实网卡枚举。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @FunctionalInterface
     interface NicLookup {
@@ -49,6 +54,9 @@ public final class OutboundIpAddressClassifier {
 
     /**
      * 地址分类。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     public enum AddressType {
 
@@ -91,13 +99,13 @@ public final class OutboundIpAddressClassifier {
      * @return 分类
      */
     public static AddressType classify(InetAddress address) {
-        if (address == null) {
+        if (Objects.isNull(address)) {
             return AddressType.BLOCKED;
         }
         Set<InetAddress> locals;
         try {
             locals = nicLookup.lookup();
-            if (locals == null) {
+            if (Objects.isNull(locals)) {
                 return AddressType.BLOCKED;
             }
         } catch (Exception ex) {
@@ -228,7 +236,7 @@ public final class OutboundIpAddressClassifier {
     private static boolean matchesLocal(InetAddress address, Set<InetAddress> locals) {
         byte[] raw = canonicalIp(address.getAddress());
         for (InetAddress local : locals) {
-            if (local != null && Arrays.equals(raw, canonicalIp(local.getAddress()))) {
+            if (Objects.nonNull(local) && Arrays.equals(raw, canonicalIp(local.getAddress()))) {
                 return true;
             }
         }
@@ -246,7 +254,7 @@ public final class OutboundIpAddressClassifier {
 
     private static Set<InetAddress> discoverLocalAddresses() throws SocketException {
         Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
-        if (interfaces == null) {
+        if (Objects.isNull(interfaces)) {
             throw new SocketException("NetworkInterface.getNetworkInterfaces() 返回空");
         }
         Set<InetAddress> addresses = new HashSet<>();

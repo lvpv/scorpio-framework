@@ -4,10 +4,14 @@ import org.springframework.context.ApplicationContext;
 
 import java.lang.reflect.Method;
 import java.util.LinkedHashSet;
+import java.util.Objects;
 import java.util.Set;
 
 /**
  * 收集容器里 {@link RequiresFeature} 声明的功能码，供 STARTUP 快照使用。
+ *
+ * @author lvpb
+ * @since 2026-12-15
  */
 public final class RequiresFeatureCodes {
 
@@ -27,16 +31,16 @@ public final class RequiresFeatureCodes {
             } catch (RuntimeException ex) {
                 continue;
             }
-            if (type == null) {
+            if (Objects.isNull(type)) {
                 continue;
             }
             RequiresFeature onType = type.getAnnotation(RequiresFeature.class);
-            if (onType != null && !onType.value().isBlank()) {
+            if (Objects.nonNull(onType) && !onType.value().isBlank()) {
                 codes.add(onType.value());
             }
             for (Method method : type.getDeclaredMethods()) {
                 RequiresFeature onMethod = method.getAnnotation(RequiresFeature.class);
-                if (onMethod != null && !onMethod.value().isBlank()) {
+                if (Objects.nonNull(onMethod) && !onMethod.value().isBlank()) {
                     codes.add(onMethod.value());
                 }
             }

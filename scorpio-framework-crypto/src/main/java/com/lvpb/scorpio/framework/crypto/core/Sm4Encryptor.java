@@ -12,12 +12,12 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 
 /**
- * 国密 SM4 加密器（23 号规格——CBC + 随机 IV 规避 forge 坑②）
+ * 国密 SM4 加密器。
  *
- * <p><b>密文结构</b>：Base64(iv ‖ cipherText)——随机 IV 前置拼接（解密时前 16 字节拆 IV）。
- * 修复 forge SmUtil.sm4() 默认 ECB 的同明文同密文问题。</p>
+ * <p><b>密文结构</b>：Base64(iv ‖ cipherText)——随机 IV 前置拼接（解密时前 16 字节拆 IV）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class Sm4Encryptor implements SymmetricEncryptor {
 
@@ -26,7 +26,7 @@ public class Sm4Encryptor implements SymmetricEncryptor {
      */
     private static final int IV_LENGTH = 16;
     /**
-     * 加密变换（CBC + PKCS5——显式 IV，规避 forge 坑② ECB 同明文同密文）
+     * 加密变换（CBC + PKCS5）
      */
     private static final String TRANSFORMATION = "SM4/CBC/PKCS5Padding";
 

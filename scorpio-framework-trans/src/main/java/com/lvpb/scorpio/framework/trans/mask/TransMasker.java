@@ -6,6 +6,7 @@ import org.jspecify.annotations.Nullable;
  * 翻译结果脱敏。由 crypto 桥注册，翻译主类不链接脱敏实现类型。
  *
  * @author lvpb
+ * @since 2026-12-17
  */
 public interface TransMasker {
 

@@ -9,15 +9,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * mq 模块配置面（27 号 Q3/Q4/Q6 裁决——全键有消费点纪律）
+ * mq 模块配置面
  *
  * <p>profile 缺省 local；可靠档只认 {@code scorpio.mq.profile=reliable}。
  * broadcast.enabled 缺省 false。</p>
  *
- * <p>transport 二段式（追加裁决）：transport=local|redis|queue；queue.type=
+ * <p>transport 二段式：transport=local|redis|queue；queue.type=
  * rocketmq（缺省）——rabbitmq/kafka 经业务自定义 EventTransport Bean 扩展。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Data
 @ConfigurationProperties(prefix = "scorpio.mq")
@@ -69,6 +70,9 @@ public class ScorpioMqProperties {
 
     /**
      * 投递档位。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     public enum Profile {
 
@@ -84,7 +88,10 @@ public class ScorpioMqProperties {
     }
 
     /**
-     * 投递通道类别（27 号追加裁决——三段阶梯）。
+     * 投递通道类别（三段阶梯）。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     public enum TransportMode {
 
@@ -106,6 +113,9 @@ public class ScorpioMqProperties {
 
     /**
      * queue 类别配置。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Data
     public static class Queue {
@@ -136,7 +146,7 @@ public class ScorpioMqProperties {
         private String consumerGroup = "scorpio-mq-consumer";
 
         /**
-         * Redis Stream 通道裁剪上限（41 号遗留⑥：原硬编码 10_000——Stream 通道
+         * Redis Stream 通道裁剪上限（原硬编码 10_000——Stream 通道
          * 长度上限，投递时 trimNonStrict 裁掉已消费旧消息防无界增长；按业务
          * 事件量与留存需要调整）
          */
@@ -144,54 +154,60 @@ public class ScorpioMqProperties {
     }
 
     /**
-     * Outbox 配置（Q4 默认参数全可配）。
+     * Outbox 配置（默认参数全可配）。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Data
     public static class Outbox {
 
         /**
-         * 调度间隔（Q4：5s 缺省）
+         * 调度间隔（5s 缺省）
          */
         private Duration dispatchInterval = Duration.ofSeconds(5);
 
         /**
-         * 每次认领上限（Q4：100）
+         * 每次认领上限（100）
          */
         private int batchSize = 100;
 
         /**
-         * 投递租约（Q4：30s——认领者崩溃后其他实例接管窗口）
+         * 投递租约（30s——认领者崩溃后其他实例接管窗口）
          */
         private Duration leaseDuration = Duration.ofSeconds(30);
 
         /**
-         * 死信线（Q4：8 次）
+         * 死信线（8 次）
          */
         private int maxRetries = 8;
 
         /**
-         * 退避表（Q4：8 档离散缺省——可配置覆盖）
+         * 退避表（8 档离散缺省——可配置覆盖）
          */
         private List<Duration> backoff = new ArrayList<>(List.of(MqConstants.DEFAULT_BACKOFF));
 
         /**
-         * DELIVERED 保留期（Q4：7d）
+         * DELIVERED 保留期（7d）
          */
         private Duration retention = Duration.ofDays(7);
 
         /**
-         * 清理每批上限（Q4：500——随调度自平衡）
+         * 清理每批上限（500——随调度自平衡）
          */
         private int cleanupBatch = 500;
 
         /**
-         * payload 上限（Q8：256KB）
+         * payload 上限（256KB）
          */
         private int payloadMaxBytes = 262144;
     }
 
     /**
      * 广播配置。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @Data
     public static class Broadcast {

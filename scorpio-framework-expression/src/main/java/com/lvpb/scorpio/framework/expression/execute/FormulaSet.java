@@ -5,17 +5,19 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * 公式集（35 号 Q6/Q8——不可变四件套核心载体）。
+ * 公式集（不可变四件套核心载体）。
  *
- * <p><b>不可变契约</b>（Q8 裁决）：组装后不可改（字段公式绑定/依赖序
+ * <p><b>不可变契约</b>：组装后不可改（字段公式绑定/依赖序
  * 全部冻结）——要改=新 FormulaSet（版本锁定语义：旧流程实例继续用旧集）。
  * 组装权归调用方（表单/流程模块从自己的公式定义存储构建）；同版本
  * 重复组装幂等；单表达式场景走 ExpressionService 不经本类。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public final class FormulaSet {
 
@@ -99,12 +101,12 @@ public final class FormulaSet {
             Set<String> dependsOn) {
 
         /**
-         * 表达式摘要（Q7——前 64 字符+hash，日志不落全文）。
+         * 表达式摘要（前 64 字符+hash，日志不落全文）。
          *
          * @return 摘要
          */
         public String digest() {
-            String text = (sourceText) == null ? "" : sourceText;
+            String text = Objects.isNull(sourceText) ? "" : sourceText;
             String head = text.length() > 64 ? text.substring(0, 64) + "..." : text;
             return head + " (#" + Integer.toHexString(text.hashCode()) + ")";
         }

@@ -12,16 +12,17 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 租户隔离模式解析器——<b>模式判定唯一判定点</b>（16 号规格 Q-T02 覆盖机制）
+ * 租户隔离模式解析器——<b>模式判定唯一判定点</b>（覆盖机制）
  *
  * <p>解析优先级两级：{@code 租户声明（TenantInfo.isolationMode 非空）> 全局默认
  * （yml isolation-mode）}。三个消费方（RoutingFilter/开通链/SCHEMA 拦截）
  * 全部经本解析器——无第二套判定。</p>
  *
  * <p>SCHEMA 值在单点拦截：租户声明或全局默认为 SCHEMA → fail-fast
- * （10020050102——16 号 Q-T06 契约预留）。</p>
+ * （10020050102——契约预留）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class TenantIsolationResolver {
 
@@ -40,7 +41,7 @@ public class TenantIsolationResolver {
      *
      * @param properties      模块配置面（非 null）
      * @param tenantProvider  租户提供者（可空——未注册时租户声明级覆盖不可用，
-     *                         全部走全局默认）
+     * 全部走全局默认）
      */
     public TenantIsolationResolver(@NonNull ScorpioTenantProperties properties,
                                    @Nullable TenantProvider tenantProvider) {
@@ -71,10 +72,10 @@ public class TenantIsolationResolver {
      */
     @Nullable
     public TenantIsolationMode resolveDeclared(@Nullable Long tenantId) {
-        if (tenantId == null || tenantProvider == null) {
+        if (Objects.isNull(tenantId) || Objects.isNull(tenantProvider)) {
             return null;
         }
         TenantInfo info = tenantProvider.findById(tenantId);
-        return info != null ? info.isolationMode() : null;
+        return Objects.nonNull(info) ? info.isolationMode() : null;
     }
 }

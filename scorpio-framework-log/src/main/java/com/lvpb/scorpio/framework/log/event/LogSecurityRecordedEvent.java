@@ -9,14 +9,13 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * 安全日志可靠事件（39 号 Q5——安全事件追溯不丢，RELIABLE 缺省档）。
+ * 安全日志可靠事件（安全事件追溯不丢，RELIABLE 缺省档）。
  *
  * <p><b>消费者</b>：{@code LogStoreEventListener} → {@code LogStore#saveSecurity}；
- * <b>来源</b>：首期 LogService.recordSecurity 编程式 API（protection
- * 事件源缺席——Q5 登记缺口，演进接入）；<b>红线</b>：reason 字段
- * 元数据级（不含攻击 payload）。</p>
+ * <b>来源</b>：{@code LogService.recordSecurity}。{@code reason} 只记元数据，不记攻击载荷。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @EqualsAndHashCode(callSuper = true)
 @Data

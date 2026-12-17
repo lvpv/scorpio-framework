@@ -8,9 +8,11 @@ import cn.dev33.satoken.util.SaResult;
 import cn.dev33.satoken.sso.exception.SaSsoException;
 import cn.dev33.satoken.sso.error.SaSsoErrorCode;
 import com.lvpb.scorpio.framework.sso.constant.SsoConstants;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.core.Ordered;
+import org.springframework.util.StringUtils;
 
 /**
  * Client 注销隔离：向中心 {@code pushS/signout} 后，本端仅
@@ -26,21 +28,34 @@ import org.springframework.core.Ordered;
 @Slf4j
 public class SaSsoClientLogoutIsolateConfigurer implements SmartInitializingSingleton, Ordered {
 
+    /**
+     * 全部单例就绪后做启动检查或注册。
+     *
+     * {@inheritDoc}
+     */
     @Override
     public void afterSingletonsInstantiated() {
         SaSsoClientTemplate original = SaSsoClientProcessor.instance.ssoClientTemplate;
         SaSsoClientProcessor.instance.ssoClientTemplate = new SaSsoClientTemplate() {
+            /**
+             * 按接口约定实现。
+             *
+             * {@inheritDoc}
+             *
+             * @param loginId 登录标识
+             * @param logoutParameter 注销参数
+             */
             @Override
             public void ssoLogout(Object loginId, SaLogoutParameter logoutParameter) {
                 Object centerId = strategy.convertLoginIdToCenterId.run(loginId);
                 SaSsoMessage message = buildSignoutMessage(centerId, logoutParameter);
                 SaResult result = pushMessageAsSaResult(message);
-                if (result.getCode() == null || SaResult.CODE_SUCCESS != result.getCode()) {
+                if (Objects.isNull(result.getCode()) || SaResult.CODE_SUCCESS != result.getCode()) {
                     throw new SaSsoException(result.getMsg()).setCode(SaSsoErrorCode.CODE_30006);
                 }
                 // 只清本端当前 token，不动同 loginId 下中心会话（共享 Redis）
                 String token = getStpLogicOrGlobal().getTokenValue();
-                if (((token) != null && !(token).isBlank())) {
+                if ((StringUtils.hasText((token)))) {
                     getStpLogicOrGlobal().logoutByTokenValue(token);
                 } else {
                     getStpLogicOrGlobal().logout(loginId, logoutParameter);
@@ -54,6 +69,13 @@ public class SaSsoClientLogoutIsolateConfigurer implements SmartInitializingSing
                 SsoConstants.LOG_PREFIX);
     }
 
+    /**
+     * 返回顺序。数值越小越先执行。
+     *
+     * {@inheritDoc}
+     *
+     * @return 数值
+     */
     @Override
     public int getOrder() {
         return Ordered.LOWEST_PRECEDENCE;

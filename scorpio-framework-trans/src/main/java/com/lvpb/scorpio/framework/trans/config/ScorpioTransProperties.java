@@ -9,6 +9,7 @@ import java.time.Duration;
  * trans 配置。缺省零配置即可翻译。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Data
 @ConfigurationProperties(prefix = "scorpio.trans")

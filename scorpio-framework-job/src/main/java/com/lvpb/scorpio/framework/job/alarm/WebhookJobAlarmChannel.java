@@ -4,9 +4,11 @@ import com.lvpb.scorpio.framework.core.util.JsonUtils;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiConsumer;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * JOB_WEBHOOK 告警：有 outbound 发送器时走受控出站；未启用则拒绝发送并告警。
@@ -14,6 +16,7 @@ import org.jspecify.annotations.Nullable;
  * <p>不直接依赖 outbound 类型，避免 optional 未引入时 ClassNotFound。</p>
  *
  * @author lvpb
+ * @since 2026-12-14
  */
 @Slf4j
 public class WebhookJobAlarmChannel implements JobAlarmChannel {
@@ -30,18 +33,28 @@ public class WebhookJobAlarmChannel implements JobAlarmChannel {
         this.sender = sender;
     }
 
+    /**
+     * 返回通道。
+     *
+     * @return 文本
+     */
     @Override
     public String channel() {
         return "WEBHOOK";
     }
 
+    /**
+     * 告警。
+     *
+     * @param message 说明
+     */
     @Override
     public void alarm(JobAlarmMessage message) {
         String target = message.target();
-        if (target == null || target.isBlank()) {
+        if (!StringUtils.hasText(target)) {
             return;
         }
-        if (sender == null) {
+        if (Objects.isNull(sender)) {
             log.warn("[scorpio][job] Webhook 告警跳过：scorpio.outbound 未启用（target: {}）", redact(target));
             return;
         }
@@ -60,7 +73,7 @@ public class WebhookJobAlarmChannel implements JobAlarmChannel {
     }
 
     private static String redact(@Nullable String url) {
-        if (url == null) {
+        if (Objects.isNull(url)) {
             return "";
         }
         int query = url.indexOf('?');

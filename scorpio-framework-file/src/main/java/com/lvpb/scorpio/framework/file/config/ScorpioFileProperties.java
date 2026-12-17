@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.util.StringUtils;
@@ -14,24 +15,55 @@ import org.springframework.util.StringUtils;
  * <p>主开关 {@code profile}：path / object / transfer / library / ops。默认未写时由装配解析为 path（无 Store）或失败（有 Store）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Data
 @ConfigurationProperties(prefix = "scorpio.file")
 public class ScorpioFileProperties {
 
     public static final String PROFILE_PATH = "path";
+    /**
+     * 档位：对象。
+     */
     public static final String PROFILE_OBJECT = "object";
+    /**
+     * 档位：TRANSFER。
+     */
     public static final String PROFILE_TRANSFER = "transfer";
+    /**
+     * 档位：LIBRARY。
+     */
     public static final String PROFILE_LIBRARY = "library";
+    /**
+     * 档位：OPS。
+     */
     public static final String PROFILE_OPS = "ops";
 
+    /**
+     * 持久化：EPHEMERAL。
+     */
     public static final String PERSISTENCE_EPHEMERAL = "ephemeral";
+    /**
+     * 持久化：DURABLE。
+     */
     public static final String PERSISTENCE_DURABLE = "durable";
 
+    /**
+     * EXPOSUREEMBEDDED。
+     */
     public static final String EXPOSURE_EMBEDDED = "embedded";
+    /**
+     * EXPOSUREEXTERNAL。
+     */
     public static final String EXPOSURE_EXTERNAL = "external";
 
+    /**
+     * 访问NONE。
+     */
     public static final String ACCESS_NONE = "none";
+    /**
+     * 访问登录。
+     */
     public static final String ACCESS_LOGIN = "login";
 
     /** 模块总开关 */
@@ -116,7 +148,7 @@ public class ScorpioFileProperties {
      * @return 规范化后的 profile，空串表示未写
      */
     public String normalizedProfile() {
-        return profile == null ? "" : profile.trim().toLowerCase(Locale.ROOT);
+        return Objects.isNull(profile) ? "" : profile.trim().toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -149,14 +181,14 @@ public class ScorpioFileProperties {
         if (StringUtils.hasText(basePath)) {
             return basePath.trim();
         }
-        return localStoragePath == null || localStoragePath.isBlank() ? "./data/file" : localStoragePath.trim();
+        return !StringUtils.hasText(localStoragePath) ? "./data/file" : localStoragePath.trim();
     }
 
     /**
      * @return 去掉尾部斜杠的 path URL 前缀
      */
     public String resolvedPublicPathPrefix() {
-        String prefix = publicPathPrefix == null || publicPathPrefix.isBlank() ? "/files" : publicPathPrefix.trim();
+        String prefix = !StringUtils.hasText(publicPathPrefix) ? "/files" : publicPathPrefix.trim();
         while (prefix.endsWith("/")) {
             prefix = prefix.substring(0, prefix.length() - 1);
         }
@@ -170,7 +202,7 @@ public class ScorpioFileProperties {
      * @return 去掉尾部斜杠的 library PUBLIC 前缀
      */
     public String resolvedPublicPrefix() {
-        String prefix = publicContentPathPrefix == null || publicContentPathPrefix.isBlank()
+        String prefix = !StringUtils.hasText(publicContentPathPrefix)
                 ? "/file/public" : publicContentPathPrefix.trim();
         while (prefix.endsWith("/")) {
             prefix = prefix.substring(0, prefix.length() - 1);
@@ -182,7 +214,7 @@ public class ScorpioFileProperties {
      * @return 去掉尾斜杠的 domain
      */
     public String resolvedDomain() {
-        String value = domain == null ? "" : domain.trim();
+        String value = Objects.isNull(domain) ? "" : domain.trim();
         while (value.endsWith("/")) {
             value = value.substring(0, value.length() - 1);
         }

@@ -20,18 +20,19 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * 加密器工厂（23 号 Q1——SPI 注册制收集 + 混搭配置驱动）
+ * 加密器工厂（SPI 注册制收集 + 混搭配置驱动）
  *
- * <p><b>注册制</b>（vs 旧平台构造器写死 EnumMap）：实现全部经容器收集、按
+ * <p><b>注册制</b>：实现全部经容器收集、按
  * {@code algorithm()} 码建索引——内置六实现由装配类注册，业务以同码 Bean
- * 覆盖实现（S-Default 姿势），将来自定义算法码随枚举扩展即自动入册。</p>
+ * 覆盖实现，将来自定义算法码随枚举扩展即自动入册。</p>
  *
- * <p><b>启动 fail-fast</b>（构造器三查，S-Fail 精神）：同码多实现 / 配置算法
+ * <p><b>启动 fail-fast</b>：同码多实现 / 配置算法
  * 不受支持 / 默认算法无注册——三者任一命中即启动失败，不带病运行。</p>
  *
  * <p>线程安全：构造后全字段不可变，方法无状态可并发调用。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class EncryptorFactory {
 
@@ -79,9 +80,8 @@ public class EncryptorFactory {
         this.defaultAsymmetric = parseAsymmetric(properties.getAsymmetricAlgorithm());
         this.defaultHash = parseHash(properties.getHashAlgorithm());
         // 三默认算法实现即刻查验——注册缺失启动期暴露，不带病到运行期
-        //（非对称/散列取件方法随密钥协商三件套落地再加工——Q5 留位含算法实现
-        //  与注册收集，不含无消费便捷方法；配置非法仍在此 fail-fast。
-        //  this. 前缀必须显式——构造器参数同名遮蔽字段，裸名会绑到 List 参数）
+        // （非对称/散列取件方法随密钥协商三件套落地再加工，配置非法仍在此 fail-fast。
+        // this. 前缀必须显式，构造器参数同名遮蔽字段，裸名会绑到 List 参数）
         requireRegistered(this.symmetricEncryptors.get(defaultSymmetric), "对称", defaultSymmetric);
         requireRegistered(this.asymmetricEncryptors.get(defaultAsymmetric), "非对称", defaultAsymmetric);
         requireRegistered(this.digesters.get(defaultHash), "散列", defaultHash);
@@ -169,13 +169,13 @@ public class EncryptorFactory {
      */
     private <A, E> Map<A, E> indexBy(Collection<E> implementations, Function<E, A> keyGetter, String category) {
         Map<A, E> index = new LinkedHashMap<>();
-        if ((implementations == null || implementations.isEmpty())) {
+        if ((Objects.isNull(implementations) || implementations.isEmpty())) {
             return index;
         }
         for (E implementation : implementations) {
             A algorithm = keyGetter.apply(implementation);
             E previous = index.putIfAbsent(algorithm, implementation);
-            if (previous != null) {
+            if (Objects.nonNull(previous)) {
                 throw new FrameworkException(CryptoReason.ALGORITHM_DUPLICATE,
                         category + "算法 " + algorithm + " 注册了多个实现: "
                                 + previous.getClass().getName() + " / " + implementation.getClass().getName(),
@@ -193,7 +193,7 @@ public class EncryptorFactory {
      * @return 实现
      */
     private <E> E requireRegistered(E implementation, String category, Object algorithm) {
-        if (implementation == null) {
+        if (Objects.isNull(implementation)) {
             throw new FrameworkException(CryptoReason.ALGORITHM_NOT_REGISTERED,
                     category + "算法 " + algorithm + " 的实现未注册——请检查对应 SPI Bean", null);
         }

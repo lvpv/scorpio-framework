@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.util.StringUtils;
 
 /**
  * 动态数据源生命周期管理器
@@ -22,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 供 tenant 模块（租户路由）和 connector 模块（外部数据源）调用。
  *
  * @author lvpb
- * @date 2026-09-08
+ * @since 2026-09-08
  */
 @Slf4j
 public class DynamicDataSourceManager {
@@ -35,7 +36,7 @@ public class DynamicDataSourceManager {
     private final DruidDataSourceCreator creator;
 
     /**
-     * per-key 锁容器 —— 确保同一数据源的并发创建只执行一次
+     * per-key 锁容器 ——确保同一数据源的并发创建只执行一次
      * <p>
      * 不同 dsKey 之间不互斥（租户 A 创建数据源不影响租户 B），
      * 同一 dsKey 并发创建只有一个执行 create()。
@@ -183,7 +184,7 @@ public class DynamicDataSourceManager {
      *
      * <p>参数约束：
      * <ul>
-     *   <li>maxWait ≤ 30000ms（30 秒）—— 超过大概率连接池耗尽或 DB 不可达，快速失败更安全</li>
+     *   <li>maxWait ≤ 30000ms（30 秒）——超过大概率连接池耗尽或 DB 不可达，快速失败更安全</li>
      *   <li>maxActive ≥ minIdle</li>
      *   <li>initialSize ≤ maxActive</li>
      *   <li>maxActive ≥ 1</li>
@@ -215,7 +216,7 @@ public class DynamicDataSourceManager {
         if (maxActive < 1) {
             throw new FrameworkException(DataSourceReason.POOL_CONFIG_INVALID, "连接池参数校验失败：maxActive 至少为 1");
         }
-        if (testWhileIdle && (validationQuery == null || validationQuery.isBlank())) {
+        if (testWhileIdle && (!StringUtils.hasText(validationQuery))) {
             throw new FrameworkException(DataSourceReason.POOL_CONFIG_INVALID, "连接池参数校验失败：testWhileIdle=true 时必须配置 validationQuery");
         }
     }

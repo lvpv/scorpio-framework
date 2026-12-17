@@ -14,31 +14,14 @@ import org.apache.ibatis.reflection.MetaObject;
 import org.jspecify.annotations.NonNull;
 
 /**
- * 审计字段自动填充器（14 号规格 Q-M05）
+ * 审计字段填充。只在字段当前为 null 时写入，业务已赋值的不覆盖。
  *
- * <p><b>strict 单通道</b>：全部走 strictFill 系——仅当字段当前为 null 时填充，
- * 业务显式设置的值永远优先（比如手工归档数据指定 createBy），框架只兜底不覆盖。
- * 弃 Forge 双通道（instanceof BaseEntity + 手动 setter——绕过注解语义、双逻辑维护）。</p>
- *
- * <p><b>单一权威源</b>（Q-M05 裁决）：操作人只读
- * {@link ExecutionIdentityContext#getIdentity()}，取值链
- * {@code actorUserId → serviceUserId → null}；<b>不 fallback UserContext</b>——
- * auth(F3) 的双写契约由其模块测试防，不由读侧兜底遮丑。无身份填 null——
- * 不编造"0 号系统用户"。</p>
- *
- * <p><b>tenantId 前置填充</b>（14 号规格 Q-M04）：F2 阶段即按字段名约定填充
- * （读 {@link TenantContext}，strict 对无该字段的实体天然 no-op）——F3 的
- * TenantBaseEntity 子类引入后自动获得填充，mybatis 侧零改动；无租户上下文时
- * 跳过（不硬编码平台租户 ID，"单租户默认 1"由 tenant 模块写入上下文）。</p>
- *
- * <p><b>F2 中间态</b>：auth 未落地前 createBy/updateBy 恒 null 属设计内行为
- * （14 号规格"分阶段接通"）；接通后新数据自动带操作人，历史 null 不回填——
- * 它真实记录着"当时无身份链"。</p>
- *
- * <p><b>异常 fail-fast</b>（Forge 采纳）：填充异常包装
- * {@link MybatisReason#AUDIT_FILL_FAILED} 中断业务——审计静默断链比启动失败更危险。</p>
+ * <p>操作人只读 {@link ExecutionIdentityContext}：actorUserId，否则 serviceUserId，再否则不填。不读 {@code UserContext}，没有身份时不写 0。
+ * {@code tenantId} 在有租户上下文且实体有该字段时填充，没有上下文则跳过。
+ * 填充失败抛 {@link MybatisReason#AUDIT_FILL_FAILED}，不吞掉。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class AuditMetaObjectHandler implements MetaObjectHandler {
 
@@ -57,17 +40,16 @@ public class AuditMetaObjectHandler implements MetaObjectHandler {
             Long operator = resolveOperatorId();
             this.strictInsertFill(metaObject, AuditFields.CREATE_TIME, LocalDateTime.class, now);
             this.strictInsertFill(metaObject, AuditFields.UPDATE_TIME, LocalDateTime.class, now);
-            if (operator != null) {
+            if (Objects.nonNull(operator)) {
                 this.strictInsertFill(metaObject, AuditFields.CREATE_BY, Long.class, operator);
                 this.strictInsertFill(metaObject, AuditFields.UPDATE_BY, Long.class, operator);
             }
             Long tenantId = TenantContext.getTenantId();
-            if (tenantId != null) {
+            if (Objects.nonNull(tenantId)) {
                 this.strictInsertFill(metaObject, AuditFields.TENANT_ID, Long.class, tenantId);
             }
             this.strictInsertFill(metaObject, AuditFields.DEL_FLAG, Long.class, 0L);
         } catch (Exception e) {
-            // P2 修复：挂 cause——原始填充异常链不断（排障锚点）
             throw new FrameworkException(MybatisReason.AUDIT_FILL_FAILED, e.getMessage(), e);
         }
     }
@@ -82,11 +64,10 @@ public class AuditMetaObjectHandler implements MetaObjectHandler {
         try {
             this.strictUpdateFill(metaObject, AuditFields.UPDATE_TIME, LocalDateTime.class, LocalDateTime.now());
             Long operator = resolveOperatorId();
-            if (operator != null) {
+            if (Objects.nonNull(operator)) {
                 this.strictUpdateFill(metaObject, AuditFields.UPDATE_BY, Long.class, operator);
             }
         } catch (Exception e) {
-            // P2 修复：挂 cause——原始填充异常链不断（排障锚点）
             throw new FrameworkException(MybatisReason.AUDIT_FILL_FAILED, e.getMessage(), e);
         }
     }
@@ -98,7 +79,7 @@ public class AuditMetaObjectHandler implements MetaObjectHandler {
      */
     private Long resolveOperatorId() {
         ExecutionIdentity identity = ExecutionIdentityContext.getIdentity();
-        if (identity == null) {
+        if (Objects.isNull(identity)) {
             return null;
         }
         return Objects.requireNonNullElse(identity.getActorUserId(), identity.getServiceUserId());

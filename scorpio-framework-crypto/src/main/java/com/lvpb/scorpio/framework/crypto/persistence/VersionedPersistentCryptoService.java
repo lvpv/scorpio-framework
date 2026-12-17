@@ -10,26 +10,28 @@ import com.lvpb.scorpio.framework.crypto.exception.CryptoReason;
 import com.lvpb.scorpio.framework.crypto.key.KeyResolutionChain;
 import com.lvpb.scorpio.framework.crypto.spi.KeySource.ResolvedKey;
 import org.jspecify.annotations.Nullable;
+import java.util.Objects;
 
 /**
- * FPC1 版本化持久化加密服务（23 号 Q4——格式进框架，迁移编排归业务）
+ * FPC1 版本化持久化加密服务（格式进框架，迁移编排归业务）
  *
  * <p><b>写入</b>：恒产 FPC1（{@code FPC1:{ALGO}:{keyId}:{payload}}）——密钥与算法
  * 经解析链取当前生效值（租户覆盖算法优先，否则全局配置默认）。</p>
  *
  * <p><b>读取</b>（decrypt 五分支）：</p>
  * <ul>
- *   <li>空值 → 原样保留</li>
- *   <li>ACTIVE → 按密文头算法 + 解析链密钥解密</li>
- *   <li>LEGACY（非 FPC1）→ fail-closed（须先走 {@link #reencrypt} 迁移）</li>
- *   <li>STALE_KEY → fail-closed</li>
- *   <li>UNKNOWN → fail-closed</li>
- * </ul>
+ * <li>空值 → 原样保留</li>
+ * <li>ACTIVE → 按密文头算法 + 解析链密钥解密</li>
+ * <li>LEGACY（非 FPC1）→ fail-closed（须先走 {@link #reencrypt} 迁移）</li>
+ * <li>STALE_KEY → fail-closed</li>
+ * <li>UNKNOWN → fail-closed</li>
  *
+ * </ul>
  * <p><b>迁移</b>：显式调用 {@link #reencrypt} 时，LEGACY 按明文包成 FPC1；
  * 密钥轮换请先用旧钥解密回明文再换材料后 reencrypt，勿在热路径透传非 FPC1。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class VersionedPersistentCryptoService {
 
@@ -141,7 +143,7 @@ public class VersionedPersistentCryptoService {
     }
 
     private SymmetricAlgorithm effectiveAlgorithm(ResolvedKey key) {
-        return key.symmetricAlgorithm() != null
+        return Objects.nonNull(key.symmetricAlgorithm())
                 ? key.symmetricAlgorithm()
                 : factory.defaultSymmetricAlgorithm();
     }

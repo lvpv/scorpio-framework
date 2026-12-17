@@ -9,6 +9,7 @@ import java.util.Optional;
  * 文件元数据 Store SPI（框架写框架读；实现在进程内台账或平台 JDBC）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface FileMetadataStore {
 

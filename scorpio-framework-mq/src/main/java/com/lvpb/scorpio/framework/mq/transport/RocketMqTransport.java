@@ -16,9 +16,10 @@ import org.apache.rocketmq.common.message.MessageExt;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 
 /**
- * RocketMQ 投递通道（追加裁决——queue.type 默认实现，原生 client 自管生命周期）
+ * RocketMQ 投递通道（queue.type 默认实现，原生 client 自管生命周期）
  *
  * <p><b>技术选型</b>：不用 rocketmq-spring-boot-starter（规避 SB4 兼容风险）——
  * 原生 DefaultMQProducer/DefaultMQPushConsumer，装配期 start、销毁期 shutdown。</p>
@@ -30,6 +31,7 @@ import java.nio.charset.StandardCharsets;
  * keys=eventId——控制台按类型/事件 ID 可查。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class RocketMqTransport implements EventTransport, AutoCloseable {
@@ -57,19 +59,14 @@ public class RocketMqTransport implements EventTransport, AutoCloseable {
 
         this.producer = new DefaultMQProducer(queue.getProducerGroup());
         producer.setNamesrvAddr(queue.getNameServer());
-        // 显式关闭 VIP 通道（listenPort-2=10909——4.x 客户端默认开启的历史包袱；5.x
-        // 缺省关但显式声明防升级漂移；未映射 10909 的部署形态下 VIP 连接报
-        // RemotingConnectException connect to x:10909 failed）
+        // 关闭 VIP 通道。该通道端口是监听端口减 2（10909）；没单独映射时连接会失败。
         producer.setSendMessageWithVIPChannel(false);
         producer.start();
 
         this.consumer = new DefaultMQPushConsumer(queue.getConsumerGroup());
         consumer.setNamesrvAddr(queue.getNameServer());
-        // 41 号遗留⑥（三A-P2）：批消费单条异常整批重投——RocketMQ 推模式
-        // 并发监听器的 ack 粒度只到批，无法批内单条 NACK；若 batch>1，
-        // 第 N 条异常 RECONSUME_LATER 会把前 N-1 条已消费成功的也重投
-        // （下游重复消费）。显式钉 batch=1（当前客户端缺省即 1——显式声明
-        // 防配置漂移重新引入该危害），单条异常 → 单条 broker 重试 + DLQ。
+        // 推模式按批确认。批大小大于 1 时，一条失败会把同批已成功的消息重新投递。
+        // 固定每批 1 条，失败只重试这一条。
         consumer.setConsumeMessageBatchMaxSize(1);
         consumer.subscribe(queue.getTopic(), "*");
         consumer.registerMessageListener((MessageListenerConcurrently) (messages, context) -> {
@@ -106,6 +103,11 @@ public class RocketMqTransport implements EventTransport, AutoCloseable {
         }
     }
 
+    /**
+     * 投递方法返回时，Outbox 是否已经完成。
+     *
+     * @return 是否满足
+     */
     @Override
     public boolean completesOutboxOnReturn() {
         return false;
@@ -118,7 +120,7 @@ public class RocketMqTransport implements EventTransport, AutoCloseable {
         String payload = new String(messageExt.getBody(), StandardCharsets.UTF_8);
         String eventType = messageExt.getTags();
         Class<? extends DomainEvent> type = registry.resolve(eventType);
-        if (type == null) {
+        if (Objects.isNull(type)) {
             throw new IllegalStateException("未知事件类型: " + eventType);
         }
         DomainEvent event;

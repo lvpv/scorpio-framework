@@ -1,7 +1,7 @@
 package com.lvpb.scorpio.framework.auth.session;
 
 /**
- * TokenSession / Account-Session 键（对齐 forge：租户在 Session，不在 loginId）。
+ * TokenSession / Account-Session 键。
  *
  * @author lvpb
  * @since 2026-12-04

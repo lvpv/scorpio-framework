@@ -49,6 +49,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * 文件服务（契约 24）。
@@ -57,6 +58,7 @@ import org.jspecify.annotations.Nullable;
  * library/ops：现行 upload / openContent / 受众；须显式 profile。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class FileService {
@@ -135,6 +137,8 @@ public class FileService {
      * @param metadata 元数据
      * @param purpose  票内用途
      * @param body     内容流
+     * @author lvpb
+     * @since 2026-12-02
      */
     public record OpenedFile(FileMetadata metadata, ReadPurpose purpose, InputStream body) {
     }
@@ -147,14 +151,14 @@ public class FileService {
      */
     public FilePutResult put(FileUploadCommand command) {
         requirePathApi();
-        if (command == null) {
+        if (Objects.isNull(command)) {
             throw new FrameworkException(FileReason.FILE_NAME_INVALID);
         }
-        if (command.audience() != null || command.role() != null
-                || (command.businessType() != null && !command.businessType().isBlank()) || (command.businessId() != null && !command.businessId().isBlank())) {
+        if (Objects.nonNull(command.audience()) || Objects.nonNull(command.role())
+                || (StringUtils.hasText(command.businessType())) || (StringUtils.hasText(command.businessId()))) {
             throw new FrameworkException(FileReason.FILE_PROFILE_UNSUPPORTED);
         }
-        if ((properties.resolvedDomain() == null || properties.resolvedDomain().isBlank())) {
+        if ((!StringUtils.hasText(properties.resolvedDomain()))) {
             throw new FrameworkException(FileReason.FILE_DOMAIN_REQUIRED);
         }
         String basename = validator.validateName(command.originalName());
@@ -176,7 +180,7 @@ public class FileService {
     public String urlOf(String objectKey) {
         requirePathApi();
         assertSafeObjectKey(objectKey);
-        if ((properties.resolvedDomain() == null || properties.resolvedDomain().isBlank())) {
+        if ((!StringUtils.hasText(properties.resolvedDomain()))) {
             throw new FrameworkException(FileReason.FILE_DOMAIN_REQUIRED);
         }
         return properties.resolvedDomain() + properties.resolvedPublicPathPrefix() + "/" + objectKey;
@@ -222,8 +226,8 @@ public class FileService {
         validator.validateSize(digest.size());
         quotaService.checkQuota(tenantId, digest.size());
 
-        FileAudience audience = command.audience() == null ? FileAudience.PRIVATE : command.audience();
-        FileRole role = command.role() == null ? FileRole.LIBRARY : command.role();
+        FileAudience audience = Objects.isNull(command.audience()) ? FileAudience.PRIVATE : command.audience();
+        FileRole role = Objects.isNull(command.role()) ? FileRole.LIBRARY : command.role();
         Owner owner = resolveOwner(command);
         String mime = declaredMime(command);
 
@@ -231,7 +235,7 @@ public class FileService {
         if (hit.isPresent()) {
             return attachExisting(tenantId, command, hit.get(), basename, extension, mime, digest, audience, role, owner);
         }
-        String bucket = (config.bucketName() == null || config.bucketName().isBlank() ? "scorpio-file" : config.bucketName());
+        String bucket = (!StringUtils.hasText(config.bucketName()) ? "scorpio-file" : config.bucketName());
         String objectKey = generateObjectKey(extension);
         ObjectStorage storage = storageOf(config);
         storage.upload(bucket, objectKey, new ByteArrayInputStream(digest.content()), digest.size(), mime);
@@ -272,7 +276,7 @@ public class FileService {
         requireLibraryApi();
         Long tenantId = requireTenant();
         requireStores();
-        if (session == null || !tenantId.equals(session.tenantId())) {
+        if (Objects.isNull(session) || !tenantId.equals(session.tenantId())) {
             throw new FrameworkException(FileReason.FILE_TENANT_REQUIRED);
         }
         StorageConfig config = configStore.findById(session.storageConfigId())
@@ -300,8 +304,8 @@ public class FileService {
         String extension = validator.validateType(basename, declaredMime(command), digest.magicHeader());
         validator.validateSize(digest.size());
         quotaService.checkQuota(tenantId, digest.size());
-        FileAudience effectiveAudience = audience == null ? FileAudience.PRIVATE : audience;
-        FileRole effectiveRole = role == null ? FileRole.LIBRARY : role;
+        FileAudience effectiveAudience = Objects.isNull(audience) ? FileAudience.PRIVATE : audience;
+        FileRole effectiveRole = Objects.isNull(role) ? FileRole.LIBRARY : role;
         Owner owner = resolveOwner(command);
         String mime = declaredMime(command);
         Optional<FileBlob> hit = blobStore.findByDigest(tenantId, digest.sha256(), digest.size());
@@ -355,12 +359,12 @@ public class FileService {
      */
     public InputStream readContentInTenant(Long tenantId, String fileId, ReadPurpose purpose) {
         requireLibraryApi();
-        if (tenantId == null) {
+        if (Objects.isNull(tenantId)) {
             throw new FrameworkException(FileReason.FILE_TENANT_REQUIRED);
         }
         FileMetadata metadata = requireFile(tenantId, fileId);
         FileAccessContext context = currentContext();
-        if (context.tenantId() == null || !tenantId.equals(context.tenantId())) {
+        if (Objects.isNull(context.tenantId()) || !tenantId.equals(context.tenantId())) {
             throw new FrameworkException(FileReason.FILE_TENANT_REQUIRED);
         }
         assertCanRead(metadata, context);
@@ -435,7 +439,7 @@ public class FileService {
         Long tenantId = requireTenant();
         FileMetadata metadata = requireFile(tenantId, fileId);
         assertCanRead(metadata, currentContext());
-        ReadPurpose effective = purpose == null ? ReadPurpose.BROWSE : purpose;
+        ReadPurpose effective = Objects.isNull(purpose) ? ReadPurpose.BROWSE : purpose;
         return new OpenedFile(metadata, effective, openStream(metadata, effective));
     }
 
@@ -470,7 +474,7 @@ public class FileService {
      * @param purge     CDN，可空
      */
     public void bindExtensions(List<AttachedAccessCallback> callbacks, @Nullable CdnPurge purge) {
-        this.attachedCallbacks = callbacks == null ? List.of() : List.copyOf(callbacks);
+        this.attachedCallbacks = Objects.isNull(callbacks) ? List.of() : List.copyOf(callbacks);
         this.cdnPurge = purge;
     }
 
@@ -531,7 +535,7 @@ public class FileService {
         assertCanWrite(metadata, currentContext());
         String previousPublic = metadata.audience() == FileAudience.PUBLIC ? stableContentUrl(metadata) : null;
         metadataStore.updateAudience(tenantId, fileId, audience, metadata.audienceVersion() + 1);
-        if (previousPublic != null && audience != FileAudience.PUBLIC && cdnPurge != null) {
+        if (Objects.nonNull(previousPublic) && audience != FileAudience.PUBLIC && Objects.nonNull(cdnPurge)) {
             cdnPurge.purge(previousPublic);
         }
     }
@@ -548,8 +552,8 @@ public class FileService {
         Long tenantId = requireTenant();
         FileMetadata metadata = requireFile(tenantId, fileId);
         assertCanRead(metadata, currentContext());
-        Duration effective = ttl == null ? properties.getPresignedUrlTtl() : ttl;
-        if (effective == null || effective.compareTo(Duration.ofHours(1)) > 0) {
+        Duration effective = Objects.isNull(ttl) ? properties.getPresignedUrlTtl() : ttl;
+        if (Objects.isNull(effective) || effective.compareTo(Duration.ofHours(1)) > 0) {
             effective = Duration.ofHours(1);
         }
         ObjectStorage storage = storageOf(metadata);
@@ -571,7 +575,7 @@ public class FileService {
         FileMetadata metadata = requireFile(tenantId, fileId);
         assertCanWrite(metadata, currentContext());
         metadataStore.markDeleted(tenantId, fileId);
-        if (metadata.blobId() != null && blobStore != null) {
+        if (Objects.nonNull(metadata.blobId()) && Objects.nonNull(blobStore)) {
             blobStore.decrementRef(metadata.blobId());
         }
         subtractUsage(tenantId, metadata.ownerType(), metadata.ownerId(), metadata.size());
@@ -627,7 +631,7 @@ public class FileService {
     }
 
     private InputStream openStream(FileMetadata metadata, ReadPurpose purpose) {
-        ReadPurpose effective = purpose == null ? ReadPurpose.DOWNLOAD : purpose;
+        ReadPurpose effective = Objects.isNull(purpose) ? ReadPurpose.DOWNLOAD : purpose;
         if (effective == ReadPurpose.DOWNLOAD) {
             metadataStore.incrementDownloadCount(metadata.tenantId(), metadata.fileId());
         }
@@ -638,7 +642,7 @@ public class FileService {
     private FileDigests.DigestResult digestAndScan(FileUploadCommand command, String basename) {
         try {
             FileDigests.DigestResult digest = FileDigests.digest(command.stream());
-            if (scanner != null) {
+            if (Objects.nonNull(scanner)) {
                 FileScanner.ScanResult scan = scanner.scan(new ByteArrayInputStream(digest.content()), basename);
                 if (scan == FileScanner.ScanResult.INFECTED) {
                     throw new FrameworkException(FileReason.FILE_INFECTED);
@@ -653,7 +657,7 @@ public class FileService {
     }
 
     private void addUsage(Long tenantId, Owner owner, long bytes) {
-        if (!properties.isGovernance() || usageStore == null) {
+        if (!properties.isGovernance() || Objects.isNull(usageStore)) {
             return;
         }
         usageStore.increment(tenantId, owner.type(), owner.id(), bytes);
@@ -663,7 +667,7 @@ public class FileService {
     }
 
     private void subtractUsage(Long tenantId, String ownerType, Long ownerId, long bytes) {
-        if (!properties.isGovernance() || usageStore == null) {
+        if (!properties.isGovernance() || Objects.isNull(usageStore)) {
             return;
         }
         usageStore.decrement(tenantId, ownerType, ownerId, bytes);
@@ -679,7 +683,7 @@ public class FileService {
         if (purpose == ReadPurpose.PREVIEW && !properties.getAudit().isPreviewAuditEnabled()) {
             return;
         }
-        String extension = (metadata.extension() == null ? "" : metadata.extension());
+        String extension = (Objects.isNull(metadata.extension()) ? "" : metadata.extension());
         if (properties.getAudit().getAuditExemptTypes().contains(extension)) {
             return;
         }
@@ -689,14 +693,14 @@ public class FileService {
 
     private void appendUploadLog(FileMetadata metadata) {
         if (!properties.getAudit().isEnabled() || properties.getAudit().getAuditExemptTypes()
-                .contains((metadata.extension() == null ? "" : metadata.extension()))) {
+                .contains((Objects.isNull(metadata.extension()) ? "" : metadata.extension()))) {
             return;
         }
         appendAudit(metadata, FileDownloadLog.SOURCE_FILE, "UPLOAD");
     }
 
     private void appendAudit(FileMetadata metadata, String source, String purpose) {
-        if (downloadLogStore == null || !properties.getAudit().isEnabled()) {
+        if (Objects.isNull(downloadLogStore) || !properties.getAudit().isEnabled()) {
             return;
         }
         try {
@@ -710,10 +714,10 @@ public class FileService {
     }
 
     private StorageConfig resolveStorage(@Nullable Long configId) {
-        if (configStore == null) {
+        if (Objects.isNull(configStore)) {
             throw new FrameworkException(FileReason.FILE_STORE_REQUIRED);
         }
-        if (configId != null) {
+        if (Objects.nonNull(configId)) {
             return configStore.findById(configId).filter(StorageConfig::enabled)
                     .orElseThrow(() -> new FrameworkException(FileReason.FILE_STORAGE_CONFIG_REQUIRED));
         }
@@ -755,7 +759,7 @@ public class FileService {
         if (FileAccessGuard.isAdmin(context)) {
             return;
         }
-        if (context.userId() == null || !Objects.equals(context.tenantId(), metadata.tenantId())) {
+        if (Objects.isNull(context.userId()) || !Objects.equals(context.tenantId(), metadata.tenantId())) {
             throw new FrameworkException(FileReason.FILE_ACCESS_DENIED);
         }
         for (AttachedAccessCallback callback : attachedCallbacks) {
@@ -772,15 +776,15 @@ public class FileService {
 
     private StorageConfig decryptSecret(StorageConfig config) {
         String cipher = config.secretKeyCipher();
-        if (cipher == null || cipher.isBlank() || !cipher.startsWith("FPC1:")) {
+        if (!StringUtils.hasText(cipher) || !cipher.startsWith("FPC1:")) {
             return config;
         }
-        if (secretDecryptor == null) {
+        if (Objects.isNull(secretDecryptor)) {
             throw new FrameworkException(FileReason.FILE_SECRET_DECRYPT_FAILED,
                     "存储密钥为 FPC1 密文，但未装配 crypto");
         }
         String plain = secretDecryptor.decrypt(cipher);
-        if (plain.isBlank() || plain.startsWith("FPC1:")) {
+        if (!StringUtils.hasText(Objects.requireNonNull(plain)) || plain.startsWith("FPC1:")) {
             throw new FrameworkException(FileReason.FILE_SECRET_DECRYPT_FAILED, "存储密钥解密失败");
         }
         return new StorageConfig(config.id(), config.tenantId(), config.configName(), config.storageType(),
@@ -790,7 +794,7 @@ public class FileService {
     }
 
     private Owner resolveOwner(FileUploadCommand command) {
-        if ((command.ownerType() != null && !command.ownerType().isBlank()) && command.ownerId() != null) {
+        if ((StringUtils.hasText(command.ownerType())) && Objects.nonNull(command.ownerId())) {
             return new Owner(command.ownerType(), command.ownerId());
         }
         return new Owner(FileMetadata.OWNER_USER, Objects.requireNonNullElse(currentUserId(), 0L));
@@ -798,11 +802,11 @@ public class FileService {
 
     private String generateObjectKey(String extension) {
         String month = LocalDateTime.now().format(MONTH);
-        return month + "/" + UUID.randomUUID().toString().replace("-", "") + ((extension == null || extension.isBlank()) ? "" : "." + extension);
+        return month + "/" + UUID.randomUUID().toString().replace("-", "") + ((!StringUtils.hasText(extension)) ? "" : "." + extension);
     }
 
     private FileMetadata requireFile(Long tenantId, String fileId) {
-        if (metadataStore == null) {
+        if (Objects.isNull(metadataStore)) {
             throw new FrameworkException(FileReason.FILE_STORE_REQUIRED);
         }
         return metadataStore.findByFileId(tenantId, fileId)
@@ -811,7 +815,7 @@ public class FileService {
     }
 
     private void requireStores() {
-        if (metadataStore == null || configStore == null || blobStore == null) {
+        if (Objects.isNull(metadataStore) || Objects.isNull(configStore) || Objects.isNull(blobStore)) {
             throw new FrameworkException(FileReason.FILE_STORE_REQUIRED);
         }
     }
@@ -820,7 +824,7 @@ public class FileService {
         if (properties.isLibraryLike()) {
             throw new FrameworkException(FileReason.FILE_PROFILE_UNSUPPORTED);
         }
-        if (properties.normalizedProfile().isEmpty() && metadataStore != null) {
+        if (properties.normalizedProfile().isEmpty() && Objects.nonNull(metadataStore)) {
             throw new FrameworkException(FileReason.FILE_PROFILE_UNSUPPORTED);
         }
     }
@@ -829,18 +833,18 @@ public class FileService {
         if (properties.isPathLike()) {
             throw new FrameworkException(FileReason.FILE_PROFILE_UNSUPPORTED);
         }
-        if (properties.normalizedProfile().isEmpty() && metadataStore == null) {
+        if (properties.normalizedProfile().isEmpty() && Objects.isNull(metadataStore)) {
             throw new FrameworkException(FileReason.FILE_PROFILE_UNSUPPORTED);
         }
     }
 
     private ObjectStorage pathStorage() {
         ObjectStorage existing = pathLocalStorage;
-        if (existing != null) {
+        if (Objects.nonNull(existing)) {
             return existing;
         }
         synchronized (this) {
-            if (pathLocalStorage == null) {
+            if (Objects.isNull(pathLocalStorage)) {
                 StorageConfig config = new StorageConfig(
                         1L, 0L, "path-local", StorageConfig.TYPE_LOCAL, true, true,
                         null, null, null, "local", null, properties.resolvedBasePath(),
@@ -852,7 +856,7 @@ public class FileService {
     }
 
     private static void assertSafeObjectKey(String objectKey) {
-        if ((objectKey == null || objectKey.isBlank()) || objectKey.contains("..") || objectKey.startsWith("/")
+        if ((!StringUtils.hasText(objectKey)) || objectKey.contains("..") || objectKey.startsWith("/")
                 || objectKey.contains("\\")) {
             throw new FrameworkException(FileReason.FILE_NAME_INVALID);
         }
@@ -861,10 +865,10 @@ public class FileService {
     private Long requireTenant() {
         if (!properties.isRequireTenant()) {
             Long tenantId = TenantContext.getTenantId();
-            return tenantId == null ? 0L : tenantId;
+            return Objects.isNull(tenantId) ? 0L : tenantId;
         }
         Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
+        if (Objects.isNull(tenantId)) {
             throw new FrameworkException(FileReason.FILE_TENANT_REQUIRED);
         }
         return tenantId;
@@ -893,28 +897,28 @@ public class FileService {
     }
 
     private static Set<String> copyStrings(Set<String> values) {
-        if (values == null || values.isEmpty()) {
+        if (Objects.isNull(values) || values.isEmpty()) {
             return Set.of();
         }
         return values.stream().filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
     }
 
     private static Set<Long> copyLongs(Set<Long> values) {
-        if (values == null || values.isEmpty()) {
+        if (Objects.isNull(values) || values.isEmpty()) {
             return Set.of();
         }
         return values.stream().filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
     }
 
     private static Set<String> copyLongIds(Set<Long> values) {
-        if (values == null || values.isEmpty()) {
+        if (Objects.isNull(values) || values.isEmpty()) {
             return Set.of();
         }
         return values.stream().filter(Objects::nonNull).map(String::valueOf).collect(Collectors.toUnmodifiableSet());
     }
 
     private static String declaredMime(FileUploadCommand command) {
-        return (command.contentType() == null || command.contentType().isBlank() ? "application/octet-stream" : command.contentType());
+        return (!StringUtils.hasText(command.contentType()) ? "application/octet-stream" : command.contentType());
     }
 
     private record Owner(String type, Long id) {

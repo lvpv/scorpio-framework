@@ -3,7 +3,7 @@ package com.lvpb.scorpio.framework.policy.snapshot;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 策略刷新广播器（26 号 Q3——快照跨实例刷新的广播通道抽象）
+ * 策略刷新广播器（快照跨实例刷新的广播通道抽象）
  *
  * <p>实现形态：Redis 底座在场时为 RTopic 广播（{@code RedissonPolicyBroadcaster}，
  * 契约通道 {@code scorpio:policy:refresh}——cache 三通道样板）；底座缺席时
@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
  * Redisson 在场时经条件装配加载。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @FunctionalInterface
 public interface PolicyRefreshBroadcaster {

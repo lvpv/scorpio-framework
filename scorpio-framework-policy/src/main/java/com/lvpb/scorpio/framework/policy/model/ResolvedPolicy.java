@@ -3,11 +3,11 @@ package com.lvpb.scorpio.framework.policy.model;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 策略解析结果（26 号规格——策略可解释性载体，forge LoginCaptchaPolicy 溯源三件套精华吸收）
+ * 一次请求解析出的策略。
  *
  * <p>不可变值对象——Filter 层一次解析产出、RequestPolicyContext ThreadLocal
  * 携带、五模块共读。每维度携带 {@link DimensionSource} 溯源（管理端可回答
- * "这个接口为什么被限流/为什么匿名"——forge 可解释性精华）。</p>
+ * "这个接口为什么被限流/为什么匿名"）。</p>
  *
  * @param auth           鉴权维度生效值
  * @param tenant         租户维度生效值
@@ -20,8 +20,9 @@ import org.jspecify.annotations.Nullable;
  * @param tenantSource   租户维度来源
  * @param rateLimitSource 限流维度来源
  * @param matchedPath    匹配到的覆盖行路径（null=无覆盖行——全默认态）
- * @param normalizedUri  归一化 URI（contextPath 已剥——消费方零分叉，forge 坑⑦免疫）
+ * @param normalizedUri  归一化 URI（contextPath 已剥）
  * @author lvpb
+ * @since 2026-11-27
  */
 public record ResolvedPolicy(
         boolean auth,

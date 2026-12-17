@@ -38,10 +38,16 @@ public abstract class BaseException extends RuntimeException implements Serializ
         this.message = message;
     }
 
+    /**
+     * @return 11 位异常码
+     */
     public long getCode() {
         return exceptionCode.code();
     }
 
+    /**
+     * @return 对外消息
+     */
     @Override
     public String getMessage() {
         return message;

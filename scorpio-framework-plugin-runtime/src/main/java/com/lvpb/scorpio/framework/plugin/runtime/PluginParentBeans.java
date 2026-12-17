@@ -1,11 +1,15 @@
 package com.lvpb.scorpio.framework.plugin.runtime;
 
+import java.util.Objects;
 import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.context.ApplicationContext;
 
 /**
  * 从宿主容器抄出白名单 Bean。插件子上下文的父工厂只包含这份清单。
+ *
+ * @author lvpb
+ * @since 2026-12-15
  */
 public final class PluginParentBeans {
 
@@ -19,7 +23,7 @@ public final class PluginParentBeans {
      */
     public static ListableBeanFactory filter(ApplicationContext host, PluginApiCatalog catalog) {
         StaticListableBeanFactory factory = new StaticListableBeanFactory();
-        if (host == null || catalog == null) {
+        if (Objects.isNull(host) || Objects.isNull(catalog)) {
             return factory;
         }
         for (String name : host.getBeanDefinitionNames()) {

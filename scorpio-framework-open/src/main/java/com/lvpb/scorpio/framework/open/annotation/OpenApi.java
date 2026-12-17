@@ -25,6 +25,7 @@ import java.lang.annotation.Target;
  * 运行时行为可被 OpenApiPolicyStore 覆盖（动态 &gt; 注解 &gt; 配置路径）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Documented
 @Target({ElementType.METHOD, ElementType.TYPE})

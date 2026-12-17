@@ -9,6 +9,7 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
  * {@code scorpio.excel.profile=task}（忽略大小写）。缺省与空白都不是 task。
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 public final class ExcelTaskProfileCondition implements Condition {
 

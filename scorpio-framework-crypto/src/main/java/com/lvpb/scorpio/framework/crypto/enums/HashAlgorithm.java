@@ -1,10 +1,12 @@
 package com.lvpb.scorpio.framework.crypto.enums;
 
+import org.springframework.util.StringUtils;
 
 /**
- * 散列算法枚举（23 号 Q1）
+ * 散列算法枚举
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public enum HashAlgorithm {
 
@@ -42,7 +44,7 @@ public enum HashAlgorithm {
      * @return 算法；null=未配置
      */
     public static HashAlgorithm fromCode(String code) {
-        if (code == null || code.isBlank()) {
+        if (!StringUtils.hasText(code)) {
             return null;
         }
         for (HashAlgorithm algorithm : values()) {

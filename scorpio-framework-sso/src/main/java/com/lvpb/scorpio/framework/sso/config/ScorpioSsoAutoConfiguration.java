@@ -28,11 +28,13 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
+import org.springframework.util.StringUtils;
 
 /**
  * SSO 服务端/客户端协议自动装配。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 @AutoConfiguration
@@ -44,6 +46,13 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
     private final ScorpioSsoProperties properties;
     private final Environment environment;
 
+    /**
+     * 创建实例。
+     *
+     * @param applicationContext 应用上下文
+     * @param properties 配置
+     * @param environment 环境
+     */
     public ScorpioSsoAutoConfiguration(@NonNull ApplicationContext applicationContext,
                                        @NonNull ScorpioSsoProperties properties,
                                        @NonNull Environment environment) {
@@ -52,12 +61,23 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
         this.environment = environment;
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @return 结果
+     */
     @Bean
     @ConditionalOnMissingBean
     public SsoExceptionAdvice ssoExceptionAdvice() {
         return new SsoExceptionAdvice();
     }
 
+    /**
+     * 装配该 Bean。
+     *
+     * @param properties 配置
+     * @return 结果
+     */
     @Bean
     @ConditionalOnProperty(prefix = "scorpio.sso", name = "protocol-endpoint-enabled",
             havingValue = "true", matchIfMissing = true)
@@ -68,6 +88,8 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * Server Strategy：notLoginView JSON + doLoginHandle 引导先业务登录（对齐 oauth，无 AuthFacade）。
+     *
+     * @return 结果
      */
     @Bean
     @ConditionalOnMissingBean
@@ -78,6 +100,8 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * signout 闸门：接入方 {@code isSlo=false} 时不废中心会话（管理台不跟随注销）。
+     *
+     * @return 结果
      */
     @Bean
     @ConditionalOnMissingBean
@@ -88,6 +112,8 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * 中心注销 → logoutCall 踢子系统（管理台 /identity/auth/logout 等触发 AuthUserLogoutEvent）。
+     *
+     * @return 结果
      */
     @Bean
     @ConditionalOnMissingBean
@@ -98,6 +124,10 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * Client Strategy：ticketResultHandle → AuthSession 建本端会话。
+     *
+     * @param authSessionProvider 认证会话提供方
+     * @param authProviderProvider 认证提供方提供方
+     * @return 结果
      */
     @Bean
     @ConditionalOnMissingBean
@@ -110,6 +140,8 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * Client 注销：推送中心后本端仅 logoutByTokenValue，避免共享 Redis 误清中心会话。
+     *
+     * @return 结果
      */
     @Bean
     @ConditionalOnMissingBean
@@ -120,6 +152,10 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * 前后端分离 H5 三接口（随 client 开箱；可 {@code scorpio.sso.h5-endpoint-enabled=false} 关闭）。
+     *
+     * @param authSessionProvider 认证会话提供方
+     * @param authProviderProvider 认证提供方提供方
+     * @return 结果
      */
     @Bean
     @ConditionalOnMissingBean
@@ -134,6 +170,9 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * SPI 注册表桥（server 开才装配——SPI 可选，缺失回退官方 yml）。
+     *
+     * @param clientProviderProvider 客户端提供方提供方
+     * @return 结果
      */
     @Bean
     @ConditionalOnMissingBean
@@ -145,6 +184,10 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * 业务自定义消息处理器注册（可选；官方 signout/logoutCall/checkTicket 禁止覆盖）。
+     *
+     * @param handlers 消息处理器
+     * @param properties 配置
+     * @return 结果
      */
     @Bean
     @ConditionalOnMissingBean
@@ -156,6 +199,9 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
 
     /**
      * 样例：{@code permRefresh} Client 处理器（可 {@code scorpio.sso.sample-handlers-enabled=false} 关闭）。
+     *
+     * @param authSessionProvider 认证会话提供方
+     * @return 结果
      */
     @Bean
     @ConditionalOnMissingBean
@@ -167,6 +213,11 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
         return new PermRefreshSsoMessageHandler(authSessionProvider);
     }
 
+    /**
+     * 全部单例就绪后做启动检查或注册。
+     *
+     * {@inheritDoc}
+     */
     @Override
     public void afterSingletonsInstantiated() {
         boolean serverOn = properties.getServer().isEnabled();
@@ -201,7 +252,7 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
 
     private void validateClientContract() {
         SaSsoClientConfig cfg = SaSsoManager.getClientConfig();
-        if (cfg == null) {
+        if (Objects.isNull(cfg)) {
             throw new IllegalStateException(
                     "scorpio.sso.client.enabled=true 但 sa-token.sso-client 未注入——"
                             + "请配置 server-url / client / is-http 等中心参数");
@@ -212,7 +263,7 @@ public class ScorpioSsoAutoConfiguration implements SmartInitializingSingleton {
     private void checkLoopback() {
         String serverUrl = SaSsoManager.getClientConfig().getServerUrl();
         String localPort = environment.getProperty("server.port", "");
-        if (((serverUrl) == null || (serverUrl).isBlank())) {
+        if ((!StringUtils.hasText((serverUrl)))) {
             throw new IllegalStateException(
                     "联邦形态（sso-server + sso-client 同开）必须配置 sa-token.sso-client.server-url——"
                             + "缺失将无法回连认证中心");

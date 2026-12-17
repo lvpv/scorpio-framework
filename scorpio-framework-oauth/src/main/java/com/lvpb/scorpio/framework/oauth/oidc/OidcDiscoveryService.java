@@ -8,7 +8,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * OIDC Discovery（OpenID Provider Metadata）。
@@ -20,10 +22,20 @@ public class OidcDiscoveryService {
 
     private final ScorpioOauthProperties properties;
 
+    /**
+     * 创建实例。
+     *
+     * @param properties 配置
+     */
     public OidcDiscoveryService(ScorpioOauthProperties properties) {
         this.properties = properties;
     }
 
+    /**
+     * 组装 OIDC 发现文档。
+     *
+     * @return 键值结果
+     */
     public Map<String, Object> document() {
         ScorpioOauthProperties.Oidc oidc = properties.getOidc();
         String issuer = resolveIssuer();
@@ -66,9 +78,14 @@ public class OidcDiscoveryService {
         return doc;
     }
 
+    /**
+     * 解析签发者标识。
+     *
+     * @return 文本
+     */
     public String resolveIssuer() {
         ScorpioOauthProperties.Oidc oidc = properties.getOidc();
-        if ((oidc.getIssuer() != null && !oidc.getIssuer().isBlank())) {
+        if ((StringUtils.hasText(oidc.getIssuer()))) {
             return stripTrailingSlash(oidc.getIssuer().trim());
         }
         try {
@@ -85,9 +102,9 @@ public class OidcDiscoveryService {
     }
 
     private static String stripTrailingSlash(@Nullable String value) {
-        if ((value == null || value.isBlank())) {
+        if ((!StringUtils.hasText(value))) {
             return "";
         }
-        return ((value != null && "/" != null && value.endsWith("/")) ? value.substring(0, value.length() - "/".length()) : value);
+        return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
     }
 }

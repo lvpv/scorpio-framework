@@ -1,16 +1,15 @@
 package com.lvpb.scorpio.framework.log.annotation;
 
 /**
- * 日志投递模式（39 号 Q4——36 号卡 5.5 三态）。
+ * 日志投递模式（三态）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public enum LogDeliveryMode {
 
     /**
-     * 跟随配置（注解缺省值——解析为 scorpio.log.operation.default-delivery；
-     * 批 3 集成期修正：批 1 缺省直锚 ASYNC 与"缺省空=用模块配置"的
-     * javadoc 意图不符，加本值兑现配置跟随语义）
+     * 跟随模块配置 {@code scorpio.log.operation.default-delivery}。
      */
     DEFAULT,
 

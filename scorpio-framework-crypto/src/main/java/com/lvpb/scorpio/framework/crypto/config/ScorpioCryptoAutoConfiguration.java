@@ -45,12 +45,14 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
  * 加解密、信封密钥、脱敏与 FPC1 持久化密文自动装配。
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Slf4j
 @AutoConfiguration
@@ -86,10 +88,10 @@ public class ScorpioCryptoAutoConfiguration implements SmartInitializingSingleto
         this.properties = properties;
     }
 
-    // ==================== 算法层六内置实现（S-Default——业务可同码覆盖） ====================
+    // ==================== 算法层六内置实现（业务可同码覆盖） ====================
 
     /**
-     * SM4 对称加密器（CBC + 随机 IV——规避 forge 坑② ECB）。
+     * SM4 对称加密器（CBC + 随机 IV）。
      *
      * @return 加密器
      */
@@ -122,7 +124,7 @@ public class ScorpioCryptoAutoConfiguration implements SmartInitializingSingleto
     }
 
     /**
-     * SM2 非对称加密器（国密栈——密钥协商 Q5 将来消费）。
+     * SM2 非对称加密器（国密栈）。
      *
      * @return 加密器
      */
@@ -223,7 +225,7 @@ public class ScorpioCryptoAutoConfiguration implements SmartInitializingSingleto
         return new KeyResolutionChain(sources.orderedStream().toList());
     }
 
-    // ==================== FPC1 持久化（23 号 Q4 裁决 B） ====================
+    // ==================== FPC1 持久化 ====================
 
     /**
      * FPC1 版本化持久化服务（双读五分支 + reencrypt 迁移原语）。
@@ -241,8 +243,7 @@ public class ScorpioCryptoAutoConfiguration implements SmartInitializingSingleto
     }
 
     /**
-     * core TextEncryptor 契约承载（11 号 R1-13 兑现——mybatis 经 ObjectProvider
-     * 收集，两模块互不相识只指向 core；业务可覆盖 Bean 换实现）。
+     * FPC1 的 TextEncryptor。可以声明自己的 Bean 覆盖。
      *
      * @param service 版本化服务
      * @return TextEncryptor 实现
@@ -265,7 +266,7 @@ public class ScorpioCryptoAutoConfiguration implements SmartInitializingSingleto
         return new DefaultPersistentCryptoMigrator(service);
     }
 
-    // ==================== 脱敏（23 号 Q8 裁决——内置八策略注册制 + CUSTOM 参数化） ====================
+    // ==================== 脱敏（内置八策略注册制 + CUSTOM 参数化） ====================
 
     /**
      * 手机号脱敏策略（内置——业务同码 Bean 可覆盖）。
@@ -368,8 +369,7 @@ public class ScorpioCryptoAutoConfiguration implements SmartInitializingSingleto
     }
 
     /**
-     * 脱敏编程式门面（Q8-Ext 2026-11-02——低代码配置驱动的动态脱敏入口：
-     * 注入即用，类型码/参数集两重载；注解静态通道另行独立，互不干扰）。
+     * 脱敏门面。按类型码或参数脱敏。
      *
      * @param factory 策略工厂
      * @return 门面服务
@@ -417,7 +417,7 @@ public class ScorpioCryptoAutoConfiguration implements SmartInitializingSingleto
                 registered,
                 envelope.isReady() ? "已配置" : "未配置（租户密钥隔离不可用）",
                 chainDescription,
-                keyProviders.getIfAvailable() == null ? "OFF" : "ON",
+                Objects.isNull(keyProviders.getIfAvailable()) ? "OFF" : "ON",
                 desensitizeFactory.registeredCount());
     }
 }

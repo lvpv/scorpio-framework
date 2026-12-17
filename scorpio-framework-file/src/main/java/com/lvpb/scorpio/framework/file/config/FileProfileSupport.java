@@ -4,6 +4,7 @@ import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.file.exception.FileReason;
 import java.net.URI;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.regex.Pattern;
 import org.springframework.core.env.Environment;
 import org.springframework.util.StringUtils;
@@ -77,7 +78,7 @@ public final class FileProfileSupport {
         }
         try {
             URI uri = URI.create(domain);
-            if (uri.getPath() != null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath())) {
+            if (Objects.nonNull(uri.getPath()) && !uri.getPath().isEmpty() && !"/".equals(uri.getPath())) {
                 throw new FrameworkException(FileReason.FILE_DOMAIN_REQUIRED);
             }
         } catch (IllegalArgumentException ex) {

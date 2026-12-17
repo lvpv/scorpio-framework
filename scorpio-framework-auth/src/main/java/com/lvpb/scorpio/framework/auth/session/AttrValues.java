@@ -1,7 +1,9 @@
 package com.lvpb.scorpio.framework.auth.session;
 
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * Session / Map 属性值类型门闩：缺省为 {@code null}；有值但类型不对则失败。
@@ -25,7 +27,7 @@ public final class AttrValues {
      */
     @Nullable
     public static Long asLong(@Nullable Object value, @NonNull String key) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             return null;
         }
         if (value instanceof Number number) {
@@ -43,12 +45,12 @@ public final class AttrValues {
      */
     @Nullable
     public static String asString(@Nullable Object value, @NonNull String key) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             return null;
         }
         if (value instanceof String text) {
-            String trimmed = (text == null ? null : (text).trim());
-            return (trimmed == null || trimmed.isBlank()) ? null : trimmed;
+            String trimmed = (Objects.isNull(text) ? null : (text).trim());
+            return (!StringUtils.hasText(trimmed)) ? null : trimmed;
         }
         throw typeMismatch(key, String.class, value);
     }
@@ -61,7 +63,7 @@ public final class AttrValues {
      * @return 布尔值
      */
     public static boolean asBoolean(@Nullable Object value, @NonNull String key) {
-        if (value == null) {
+        if (Objects.isNull(value)) {
             return false;
         }
         if (value instanceof Boolean flag) {

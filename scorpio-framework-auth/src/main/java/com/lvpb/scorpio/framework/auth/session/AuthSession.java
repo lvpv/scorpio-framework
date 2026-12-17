@@ -22,11 +22,12 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.util.StringUtils;
 
 /**
  * 会话能力（非登录编排门面）：login/logout、踢人/顶人/切租户/封禁/在线查询/二级认证。
  *
- * <p>{@code loginId = userId}；当前租户写在 TokenSession（对齐 forge / 钉钉工作台切租户不换 token）。
+ * <p>{@code loginId = userId}；当前租户写在 TokenSession。
  * 业务验密后再调 {@link #login}；禁止直接 {@code StpUtil.login}，以免跳过 Session 预载。</p>
  *
  * @author lvpb
@@ -44,6 +45,9 @@ public class AuthSession {
 
     /**
      * 登录建会话（便捷：仅 userId；ip/UA 取 {@link RequestContext}）。
+     *
+     * @param userId 用户标识
+     * @return 结果
      */
     public SessionToken login(@NonNull Long userId) {
         return login(SessionLoginRequest.of(userId));
@@ -51,6 +55,11 @@ public class AuthSession {
 
     /**
      * 登录建会话（便捷：userId + 租户 + 登录名；ip/UA 取 {@link RequestContext}）。
+     *
+     * @param userId 用户标识
+     * @param tenantId 租户标识
+     * @param username 用户名
+     * @return 结果
      */
     public SessionToken login(@NonNull Long userId, @Nullable Long tenantId, @Nullable String username) {
         return login(SessionLoginRequest.of(userId, tenantId, username));
@@ -58,6 +67,9 @@ public class AuthSession {
 
     /**
      * 登录建会话（完整参数；ip/UA 空则回落 {@link RequestContext}）。
+     *
+     * @param request 请求
+     * @return 结果
      */
     public SessionToken login(@NonNull SessionLoginRequest request) {
         Long preTenantId = Objects.requireNonNullElse(
@@ -77,7 +89,7 @@ public class AuthSession {
 
         ClientType deviceType = Objects.requireNonNullElse(request.device(), ClientType.ADMIN_WEB);
         // 有 clientId：Sa-Token deviceType 用客户端隔离；无则回落端类型名
-        String device = (request.clientId() != null && !request.clientId().isBlank())
+        String device = (StringUtils.hasText(request.clientId()))
                 ? request.clientId().trim()
                 : deviceType.name();
 
@@ -86,16 +98,16 @@ public class AuthSession {
 
         SaLoginParameter param = new SaLoginParameter()
                 .setDeviceType(device)
-                .setExtra(LoginExtraKeys.IP, (ip == null || (ip).isEmpty() ? null : (ip)))
-                .setExtra(LoginExtraKeys.USER_AGENT, (userAgent == null || (userAgent).isEmpty() ? null : (userAgent)))
-                .setExtra(LoginExtraKeys.GRANT_TYPE, ((request.grantType()) == null || (request.grantType()).isEmpty() ? null : (request.grantType())))
-                .setExtra(LoginExtraKeys.USERNAME, ((request.username()) == null || (request.username()).isEmpty() ? null : (request.username())))
+                .setExtra(LoginExtraKeys.IP, (Objects.isNull(ip) || (ip).isEmpty() ? null : (ip)))
+                .setExtra(LoginExtraKeys.USER_AGENT, (Objects.isNull(userAgent) || (userAgent).isEmpty() ? null : (userAgent)))
+                .setExtra(LoginExtraKeys.GRANT_TYPE, (Objects.isNull((request.grantType())) || (request.grantType()).isEmpty() ? null : (request.grantType())))
+                .setExtra(LoginExtraKeys.USERNAME, (Objects.isNull((request.username())) || (request.username()).isEmpty() ? null : (request.username())))
                 .setExtra(LoginExtraKeys.TENANT_ID, sessionTenantId)
                 .setExtra(LoginExtraKeys.DEVICE, deviceType.name());
-        if ((request.clientId() != null && !request.clientId().isBlank())) {
+        if ((StringUtils.hasText(request.clientId()))) {
             param.setExtra(LoginExtraKeys.CLIENT_ID, request.clientId().trim());
         }
-        if ((request.deviceId() != null && !request.deviceId().isBlank())) {
+        if ((StringUtils.hasText(request.deviceId()))) {
             param.setDeviceId(request.deviceId().trim());
         }
 
@@ -104,11 +116,11 @@ public class AuthSession {
         boolean sessionPinned = false;
         boolean activePinned = false;
         // OAuth 第一方：显式 timeoutSeconds（客户端 access）优先于设备/全局兜底
-        if ((request.timeoutSeconds()) != null && request.timeoutSeconds() != 0L) {
+        if (Objects.nonNull((request.timeoutSeconds())) && request.timeoutSeconds() != 0L) {
             param.setTimeout(request.timeoutSeconds());
             sessionPinned = true;
         }
-        if (deviceTimeout != null) {
+        if (Objects.nonNull(deviceTimeout)) {
             if (!sessionPinned && deviceTimeout.getSession() > 0) {
                 param.setTimeout(deviceTimeout.getSession());
                 sessionPinned = true;
@@ -125,13 +137,13 @@ public class AuthSession {
         if (!activePinned) {
             param.setActiveTimeout(satoken.getActiveTimeout());
         }
-        if ((request.concurrent()) != null) {
+        if (Objects.nonNull((request.concurrent()))) {
             param.setIsConcurrent(request.concurrent());
         }
-        if ((request.share()) != null) {
+        if (Objects.nonNull((request.share()))) {
             param.setIsShare(request.share());
         }
-        if ((request.maxLoginCount()) != null) {
+        if (Objects.nonNull((request.maxLoginCount()))) {
             param.setMaxLoginCount(request.maxLoginCount());
         }
 
@@ -159,6 +171,13 @@ public class AuthSession {
 
     /**
      * 业务验密失败时发布登录失败事件（EventBus 优先，否则本地 Spring 事件）。
+     *
+     * @param userId 用户标识
+     * @param tenantId 租户标识
+     * @param username 用户名
+     * @param grantType 授权类型
+     * @param failureCode 失败编码
+     * @param failureReason 失败原因
      */
     public void publishLoginFailure(
             @Nullable Long userId,
@@ -200,6 +219,8 @@ public class AuthSession {
 
     /**
      * 按最新 {@link AuthProvider} 重载并写入 Account-Session 权限/角色缓存。
+     *
+     * @param userId 用户标识
      */
     public void refreshPermissions(@NonNull Long userId) {
         reloadPermissions(userId);
@@ -207,10 +228,12 @@ public class AuthSession {
 
     /**
      * 清掉 Session 内权限/角色缓存（下次鉴权回源 AuthProvider）。
+     *
+     * @param userId 用户标识
      */
     public void invalidatePermissionCache(@NonNull Long userId) {
         var saSession = StpUtil.getSessionByLoginId(userId, false);
-        if (saSession == null) {
+        if (Objects.isNull(saSession)) {
             return;
         }
         saSession.delete(StpInterfaceImpl.SESSION_PERMISSION_KEY);
@@ -219,7 +242,7 @@ public class AuthSession {
 
     /** 踢下线（按 userId；可按端类型）。 */
     public void kickout(Long userId, @Nullable ClientType device) {
-        if (device == null) {
+        if (Objects.isNull(device)) {
             StpUtil.kickout(userId);
         } else {
             StpUtil.kickout(userId, device.name());
@@ -228,7 +251,7 @@ public class AuthSession {
 
     /** 踢下线（按 OAuth/业务 clientId，与登录时 deviceType 对齐）。 */
     public void kickoutByClientId(@NonNull Long userId, @Nullable String clientId) {
-        if ((clientId == null || clientId.isBlank())) {
+        if ((!StringUtils.hasText(clientId))) {
             StpUtil.kickout(userId);
         } else {
             StpUtil.kickout(userId, clientId.trim());
@@ -237,7 +260,7 @@ public class AuthSession {
 
     /** 顶人下线（按 userId；可按端类型）。 */
     public void replaced(Long userId, @Nullable ClientType device) {
-        if (device == null) {
+        if (Objects.isNull(device)) {
             StpUtil.replaced(userId);
         } else {
             StpUtil.replaced(userId, device.name());
@@ -246,7 +269,7 @@ public class AuthSession {
 
     /** 顶人下线（按 clientId）。 */
     public void replacedByClientId(@NonNull Long userId, @Nullable String clientId) {
-        if ((clientId == null || clientId.isBlank())) {
+        if ((!StringUtils.hasText(clientId))) {
             StpUtil.replaced(userId);
         } else {
             StpUtil.replaced(userId, clientId.trim());
@@ -254,7 +277,10 @@ public class AuthSession {
     }
 
     /**
-     * 切换租户：不换 token / 不重新 login；改写 TokenSession 并按新租户重载权限（对齐 forge）。
+     * 切换租户：不换 token / 不重新 login；改写 TokenSession 并按新租户重载权限。
+     *
+     * @param newTenantId 新的租户标识
+     * @return 结果
      */
     public SessionToken switchTenant(@NonNull Long newTenantId) {
         StpUtil.checkLogin();
@@ -273,7 +299,7 @@ public class AuthSession {
             TenantContext.setTenantId(originTenantId);
         }
 
-        if (username != null) {
+        if (Objects.nonNull(username)) {
             tokenSession.set(SessionKeys.USERNAME, username);
         }
 
@@ -305,7 +331,7 @@ public class AuthSession {
 
     /** 用户指定设备类型的 token 列表。 */
     public List<String> listTokenValues(@NonNull Long userId, @Nullable ClientType device) {
-        if (device == null) {
+        if (Objects.isNull(device)) {
             return listTokenValues(userId);
         }
         return StpUtil.getTokenValueListByLoginId(userId, device.name());
@@ -313,7 +339,7 @@ public class AuthSession {
 
     /** 用户指定客户端的 token 列表。 */
     public List<String> listTokenValuesByClientId(@NonNull Long userId, @Nullable String clientId) {
-        if ((clientId == null || clientId.isBlank())) {
+        if ((!StringUtils.hasText(clientId))) {
             return listTokenValues(userId);
         }
         return StpUtil.getTokenValueListByLoginId(userId, clientId.trim());
@@ -326,16 +352,21 @@ public class AuthSession {
      * @param start   起始下标
      * @param size    条数
      * @param sort    是否排序
+     *
+     * @return 结果集合
      */
     public List<String> searchTokenValues(
             @Nullable String keyword, int start, int size, boolean sort) {
-        return StpUtil.searchTokenValue((keyword == null ? "" : (keyword)), start, size, sort);
+        return StpUtil.searchTokenValue((Objects.isNull(keyword) ? "" : (keyword)), start, size, sort);
     }
 
     // ---------- 封禁（官方 disable / untieDisable）----------
 
     /**
      * 封禁账号（秒；-1=永久）。
+     *
+     * @param userId 用户标识
+     * @param disableSeconds 禁用秒数
      */
     public void disable(@NonNull Long userId, long disableSeconds) {
         StpUtil.disable(userId, disableSeconds);
@@ -343,19 +374,40 @@ public class AuthSession {
 
     /**
      * 封禁账号某服务维度。
+     *
+     * @param userId 用户标识
+     * @param service 服务
+     * @param disableSeconds 禁用秒数
      */
     public void disable(@NonNull Long userId, @NonNull String service, long disableSeconds) {
         StpUtil.disable(userId, service, disableSeconds);
     }
 
+    /**
+     * 解除临时禁用。
+     *
+     * @param userId 用户标识
+     */
     public void untieDisable(@NonNull Long userId) {
         StpUtil.untieDisable(userId);
     }
 
+    /**
+     * 解除临时禁用。
+     *
+     * @param userId 用户标识
+     * @param services 服务
+     */
     public void untieDisable(@NonNull Long userId, @NonNull String... services) {
         StpUtil.untieDisable(userId, services);
     }
 
+    /**
+     * 该用户是否处于封禁。
+     *
+     * @param userId 用户标识
+     * @return 是否成立
+     */
     public boolean isDisable(@NonNull Long userId) {
         return StpUtil.isDisable(userId);
     }
@@ -365,30 +417,62 @@ public class AuthSession {
         return StpUtil.getDisableTime(userId);
     }
 
+    /**
+     * 开启二级认证。
+     *
+     * @param safeTimeSeconds 安全时间秒数
+     */
     public void openSafe(long safeTimeSeconds) {
         StpUtil.openSafe(safeTimeSeconds);
     }
 
+    /**
+     * 开启二级认证。
+     *
+     * @param service 服务
+     * @param safeTimeSeconds 安全时间秒数
+     */
     public void openSafe(@NonNull String service, long safeTimeSeconds) {
         StpUtil.openSafe(service, safeTimeSeconds);
     }
 
+    /**
+     * 检查二级认证是否有效。
+     */
     public void checkSafe() {
         StpUtil.checkSafe();
     }
 
+    /**
+     * 检查二级认证是否有效。
+     *
+     * @param service 服务
+     */
     public void checkSafe(@NonNull String service) {
         StpUtil.checkSafe(service);
     }
 
+    /**
+     * 当前会话的二级认证是否仍有效。
+     *
+     * @return 是否成立
+     */
     public boolean isSafe() {
         return StpUtil.isSafe();
     }
 
+    /**
+     * 关闭二级认证。
+     */
     public void closeSafe() {
         StpUtil.closeSafe();
     }
 
+    /**
+     * 关闭二级认证。
+     *
+     * @param service 服务
+     */
     public void closeSafe(@NonNull String service) {
         StpUtil.closeSafe(service);
     }
@@ -403,16 +487,16 @@ public class AuthSession {
         var tokenSession = StpUtil.getTokenSession();
         tokenSession.set(SessionKeys.USER_ID, userId);
         tokenSession.set(SessionKeys.TENANT_ID, tenantId);
-        if (username != null) {
+        if (Objects.nonNull(username)) {
             tokenSession.set(SessionKeys.USERNAME, username);
         }
-        if ((clientId != null && !clientId.isBlank())) {
+        if ((StringUtils.hasText(clientId))) {
             tokenSession.set(SessionKeys.CLIENT_ID, clientId.trim());
         }
-        if ((clientType != null && !clientType.isBlank())) {
+        if ((StringUtils.hasText(clientType))) {
             tokenSession.set(LoginExtraKeys.DEVICE, clientType.trim());
         }
-        if ((grantType != null && !grantType.isBlank())) {
+        if ((StringUtils.hasText(grantType))) {
             tokenSession.set(LoginExtraKeys.GRANT_TYPE, grantType.trim());
         }
         reloadPermissions(userId);
@@ -427,7 +511,7 @@ public class AuthSession {
         var tokenSession = StpUtil.getTokenSession();
         boolean refresh = java.util.Objects.equals(("refresh_token"), (grantType));
         long now = System.currentTimeMillis();
-        if ((ip != null && !ip.isBlank())) {
+        if ((StringUtils.hasText(ip))) {
             if (refresh) {
                 tokenSession.setByNull(SessionKeys.LOGIN_IP, ip.trim());
             } else {
@@ -461,7 +545,7 @@ public class AuthSession {
         return new SessionToken(
                 StpUtil.getTokenValue(),
                 cfg.getTokenName(),
-                ((cfg.getTokenPrefix()) == null ? "" : (cfg.getTokenPrefix())),
+                (Objects.isNull((cfg.getTokenPrefix())) ? "" : (cfg.getTokenPrefix())),
                 expiresInSeconds,
                 userId,
                 tenantId,
@@ -472,7 +556,7 @@ public class AuthSession {
     private static String readSessionString(String key) {
         try {
             Object value = StpUtil.getTokenSession().get(key);
-            return value == null ? null : String.valueOf(value);
+            return Objects.isNull(value) ? null : String.valueOf(value);
         } catch (Exception e) {
             return null;
         }
@@ -481,9 +565,9 @@ public class AuthSession {
     /** 显式值优先，否则回落（都空则 null）。 */
     @Nullable
     private static String firstNonBlank(@Nullable String explicit, @Nullable String fallback) {
-        if ((explicit != null && !explicit.isBlank())) {
+        if ((StringUtils.hasText(explicit))) {
             return explicit;
         }
-        return (fallback != null && !fallback.isBlank()) ? fallback : null;
+        return (StringUtils.hasText(fallback)) ? fallback : null;
     }
 }

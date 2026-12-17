@@ -15,14 +15,12 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 
 /**
- * AES-GCM 认证加密器（23 号规格——国际默认对称栈）
- *
- * <p><b>认证加密语义</b>：密文被篡改即解密失败（GCM 128 位认证标签）——
- * forge AESGCMEncryptor 同款姿势采纳；12 字节随机 IV 前置拼接。</p>
+ * AES-GCM 认证加密器。
  *
  * <p>密钥 16/24/32 字节（AES-128/192/256）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class AesGcmEncryptor implements SymmetricEncryptor {
 

@@ -11,6 +11,7 @@ import java.util.Map;
  * <p>{@code tenantId} 为 null 表示无租户，不得改写成 1。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface DisplayNameProvider {
 

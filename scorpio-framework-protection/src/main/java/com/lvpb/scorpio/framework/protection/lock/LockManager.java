@@ -1,10 +1,9 @@
 package com.lvpb.scorpio.framework.protection.lock;
 
-
 import java.time.Duration;
 
 /**
- * 业务互斥锁门面（25 号 Q7——编程式消费面）
+ * 业务互斥锁门面（编程式消费面）
  *
  * <p><b>watchdog 纪律</b>：tryLock(waitTime) 不设 leaseTime——锁自动续期，
  * unlock 释放；方法挂死由慢锁告警兜底（不阻塞）。</p>
@@ -13,6 +12,7 @@ import java.time.Duration;
  * JVM 内天然串行）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public interface LockManager {
 

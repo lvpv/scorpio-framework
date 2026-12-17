@@ -7,6 +7,7 @@ import org.jspecify.annotations.NonNull;
  * IP 访问规则源 SPI（可选——未注册则零开销全放行）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface IpAccessRuleSource {
 
@@ -23,6 +24,12 @@ public interface IpAccessRuleSource {
      */
     record IpRules(@NonNull List<IpRule> rules) {
 
+        /**
+         * 该 IP 是否放行。
+         *
+         * @param ip IP
+         * @return 是否成立
+         */
         public boolean isAllowed(@NonNull String ip) {
             for (IpRule rule : rules) {
                 if (rule.matches(ip)) {
@@ -39,6 +46,12 @@ public interface IpAccessRuleSource {
      */
     record IpRule(@NonNull String pattern, @NonNull Action action) {
 
+        /**
+         * 该 IP 是否命中规则。
+         *
+         * @param ip IP
+         * @return 是否成立
+         */
         public boolean matches(@NonNull String ip) {
             if (pattern.contains("*")) {
                 return ip.startsWith(pattern.substring(0, pattern.indexOf('*')));

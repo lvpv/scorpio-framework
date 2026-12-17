@@ -15,28 +15,29 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.lang.reflect.Method;
 import java.time.Duration;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 /**
- * RETURN_CACHE 结果回放策略（25 号 Q3 默认策略——三处 forge 坑修正）
+ * RETURN_CACHE 结果回放策略
  *
- * <p><b>流程</b>：查结果缓存（命中→<b>按方法返回 JavaType 反序列化回放</b>，
- * 修 LinkedHashMap 擦除坑——cache Q7 姿势复用）→ miss → RLock watchdog
- * → 锁内 double-check → 执行 → <b>成功才写缓存</b>（失败不缓存不回放——
- * "失败重试是新请求"裁决）→ 退避探测后仍无 → 409 并发冲突。</p>
+ * <p><b>流程</b>：查结果缓存（命中则按方法返回类型反序列化回放，
+ * 避免泛型被擦成 Map）→ miss → RLock watchdog
+ * → 锁内 double-check → 执行 → <b>成功才写缓存</b>（失败不缓存不回放）→ 退避探测后仍无 → 409 并发冲突。</p>
  *
- * <p><b>fail 语义</b>（Q8 矩阵）：结果缓存读写是性能件（通道异常=退化为无缓存
+ * <p><b>fail 语义</b>：结果缓存读写是性能件（通道异常=退化为无缓存
  * 裸执行，fail-open）；执行锁同 STRICT（获取异常全并发）。业务异常原样上抛。</p>
  *
  * <p><b>回放序列化</b>：结果按 PROTECTION_MAPPER 动态序列化为 JSON 落 KV
  * 直通（String 通道），回放按方法返回泛型构造 JavaType 反序列化——类型保真闭环。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class ReturnCacheStrategyHandler implements IdempotentStrategyHandler {
 
     /**
-     * 抢锁失败后的退避探测次数（修 forge sleep(100) 单发坑）
+     * 抢锁失败后的退避探测次数
      */
     private static final int BACKOFF_ATTEMPTS = 3;
 
@@ -68,19 +69,27 @@ public class ReturnCacheStrategyHandler implements IdempotentStrategyHandler {
         this.mapper = mapper;
     }
 
+    /**
+     * 命中则回放首次成功结果。失败不写入缓存。
+     *
+     * @param joinPoint 切点
+     * @param idempotentKey 幂等键
+     * @param idempotent 注解
+     * @return 业务结果或回放值
+     */
     @Override
     public Object handle(ProceedingJoinPoint joinPoint, String idempotentKey,
                                       Idempotent idempotent) throws Throwable {
         String resultKey = resultKey(idempotentKey);
         // 前置查缓存（命中回放——类型保真反序列化）
         Object cached = replay(resolveMethod(joinPoint), resultKey);
-        if (cached != null) {
+        if (Objects.nonNull(cached)) {
             return ((ReplayHit) cached).value();
         }
-        if (redisson == null) {
+        if (Objects.isNull(redisson)) {
             return joinPoint.proceed();
         }
-        // 第一段：锁获取（通道异常 fail-open 全并发——Q8 矩阵）
+        // 第一段：锁获取（通道异常 fail-open 全并发）
         RLock lock = redisson.getLock(lockKey(idempotentKey));
         long waitMillis = properties.getIdempotent().getLockWaitTime().toMillis();
         boolean locked;
@@ -97,14 +106,14 @@ public class ReturnCacheStrategyHandler implements IdempotentStrategyHandler {
         try {
             if (locked) {
                 Object second = replay(resolveMethod(joinPoint), resultKey);
-                if (second != null) {
+                if (Objects.nonNull(second)) {
                     return ((ReplayHit) second).value();
                 }
                 Object result = joinPoint.proceed();
                 cacheResultQuietly(resultKey, result, idempotent);
                 return result;
             }
-            // 未获锁：退避探测等待持锁者回填（修单发 sleep 坑）
+            // 未获锁时退避等待持锁者回填。
             return awaitBackoff(joinPoint, resultKey);
         } finally {
             unlockQuietly(locked, lock);
@@ -120,7 +129,7 @@ public class ReturnCacheStrategyHandler implements IdempotentStrategyHandler {
                 break;
             }
             Object replayed = replay(resolveMethod(joinPoint), resultKey);
-            if (replayed != null) {
+            if (Objects.nonNull(replayed)) {
                 return ((ReplayHit) replayed).value();
             }
         }
@@ -132,17 +141,17 @@ public class ReturnCacheStrategyHandler implements IdempotentStrategyHandler {
         try {
             envelopeJson = cacheClient.get(resultKey);
         } catch (Exception e) {
-            // 读通道异常——fail-open 退化为无缓存执行（性能件 Q8 矩阵）
+            // 读通道异常——fail-open 退化为无缓存执行
             return null;
         }
-        if (envelopeJson == null) {
+        if (Objects.isNull(envelopeJson)) {
             return null;
         }
         try {
             IdempotentResult envelope = mapper.readValue(envelopeJson, IdempotentResult.class);
             return replayEnvelope(method.getGenericReturnType(), envelope);
         } catch (Exception e) {
-            // 信封损坏（类型演进不兼容）——删除损坏条目回源重建（Q7 损坏自愈）
+            // 信封损坏（类型演进不兼容）——删除损坏条目回源重建
             // 而非永久回退裸执行——长期不愈是静默裸奔的放大器
             deleteQuietly(resultKey);
             return null;
@@ -150,10 +159,10 @@ public class ReturnCacheStrategyHandler implements IdempotentStrategyHandler {
     }
 
     private @Nullable Object replayEnvelope(java.lang.reflect.Type returnType, IdempotentResult envelope) {
-        if (envelope.resultJson() == null) {
+        if (Objects.isNull(envelope.resultJson())) {
             return null;
         }
-        // 回放类型保真（修 forge 擦除坑）：按方法返回泛型构造 JavaType 反序列化；
+        // 回放类型保真：按方法返回泛型构造 JavaType 反序列化；
         // null 结果以哨兵区分"未命中"（JSON "null" 回放为 null 值合法态）
         try {
             Object value = mapper.readValue(envelope.resultJson(),
@@ -220,7 +229,7 @@ public class ReturnCacheStrategyHandler implements IdempotentStrategyHandler {
     private java.lang.reflect.Method resolveMethod(ProceedingJoinPoint joinPoint) {
         java.lang.reflect.Method declared =
                 ((org.aspectj.lang.reflect.MethodSignature) joinPoint.getSignature()).getMethod();
-        Class<?> target = joinPoint.getTarget() != null
+        Class<?> target = Objects.nonNull(joinPoint.getTarget())
                 ? joinPoint.getTarget().getClass()
                 : declared.getDeclaringClass();
         return org.springframework.aop.support.AopUtils.getMostSpecificMethod(declared, target);

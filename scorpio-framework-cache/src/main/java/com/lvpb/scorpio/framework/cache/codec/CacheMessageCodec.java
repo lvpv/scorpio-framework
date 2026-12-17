@@ -11,17 +11,17 @@ import org.redisson.client.protocol.Encoder;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * MULTI 广播消息 codec（24 号批 7 实测修正——消息通道独立 codec）
+ * MULTI 广播消息 codec（消息通道独立 codec）
  *
  * <p><b>与 TypedCacheCodec 的分界</b>：信封 codec 的 envelopeType 是参数化
- * {@code CacheEntry<声明值类型>}——序列化广播消息会按信封 schema 走（消息字段
- * 全丢，集测双实例链路实证）；消息类型 {@link CacheInvalidationMessage} 编译期
+ * {@code CacheEntry<声明值类型>}——序列化广播消息会按信封 schema 走；消息类型 {@link CacheInvalidationMessage} 编译期
  * 固定，本 codec 直按其类型编解码（官方 Jackson3Codec implements JsonCodec
  * 非 Codec 接口不能进 getTopic——自写 20 行等价实现）。</p>
  *
  * <p>线程安全：mapper 不可变，方法无状态。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class CacheMessageCodec extends BaseCodec {
 
@@ -44,6 +44,13 @@ public class CacheMessageCodec extends BaseCodec {
     @Override
     public Decoder<Object> getValueDecoder() {
         return new Decoder<Object>() {
+            /**
+             * 把失效广播解码为消息。
+             *
+             * @param buf 字节
+             * @param state 解码状态
+             * @return 失效消息
+             */
             @Override
             public Object decode(ByteBuf buf, State state) {
                 byte[] bytes = new byte[buf.readableBytes()];
@@ -61,6 +68,12 @@ public class CacheMessageCodec extends BaseCodec {
     @Override
     public Encoder getValueEncoder() {
         return new Encoder() {
+            /**
+             * 把失效消息编码为字节。
+             *
+             * @param message 失效消息
+             * @return 字节缓冲
+             */
             @Override
             public ByteBuf encode(Object message) {
                 return Unpooled.wrappedBuffer(mapper.writeValueAsBytes(message));

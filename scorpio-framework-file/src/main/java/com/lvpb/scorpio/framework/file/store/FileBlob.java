@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
  * @param refCount        未删除文件引用数
  * @param createTime      创建时间
  * @author lvpb
+ * @since 2026-12-13
  */
 public record FileBlob(
         Long id,

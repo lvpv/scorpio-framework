@@ -1,5 +1,6 @@
 package com.lvpb.scorpio.framework.web.filter;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import com.lvpb.scorpio.framework.core.context.RequestContext;
@@ -16,23 +17,17 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * 链路追踪与请求元信息 Filter（Q-W02 / W-已5）
+ * 在请求入口签发 traceId，写入 {@link TraceContext}、MDC、{@link RequestContext} 和响应头 {@code X-Trace-Id}。
+ * 上游带 {@code X-Request-Id} 时透传，否则本地生成。请求结束清理 ThreadLocal 与 MDC。
  *
- * <p>请求入口签发 traceId 并落到四处：{@link TraceContext}、{@link MDC}、
- * {@link RequestContext}/{@link RequestInfo}、响应头 {@code X-Trace-Id}。
- * 上游网关已携带 {@code X-Request-Id} 时优先透传；否则本地签发。</p>
- *
- * <p>装配纪律：</p>
- * <ul>
- *   <li>顺序 {@link Ordered#HIGHEST_PRECEDENCE} + 10——web 内最早</li>
- *   <li>异步 dispatch 跳过（shouldNotFilterAsyncDispatch）</li>
- *   <li>finally 必清：MDC / TraceContext / RequestContext——线程池复用防串号</li>
- * </ul>
+ * <p>异步 dispatch 不重复处理。客户端 IP 取 {@code X-Forwarded-For} 第一段，不校验代理是否可信。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Order(TraceContextFilter.FILTER_ORDER)
 public class TraceContextFilter extends OncePerRequestFilter {
@@ -53,7 +48,7 @@ public class TraceContextFilter extends OncePerRequestFilter {
     public static final String TRACE_ID_HEADER = "X-Trace-Id";
 
     /**
-     * MDC key（日志 pattern 中 %X{traceId} 取值；Q-W02 冻结）
+     * MDC 键，日志 pattern 用 {@code %X{traceId}} 取值。
      */
     public static final String MDC_TRACE_ID_KEY = "traceId";
 
@@ -84,7 +79,7 @@ public class TraceContextFilter extends OncePerRequestFilter {
 
     private String resolveTraceId(@NonNull HttpServletRequest request) {
         String upstreamId = blankToNull(request.getHeader(REQUEST_ID_HEADER));
-        return upstreamId != null ? upstreamId : UUID.randomUUID().toString().replace("-", "");
+        return Objects.nonNull(upstreamId) ? upstreamId : UUID.randomUUID().toString().replace("-", "");
     }
 
     private static @NonNull RequestInfo buildRequestInfo(
@@ -95,18 +90,17 @@ public class TraceContextFilter extends OncePerRequestFilter {
                 .clientCode(blankToNull(request.getHeader(CLIENT_CODE_HEADER)))
                 .clientIp(resolveClientIp(request))
                 .userAgent(blankToNull(request.getHeader("User-Agent")))
-                .locale(locale == null ? null : locale.toLanguageTag())
+                .locale(Objects.isNull(locale) ? null : locale.toLanguageTag())
                 .timezone(blankToNull(request.getHeader("X-Timezone")))
                 .build();
     }
 
     /**
-     * 客户端 IP：优先首段 {@code X-Forwarded-For}，否则 {@code RemoteAddr}。
-     * （完整可信代理链校验仍为演进项。）
+     * 客户端 IP：优先 {@code X-Forwarded-For} 第一段，否则 {@code RemoteAddr}。不校验代理是否可信。
      */
     private static @Nullable String resolveClientIp(@NonNull HttpServletRequest request) {
         String forwarded = blankToNull(request.getHeader("X-Forwarded-For"));
-        if (forwarded != null) {
+        if (Objects.nonNull(forwarded)) {
             int comma = forwarded.indexOf(',');
             String first = (comma >= 0 ? forwarded.substring(0, comma) : forwarded).trim();
             if (!first.isEmpty()) {
@@ -117,6 +111,6 @@ public class TraceContextFilter extends OncePerRequestFilter {
     }
 
     private static @Nullable String blankToNull(@Nullable String value) {
-        return (value == null || value.isBlank()) ? null : value.trim();
+        return StringUtils.hasText(value) ? value.trim() : null;
     }
 }

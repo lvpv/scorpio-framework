@@ -3,9 +3,10 @@ package com.lvpb.scorpio.framework.crypto.spi;
 import com.lvpb.scorpio.framework.crypto.enums.HashAlgorithm;
 
 /**
- * 散列 SPI（23 号 Q1——摘要/完整性校验）
+ * 散列 SPI（摘要/完整性校验）
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public interface Digester {
 

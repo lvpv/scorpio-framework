@@ -1,9 +1,10 @@
 package com.lvpb.scorpio.framework.file.constant;
 
 /**
- * file 模块常量（31 号规格——key 空间与协议契约的单一事实源）。
+ * file 模块常量（key 空间与协议契约的单一事实源）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class FileConstants {
 
@@ -23,7 +24,7 @@ public final class FileConstants {
     public static final String MULTIPART_DIR = ".multipart";
 
     /**
-     * 预签名 HMAC 的密钥派生盐（local 回落 URL 签名——Q6）
+     * 预签名 HMAC 的密钥派生盐（local 回落 URL 签名）
      */
     public static final String PRESIGN_HMAC_SALT = "scorpio.file.presign";
 

@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -76,13 +77,13 @@ public class PageRequest {
      * @return 安全排序列表（永不为 null）
      */
     public List<SortField> getSafeSorts(@Nullable Set<String> allowedFields) {
-        if ((sorts == null || sorts.isEmpty()) || (allowedFields == null || allowedFields.isEmpty())) {
+        if ((Objects.isNull(sorts) || sorts.isEmpty()) || (Objects.isNull(allowedFields) || allowedFields.isEmpty())) {
             return new ArrayList<>();
         }
         List<SortField> safe = new ArrayList<>(sorts.size());
         for (SortField sort : sorts) {
-            if (sort != null
-                    && sort.getField() != null
+            if (Objects.nonNull(sort)
+                    && Objects.nonNull(sort.getField())
                     && allowedFields.contains(sort.getField())) {
                 safe.add(sort);
             }

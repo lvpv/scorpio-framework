@@ -3,14 +3,17 @@ package com.lvpb.scorpio.framework.job.schedule;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.job.exception.JobReason;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.time.ZoneId;
+import java.util.Objects;
 import java.util.TimeZone;
 
 /**
- * 任务 CRON 工具（30 号 Q4——IANA 时区强制显式 + DST 校验面）。
+ * 任务 CRON 工具（IANA 时区强制显式 + DST 校验面）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class JobCronUtils {
 
@@ -25,11 +28,11 @@ public final class JobCronUtils {
      * @throws BusinessException JOB_TIMEZONE_INVALID
      */
     public static ZoneId resolveTimezone(@Nullable String timezone) {
-        if ((timezone == null || timezone.isBlank())) {
+        if ((!StringUtils.hasText(timezone))) {
             return ZoneId.of("Asia/Shanghai");
         }
         String trimmed = timezone.trim();
-        // Q4 裁决：拒 GMT±n 简写形态（ZoneId 合法但语义含混——DST 语义不完整，
+        // 拒 GMT±n 简写形态（ZoneId 合法但语义含混——DST 语义不完整，
         // IANA 区域形态才是完整时区语义；实测发现 ZoneId.of("GMT+8") 合法故需显式拒）
         if (trimmed.toUpperCase().startsWith("GMT") || trimmed.toUpperCase().startsWith("UTC")) {
             throw new FrameworkException(JobReason.JOB_TIMEZONE_INVALID);
@@ -49,7 +52,7 @@ public final class JobCronUtils {
      * @throws BusinessException JOB_CRON_INVALID
      */
     public static void validateCron(String cron, ZoneId timezone) {
-        if ((cron == null || cron.isBlank())) {
+        if ((!StringUtils.hasText(cron))) {
             throw new FrameworkException(JobReason.JOB_CRON_INVALID);
         }
         try {
@@ -81,7 +84,7 @@ public final class JobCronUtils {
             java.util.Date cursor = new java.util.Date();
             for (int i = 0; i < Math.max(count, 0); i++) {
                 java.util.Date next = expression.getNextValidTimeAfter(cursor);
-                if (next == null) {
+                if (Objects.isNull(next)) {
                     break;
                 }
                 times.add(java.time.LocalDateTime.ofInstant(next.toInstant(), timezone));

@@ -5,8 +5,10 @@ import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import com.lvpb.scorpio.framework.social.constant.SocialConstants;
 import com.lvpb.scorpio.framework.social.constant.SocialPlatform;
 import java.util.Map;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 /**
  * 外部 IdP 换码后的用户档案（尚未映射本系统用户）。
@@ -37,8 +39,8 @@ public record SocialProfile(
      */
     public static @NonNull SocialProfile fromBody(
             @NonNull SocialPlatform platform, @Nullable Map<String, String> body) {
-        String openId = body == null ? null : body.get(SocialConstants.Field.OPEN_ID);
-        if (openId == null || openId.isBlank()) {
+        String openId = Objects.isNull(body) ? null : body.get(SocialConstants.Field.OPEN_ID);
+        if (!StringUtils.hasText(openId)) {
             throw new BusinessException(
                     CoreExceptionCode.INVALID_PARAM, SocialConstants.Field.OPEN_ID + " 不能为空");
         }

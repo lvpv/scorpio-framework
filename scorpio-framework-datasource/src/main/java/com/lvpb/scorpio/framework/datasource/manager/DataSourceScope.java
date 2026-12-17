@@ -6,9 +6,10 @@ import com.baomidou.dynamic.datasource.toolkit.DynamicDataSourceContextHolder;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.datasource.exception.DataSourceReason;
 import org.jspecify.annotations.NonNull;
+import org.springframework.util.StringUtils;
 
 /**
- * 数据源切换作用域原语（15 号规格 Q-D05——通用切库原语，租户无感知）
+ * 数据源切换作用域原语（通用切库原语，租户无感知）
  *
  * <p>try-with-resources 形态的编程式切库：只认 dsKey，不认识"租户"——
  * tenant(F3)/平台数据源管理/手工切库全部组合此原语实现策略。</p>
@@ -19,7 +20,7 @@ import org.jspecify.annotations.NonNull;
  * }
  * }</pre>
  *
- * <p><b>事务边界校验通用化</b>（Forge 坑防护的全场景化）：事务已激活且目标 key
+ * <p><b>事务边界校验通用化</b>：事务已激活且目标 key
  * 与当前 key 不一致时 fail-fast——"不能在已开启的事务中切换数据源"
  * （切库不生效或路由错乱的隐蔽雷，任何切库场景统一防线，1022 码）。</p>
  *
@@ -27,6 +28,7 @@ import org.jspecify.annotations.NonNull;
  * 内层 use 自动嵌套、close 弹栈恢复外层 key。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class DataSourceScope implements AutoCloseable {
 
@@ -53,7 +55,7 @@ public final class DataSourceScope implements AutoCloseable {
      */
     public static DataSourceScope use(@NonNull String targetKey) {
         String currentKey = DynamicDataSourceContextHolder.peek();
-        if ((currentKey != null && !currentKey.isBlank()) && !Objects.equals(currentKey, targetKey)
+        if ((StringUtils.hasText(currentKey)) && !Objects.equals(currentKey, targetKey)
                 && org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new FrameworkException(DataSourceReason.TRANSACTION_DATASOURCE_CONFLICT);
         }

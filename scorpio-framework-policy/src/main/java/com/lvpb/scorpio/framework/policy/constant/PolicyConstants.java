@@ -1,9 +1,10 @@
 package com.lvpb.scorpio.framework.policy.constant;
 
 /**
- * policy 模块常量（26 号规格——配置前缀/广播通道契约单一事实源）
+ * 策略模块常量。
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public final class PolicyConstants {
 
@@ -18,17 +19,17 @@ public final class PolicyConstants {
     public static final String REFRESH_CHANNEL = "scorpio:policy:refresh";
 
     /**
-     * Store 写入安全拦截的通配前缀（auth=DISABLE 不可通配——02 号安全红线）
+     * 禁止关闭认证的通配前缀。
      */
     public static final String WILDCARD_ROOT = "/**";
 
     /**
-     * 二级通配前缀（同上红线）
+     * 同样禁止关闭认证的短通配。
      */
     public static final String WILDCARD_ROOT_SHORT = "/*";
 
     /**
-     * 方法通配值（匹配任意 HTTP 方法——forge 坑①修复：matcher 特判非字面比较）
+     * 方法通配值（匹配任意 HTTP 方法）
      */
     public static final String METHOD_ALL = "ALL";
 

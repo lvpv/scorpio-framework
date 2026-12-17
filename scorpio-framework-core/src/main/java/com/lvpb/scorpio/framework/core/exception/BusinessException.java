@@ -18,21 +18,38 @@ public class BusinessException extends BaseException {
     /** 可选附加数据（如校验字段错误列表）；无则 null */
     private final Object data;
 
+    /**
+     * @param code 异常码；消息用码的默认文案，data 为 null
+     */
     public BusinessException(ExceptionCode code) {
         super(code);
         this.data = null;
     }
 
+    /**
+     * @param code 异常码
+     * @param data 附加数据，可为 null
+     */
     public BusinessException(ExceptionCode code, Object data) {
         super(code);
         this.data = data;
     }
 
+    /**
+     * 使用通用业务失败码。
+     *
+     * @param message 对客文案
+     */
     public BusinessException(String message) {
         super(CoreExceptionCode.BUSINESS_ERROR, message);
         this.data = null;
     }
 
+    /**
+     * @param code    异常码
+     * @param message 对客文案
+     * @param cause   原因，可为 null
+     */
     public BusinessException(ExceptionCode code, String message, Throwable cause) {
         super(code, message, cause);
         this.data = null;

@@ -5,7 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDateTime;
 
 /**
- * 安全日志条目（39 号 Q6——12 字段含哈希链预留位）。
+ * 安全日志条目（12 字段含哈希链预留位）。
  *
  * @param id          主键
  * @param tenantId    租户
@@ -19,13 +19,14 @@ import java.time.LocalDateTime;
  * @param reason      原因（元数据级——不含攻击 payload）
  * @param clientIp    客户端 IP
  * @param userAgent   UA
- * @param requestId   请求标识（scorpio 单概念预留位——core Q-F1-01 废
- *                  requestId 双概念，采集恒 null，排障检索走 traceId）
+ * @param requestId   请求标识（scorpio 单概念预留位——core 废
+ * requestId 双概念，采集恒 null，排障检索走 traceId）
  * @param traceId     链路标识
  * @param eventTime   事件时间
- * @param prevHash    前条哈希（防篡改链——首期关闭预留字段位，36 号决策⑪）
+ * @param prevHash    前条哈希（防篡改链——首期关闭预留字段位）
  * @param entryHash   本条哈希（同上）
  * @author lvpb
+ * @since 2026-12-02
  */
 public record SecurityLogEntry(
         @Nullable Long id,

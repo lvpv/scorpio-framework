@@ -6,16 +6,15 @@ import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Objects;
 
 /**
- * 流式文件摘要（31 号 Q5 ③步/评审 P1-1——DigestInputStream 单趟流）。
+ * 流式文件摘要。用 {@link java.security.MessageDigest} 在一次读流里计算。
  *
- * <p><b>单趟设计</b>：流经 DigestInputStream 包装——扫描器消费数据时摘要同步
- * 累积（Q9 单趟流契约的技术载体）；无扫描器时同一包装只算摘要——双形态统一。
- * 标准 MessageDigest 手写（hutool DigestUtil 在 hutool-crypto 我们不依赖——
- * 评审记录 7）。</p>
+ * <p>扫描器消费流时，摘要经 DigestInputStream 同步累积；没有扫描器时同一包装只算摘要。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public final class FileDigests {
 
@@ -29,6 +28,8 @@ public final class FileDigests {
      * @param size       总字节数
      * @param magicHeader 前 {@link #MAGIC_HEADER_SIZE} 字节（Tika 魔数嗅探头——Validator 消费）
      * @param content    全量内容缓存（上传写存储用——摘要消费后流不可重读，单趟结果即上传载荷）
+     * @author lvpb
+     * @since 2026-12-02
      */
     public record DigestResult(String sha256, long size, byte[] magicHeader, byte[] content) {
     }
@@ -63,7 +64,7 @@ public final class FileDigests {
             }
             size += read;
             content.write(buffer, 0, read);
-            if (consumer != null) {
+            if (Objects.nonNull(consumer)) {
                 consumer.accept(buffer, read);
             }
         }
@@ -94,6 +95,9 @@ public final class FileDigests {
 
     /**
      * 流消费者（扫描器/存储写入的单趟回调——buffer 复用不可持有）。
+     *
+     * @author lvpb
+     * @since 2026-12-02
      */
     @FunctionalInterface
     public interface StreamConsumer {

@@ -14,12 +14,14 @@ import org.quartz.JobKey;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
  * 启动对账：启用 rebuild、停用 pause、悬空删除（jdbc 且台账空则不删）。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class JobReconciliationService {
@@ -80,7 +82,7 @@ public class JobReconciliationService {
                         continue;
                     }
                     String keyStr = keyString(key.getGroup(), key.getName());
-                    if (!known.containsKey(keyStr) && JobKeyCodec.decodeTenant(key.getGroup()) != null) {
+                    if (!known.containsKey(keyStr) && Objects.nonNull(JobKeyCodec.decodeTenant(key.getGroup()))) {
                         schedulerManager.removeByKey(key);
                         removed++;
                     }

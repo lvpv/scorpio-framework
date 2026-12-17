@@ -24,6 +24,7 @@ import com.lvpb.scorpio.framework.excel.validate.ExcelImportRule;
 import com.lvpb.scorpio.framework.excel.validate.ExcelValidationKernel;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -35,11 +36,13 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 同步导入导出门面。主写出是 {@link #write(OutputStream, List, Iterator, String)}。
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Slf4j
 public class ExcelService {
@@ -77,10 +80,10 @@ public class ExcelService {
      */
     public void write(OutputStream out, List<ExcelColumnDefinition> columns,
                       Iterator<Map<String, Object>> rows, @Nullable String sheetName) {
-        if ((columns == null || columns.isEmpty())) {
+        if ((Objects.isNull(columns) || columns.isEmpty())) {
             throw new FrameworkException(ExcelReason.EXCEL_COLUMNS_REQUIRED);
         }
-        if (rows == null) {
+        if (Objects.isNull(rows)) {
             throw new FrameworkException(ExcelReason.EXCEL_COLUMNS_REQUIRED, "导出行迭代器为空");
         }
         int maxExport = Math.max(properties.getMaxExportRows(), 1);
@@ -115,10 +118,10 @@ public class ExcelService {
     public void write(OutputStream out, Class<?> rowType, List<?> rows) {
         List<ExcelColumnDefinition> columns = FesodStreamWriter.resolveColumns(rowType);
         ExcelExport annotation = rowType.getAnnotation(ExcelExport.class);
-        String sheetName = annotation == null ? rowType.getSimpleName() : annotation.sheetName();
-        List<?> data = rows == null ? List.of() : rows;
+        String sheetName = Objects.isNull(annotation) ? rowType.getSimpleName() : annotation.sheetName();
+        List<?> data = Objects.isNull(rows) ? List.of() : rows;
         write(out, columns, data.stream().map(row -> toRowMap(row, columns)).iterator(),
-                (sheetName == null || sheetName.isBlank() ? rowType.getSimpleName() : sheetName));
+                (!StringUtils.hasText(sheetName) ? rowType.getSimpleName() : sheetName));
     }
 
     /**
@@ -171,7 +174,7 @@ public class ExcelService {
      * @param rules       规则
      * @param handler     处理器
      * @param params      业务参数
-     * @param taskId      任务号；同步为 null
+     * @param taskId 任务号；同步为 null
      * @param progress    进度；同步可为 null
      * @return 导入结果
      */
@@ -179,13 +182,13 @@ public class ExcelService {
                                    @Nullable List<ExcelImportRule> rules, ExcelImportHandler handler,
                                    @Nullable Map<String, Object> params, @Nullable String taskId,
                                    @Nullable ExcelTaskProgressListener progress) {
-        if ((columns == null || columns.isEmpty())) {
+        if ((Objects.isNull(columns) || columns.isEmpty())) {
             throw new FrameworkException(ExcelReason.EXCEL_COLUMNS_REQUIRED);
         }
-        if (handler == null) {
+        if (Objects.isNull(handler)) {
             throw new FrameworkException(ExcelReason.EXCEL_IMPORT_HANDLER_NOT_FOUND, "导入处理器为空");
         }
-        Map<String, Object> safeParams = params == null ? Map.of() : params;
+        Map<String, Object> safeParams = Objects.isNull(params) ? Map.of() : params;
         ExcelImportContext context = new ExcelImportContext(
                 TenantContext.getTenantId(), UserContext.getUserId(), taskId, safeParams);
         ImportSummary summary = new ImportSummary();
@@ -193,8 +196,8 @@ public class ExcelService {
         int maxRows = Math.max(properties.getMaxImportRows(), 1);
         String unknown = ExcelProfileSupport.normalizeUnknownStrategy(properties.getUnknownColumnStrategy());
         List<ExcelImportRow> batch = new ArrayList<>(batchSize);
-        List<ExcelImportRule> safeRules = rules == null ? List.of() : rules;
-        ExcelTaskProgressListener safeProgress = progress == null ? ExcelTaskProgressListener.NOOP : progress;
+        List<ExcelImportRule> safeRules = Objects.isNull(rules) ? List.of() : rules;
+        ExcelTaskProgressListener safeProgress = Objects.isNull(progress) ? ExcelTaskProgressListener.NOOP : progress;
         FesodStreamReader.read(inputStream, columns, unknown, maxRows, (rowIndex, row) -> {
             summary.total++;
             List<ExcelRowError> rowErrors = validationKernel.validateRow(rowIndex, row, columns, safeRules);
@@ -259,14 +262,14 @@ public class ExcelService {
                 }
                 Map<String, Object> row = new HashMap<>();
                 row.put("行号", String.valueOf(error.rowIndex()));
-                row.put("字段", (error.fieldName() == null ? "" : error.fieldName()));
-                row.put("原因", (error.message() == null ? "" : error.message()));
+                row.put("字段", (Objects.isNull(error.fieldName()) ? "" : error.fieldName()));
+                row.put("原因", (Objects.isNull(error.message()) ? "" : error.message()));
                 writer.writeRow(row);
             }
             writer.finish();
         }
         return fileChannel.publishArtifact(new ByteArrayInputStream(out.toByteArray()),
-                "错误报告-" + (templateName == null ? "" : templateName) + ".xlsx",
+                "错误报告-" + (Objects.isNull(templateName) ? "" : templateName) + ".xlsx",
                 ExcelConstants.XLSX_MEDIA_TYPE);
     }
 
@@ -274,7 +277,7 @@ public class ExcelService {
                             List<ExcelImportRow> batch, ImportSummary summary) {
         try {
             List<ExcelRowError> errors = handler.handle(context, List.copyOf(batch));
-            if (errors == null || errors.isEmpty()) {
+            if (Objects.isNull(errors) || errors.isEmpty()) {
                 summary.success += batch.size();
             } else {
                 int failedInBatch = Math.min(errors.size(), batch.size());
@@ -298,12 +301,12 @@ public class ExcelService {
 
     private Map<String, Object> toRowMap(Object row, List<ExcelColumnDefinition> columns) {
         Map<String, Object> map = new HashMap<>();
-        if (row == null) {
+        if (Objects.isNull(row)) {
             return map;
         }
         for (ExcelColumnDefinition column : columns) {
             Field field = findField(row.getClass(), column.fieldName());
-            if (field == null) {
+            if (Objects.isNull(field)) {
                 map.put(column.fieldName(), null);
                 continue;
             }
@@ -319,7 +322,7 @@ public class ExcelService {
 
     private static @Nullable Field findField(Class<?> type, String name) {
         Class<?> current = type;
-        while (current != null && current != Object.class) {
+        while (Objects.nonNull(current) && current != Object.class) {
             try {
                 return current.getDeclaredField(name);
             } catch (NoSuchFieldException ex) {
@@ -343,6 +346,8 @@ public class ExcelService {
      * @param success 成功行
      * @param failed  失败行
      * @param errors  错误明细
+     * @author lvpb
+     * @since 2026-12-02
      */
     public record ImportResult(long total, long success, long failed, List<ExcelRowError> errors) {
     }

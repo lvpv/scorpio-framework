@@ -19,30 +19,32 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
- * 操作日志切面（39 号 Q2——@annotation 切点，修 forge 全量拦截+URL 猜类型病灶）。
+ * 操作日志切面。只织入标了 {@link OperationLog} 的方法。
  *
  * <p><b>零负担语义</b>：未标注方法零织入零开销（切点匹配发生在启动期
- * 织入阶段）；类级注解覆盖全部公开方法（方法级显式标注优先——
+ * 织入阶段）；类级注解覆盖全部公开方法（方法级显式标注优先
  * 双切点 {@code !@annotation} 互斥防双织入双记录）。</p>
  *
- * <p><b>红线落地</b>（Q2 分层裁决）：recordRequest/recordResponse/recordDiff
- * 三开关缺省 false——默认零 payload；Header 黑名单（Authorization/Cookie/
- * Set-Cookie）在 LogMasker 层无条件生效（显式声明也不可越过）。</p>
+ * <p>{@code recordRequest}、{@code recordResponse}、{@code recordDiff} 缺省 false，
+ * 默认不记载荷。Authorization、Cookie、Set-Cookie 一律不记录。</p>
  *
  * <p><b>SYNC 阻断语义</b>：同事务直写失败——有业务异常时 addSuppressed
  * 归并（业务异常优先不被覆盖），无业务异常时投递异常上抛阻断业务
  * （注解显式声明 SYNC 即接受此代价）。</p>
  *
  * <p><b>降级链</b>：RELIABLE 目标投递器缺席（mq 不在）→ ASYNC 降级
- * + WARN 采样（Q4 裁决——降档不降功能）。</p>
+ * + WARN 采样（降档不降功能）。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Aspect
 public class OperationLogAspect {
@@ -53,14 +55,14 @@ public class OperationLogAspect {
     private final ScorpioLogProperties properties;
 
     /**
-     * 投递路由器（批 4 重构——resolveDelivery 逻辑提取为公共件，监听器/LogService 共用）
+     * 投递路由器。切面、监听器与 LogService 共用同一套降级选择。
      */
     private final LogDeliveryRouter router;
 
     private final LogRequestSupport requestSupport;
 
     /**
-     * 独立事务投递模板（P1-30——businessError 非空时兜底；null=无事务管理器部署）
+     * 独立事务投递模板（businessError 非空时兜底；null=无事务管理器部署）
      */
     private final @Nullable TransactionTemplate standaloneDelivery;
 
@@ -77,9 +79,9 @@ public class OperationLogAspect {
         this.properties = properties;
         this.router = router;
         this.requestSupport = requestSupport;
-        // P1-30：业务异常态的审计投递走 REQUIRES_NEW 独立事务——
+        // 业务异常态的审计投递走 REQUIRES_NEW 独立事务
         // 否则 SYNC 直写/RELIABLE 账本均随注定回滚的业务事务一起蒸发
-        if (transactionManager != null) {
+        if (Objects.nonNull(transactionManager)) {
             TransactionTemplate template = new TransactionTemplate(transactionManager);
             template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
             this.standaloneDelivery = template;
@@ -105,8 +107,7 @@ public class OperationLogAspect {
      * 类级切面（@OperationLog 标注的类的公开方法——方法级已标注的走上一切点，
      * 此处 {@code !@annotation} 互斥防双织入）。
      *
-     * <p>注：切点表达式字符串内的全限定类名是 AspectJ 语法必需
-     * （CONVENTIONS §9——字符串字面量内类名串不可内联改写）。</p>
+     * <p>切点字符串里的类名必须写全限定名，这是 AspectJ 的要求。</p>
      *
      * @param joinPoint    切点
      * @param operationLog 类上的注解
@@ -145,11 +146,11 @@ public class OperationLogAspect {
                               @Nullable Throwable businessError, long start) {
         OperationLogEntry entry = buildEntry(joinPoint, annotation, collected, result, businessError, start);
         try {
-            // P1-30 修复：业务异常态走 REQUIRES_NEW 独立事务投递——finally 里的
+            // 业务异常态走 REQUIRES_NEW 独立事务投递——finally 里的
             // 审计若随注定回滚的业务事务走（SYNC 直写同连接/RELIABLE 账本同事务），
             // 失败操作的审计将全部蒸发（与"异常/成功两态均落日志"契约相悖）
-            if ((businessError) != null && isTxActive()) {
-                if ((standaloneDelivery) != null) {
+            if (Objects.nonNull((businessError)) && isTxActive()) {
+                if (Objects.nonNull((standaloneDelivery))) {
                     standaloneDelivery.executeWithoutResult(
                             status -> router.route(annotation.delivery()).deliver(entry));
                 } else {
@@ -159,7 +160,7 @@ public class OperationLogAspect {
                 router.route(annotation.delivery()).deliver(entry);
             }
         } catch (RuntimeException e) {
-            if ((businessError) != null) {
+            if (Objects.nonNull((businessError))) {
                 businessError.addSuppressed(e);
             } else {
                 throw e;
@@ -184,34 +185,34 @@ public class OperationLogAspect {
         AuditContext.Snapshot snapshot = AuditContext.current();
         return new OperationLogEntry(
                 null,
-                (user) != null ? user.getTenantId() : null,
-                (user) != null ? user.getUserId() : null,
-                (user) != null ? user.getUsername() : null,
-                (user) != null ? user.getRealName() : null,
+                Objects.nonNull((user)) ? user.getTenantId() : null,
+                Objects.nonNull((user)) ? user.getUserId() : null,
+                Objects.nonNull((user)) ? user.getUsername() : null,
+                Objects.nonNull((user)) ? user.getRealName() : null,
                 annotation.module(),
                 annotation.type().name(),
-                // operationContent（AuditContext 第四位）设置时覆盖注解 desc——36 号卡 5.9 补充位语义
+                // operationContent（AuditContext 第四位）设置时覆盖注解 desc——补充位语义
                 resolveDesc(annotation, snapshot),
-                collected != null ? emptyToNull(collected.pagePath()) : null,
-                collected != null ? emptyToNull(collected.pageTitle()) : null,
+                Objects.nonNull(collected) ? emptyToNull(collected.pagePath()) : null,
+                Objects.nonNull(collected) ? emptyToNull(collected.pageTitle()) : null,
                 null,
                 blankToNull(TraceContext.getTraceId()),
-                collected != null ? collected.method() : null,
-                collected != null ? collected.uri() : null,
+                Objects.nonNull(collected) ? collected.method() : null,
+                Objects.nonNull(collected) ? collected.uri() : null,
                 annotation.recordRequest() ? renderArgs(joinPoint.getArgs()) : null,
-                annotation.recordResponse() && businessError == null
+                annotation.recordResponse() && Objects.isNull(businessError)
                         ? LogMasker.mask(result, properties) : null,
-                annotation.recordDiff() && snapshot != null ? snapshot.beforeData() : null,
-                annotation.recordDiff() && snapshot != null ? snapshot.afterData() : null,
-                annotation.recordDiff() && snapshot != null ? snapshot.diffData() : null,
-                businessError == null,
-                businessError != null ? errorCode(businessError) : null,
-                businessError != null ? truncate(businessError.getMessage()) : null,
-                collected != null ? emptyToNull(collected.clientIp()) : null,
-                collected != null
+                annotation.recordDiff() && Objects.nonNull(snapshot) ? snapshot.beforeData() : null,
+                annotation.recordDiff() && Objects.nonNull(snapshot) ? snapshot.afterData() : null,
+                annotation.recordDiff() && Objects.nonNull(snapshot) ? snapshot.diffData() : null,
+                Objects.isNull(businessError),
+                Objects.nonNull(businessError) ? errorCode(businessError) : null,
+                Objects.nonNull(businessError) ? truncate(businessError.getMessage()) : null,
+                Objects.nonNull(collected) ? emptyToNull(collected.clientIp()) : null,
+                Objects.nonNull(collected)
                         ? LogRequestCollector.locate(collected.clientIp()) : null,
-                collected != null ? emptyToNull(collected.userAgent()) : null,
-                collected != null ? emptyToNull(collected.clientCode()) : null,
+                Objects.nonNull(collected) ? emptyToNull(collected.userAgent()) : null,
+                Objects.nonNull(collected) ? emptyToNull(collected.clientCode()) : null,
                 System.currentTimeMillis() - start,
                 LocalDateTime.now());
     }
@@ -222,18 +223,17 @@ public class OperationLogAspect {
      */
     /**
      * 操作描述解析（AuditContext.operationContent 显式设置时覆盖注解 desc
-     * ——业务自由文本补充位，36 号卡 5.9；两者皆空返回 null）。
+     * 业务自由文本补充位，；两者皆空返回 null）。
      */
     private String resolveDesc(OperationLog annotation, AuditContext.@Nullable Snapshot snapshot) {
-        if (snapshot != null && snapshot.operationContent() != null
-                && !snapshot.operationContent().isBlank()) {
+        if (Objects.nonNull(snapshot) && StringUtils.hasText(snapshot.operationContent())) {
             return snapshot.operationContent();
         }
         return blankToNull(annotation.desc());
     }
 
     private String renderArgs(Object[] args) {
-        if (args == null || args.length == 0) {
+        if (Objects.isNull(args) || args.length == 0) {
             return null;
         }
         if (args.length == 1) {
@@ -254,7 +254,7 @@ public class OperationLogAspect {
     }
 
     private String truncate(@Nullable String message) {
-        if (message == null) {
+        if (Objects.isNull(message)) {
             return null;
         }
         return message.length() <= properties.getMask().getMaxTextLength()
@@ -263,10 +263,10 @@ public class OperationLogAspect {
     }
 
     private static @Nullable String emptyToNull(@Nullable String value) {
-        return value == null || value.isEmpty() ? null : value;
+        return Objects.isNull(value) || value.isEmpty() ? null : value;
     }
 
     private static @Nullable String blankToNull(@Nullable String value) {
-        return value == null || value.isBlank() ? null : value;
+        return !StringUtils.hasText(value) ? null : value;
     }
 }

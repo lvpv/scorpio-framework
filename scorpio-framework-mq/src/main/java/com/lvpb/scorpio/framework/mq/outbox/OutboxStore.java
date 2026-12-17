@@ -15,13 +15,14 @@ import java.util.List;
  * <p><b>认领行为</b>：</p>
  * <ul>
  *   <li>同一行互斥认领；租约过期后可再认领</li>
- *   <li>同聚合更小序号未 DELIVERED（含 PENDING/PROCESSING/FAILED/DEAD）时，较大序号不可认领</li>
+ * <li>同聚合更小序号未 DELIVERED（含 PENDING/PROCESSING/FAILED/DEAD）时，较大序号不可认领</li>
  *   <li>FAILED 未到 nextRetryTime 不可认领；DEAD 不被 claimBatch 领走</li>
  *   <li>availableAt 未到不可认领</li>
  *   <li>{@code mark*} 在租约不再属于该 owner 时返回 false，且不改状态</li>
  * </ul>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public interface OutboxStore {
 

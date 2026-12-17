@@ -1,14 +1,15 @@
 package com.lvpb.scorpio.framework.policy.model;
 
 import org.jspecify.annotations.Nullable;
+import java.util.Objects;
 
 /**
- * 策略三态（26 号 Q2——替代布尔，forge NULL 惯例免疫）
+ * 策略三态
  *
- * <p>DB 只存覆盖行——零行=全继承代码默认；行存在但某字段 INHERIT=该字段继承上层。
- * 字段级合并（非整行覆盖）——修 forge 缓存策略"改一个 TTL 必须全填 8 字段"坑。</p>
+ * <p>DB 只存覆盖行——零行=全继承代码默认；行存在但某字段 INHERIT=该字段继承上层。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public enum PolicyState {
 
@@ -49,7 +50,7 @@ public enum PolicyState {
      * @return 三态枚举
      */
     public static PolicyState fromCode(@Nullable Integer code) {
-        if (code == null) {
+        if (Objects.isNull(code)) {
             return INHERIT;
         }
         for (PolicyState state : values()) {

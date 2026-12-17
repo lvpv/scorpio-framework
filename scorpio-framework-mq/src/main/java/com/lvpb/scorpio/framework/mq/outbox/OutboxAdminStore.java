@@ -11,6 +11,7 @@ import java.util.Optional;
  * <p>没有 Bean 不影响投递。L1 不提供 REST。{@link #metrics} 必须按真实行计数。</p>
  *
  * @author lvpb
+ * @since 2026-12-16
  */
 public interface OutboxAdminStore {
 

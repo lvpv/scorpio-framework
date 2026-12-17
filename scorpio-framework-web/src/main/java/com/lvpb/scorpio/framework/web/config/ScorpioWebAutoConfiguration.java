@@ -6,6 +6,7 @@ import com.lvpb.scorpio.framework.web.filter.TraceContextFilter;
 import com.lvpb.scorpio.framework.web.jackson.ScorpioWebJacksonConfiguration;
 import com.lvpb.scorpio.framework.web.security.RequestBodyLimitFilter;
 import com.lvpb.scorpio.framework.web.security.SecurityHeaderFilter;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -32,24 +33,43 @@ import org.springframework.web.filter.CorsFilter;
 @EnableConfigurationProperties(ScorpioWebProperties.class)
 public class ScorpioWebAutoConfiguration implements SmartInitializingSingleton {
 
+    /** Web 配置 */
     private final ScorpioWebProperties properties;
 
+    /**
+     * @param properties Web 配置
+     */
     public ScorpioWebAutoConfiguration(@NonNull ScorpioWebProperties properties) {
         this.properties = properties;
     }
 
+    /**
+     * 请求入口签发 traceId。
+     *
+     * @return 过滤器
+     */
     @Bean
     @ConditionalOnMissingBean
     public TraceContextFilter scorpioTraceContextFilter() {
         return new TraceContextFilter();
     }
 
+    /**
+     * 把 Filter 链异常写成统一响应。
+     *
+     * @return 过滤器
+     */
     @Bean
     @ConditionalOnMissingBean
     public ExceptionTranslationFilter scorpioExceptionTranslationFilter() {
         return new ExceptionTranslationFilter();
     }
 
+    /**
+     * 安全响应头。{@code scorpio.web.security-headers.enabled=false} 时不注册。
+     *
+     * @return 过滤器
+     */
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnProperty(prefix = "scorpio.web.security-headers", name = "enabled", matchIfMissing = true)
@@ -57,25 +77,40 @@ public class ScorpioWebAutoConfiguration implements SmartInitializingSingleton {
         return new SecurityHeaderFilter(properties.getSecurityHeaders());
     }
 
+    /**
+     * 按 {@code scorpio.web.max-body-size} 限制请求体。
+     *
+     * @return 过滤器
+     */
     @Bean
     @ConditionalOnMissingBean
     public RequestBodyLimitFilter scorpioRequestBodyLimitFilter() {
         return new RequestBodyLimitFilter(properties.getMaxBodySize());
     }
 
+    /**
+     * 全局异常处理。
+     *
+     * @return 处理器
+     */
     @Bean
     @ConditionalOnMissingBean
     public GlobalExceptionHandler scorpioGlobalExceptionHandler() {
         return new GlobalExceptionHandler();
     }
 
+    /**
+     * 跨域。仅 {@code scorpio.web.cors.enabled=true} 时注册。
+     *
+     * @return 过滤器
+     */
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnProperty(prefix = "scorpio.web.cors", name = "enabled", havingValue = "true")
     public CorsFilter scorpioCorsFilter() {
         ScorpioWebProperties.Cors cors = properties.getCors();
         CorsConfiguration config = new CorsConfiguration();
-        if (cors.getAllowedOriginPatterns() != null && !cors.getAllowedOriginPatterns().isEmpty()) {
+        if (Objects.nonNull(cors.getAllowedOriginPatterns()) && !cors.getAllowedOriginPatterns().isEmpty()) {
             config.setAllowedOriginPatterns(cors.getAllowedOriginPatterns());
         }
         config.setAllowedMethods(cors.getAllowedMethods());
@@ -87,6 +122,9 @@ public class ScorpioWebAutoConfiguration implements SmartInitializingSingleton {
         return new CorsFilter(source);
     }
 
+    /**
+     * 启动时记录已装配的 Web 能力。
+     */
     @Override
     public void afterSingletonsInstantiated() {
         log.info("[scorpio] web 已装配（Trace → 安全头 → 请求体上限 {} | 异常处理器 | Jackson）",

@@ -8,16 +8,13 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 领域事件 Outbox 记录（27 号 Q2/Q8——框架运行时设施台账，业务只读不写）
+ * 领域事件 Outbox 记录（框架运行时设施台账，业务只读不写）
  *
- * <p><b>B-5 裁决（m22265）</b>：本类自 store.mybatis 迁出后为纯 SPI 契约 POJO——
- * 去 mybatis-plus 注解与 BaseEntity 继承，字段面与既有表结构一一对应（能力中心
- * 实现方自行映射 ORM；tenant_id 是普通字段非租户改写锚点，调度器线程无租户
- * 上下文不参与行级改写）。历史语义（Q2 自管列/不编造系统用户）由实现方延续。</p>
- *
- * <p>headers 列已裁决砍除（Q8 最小面——DomainEvent 字段即事件全部内容）。</p>
+ * <p>纯数据契约，不含持久化注解。{@code tenantId} 按事件原值保存，调度线程不改写租户。
+ * 事件内容以领域事件字段为准，不另存 headers。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Data
 public class OutboxRecord implements Serializable {
@@ -26,7 +23,7 @@ public class OutboxRecord implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 账本表名（能力中心建表/查询锚点——表结构归实现方）
+     * 账本表名。建表和查询按这个名字对齐，表结构由实现方维护
      */
     public static final String TABLE_NAME = "scorpio_event_outbox";
 
@@ -80,7 +77,7 @@ public class OutboxRecord implements Serializable {
     private Long aggregateSequence;
 
     /**
-     * 事件完整 JSON（独立 mapper 零定制协议——Q8）
+     * 事件完整 JSON（独立 mapper 零定制协议）
      */
     private String payload;
 
@@ -106,7 +103,7 @@ public class OutboxRecord implements Serializable {
     private LocalDateTime nextRetryTime;
 
     /**
-     * 延迟投递闹钟（available_at = 发布时刻 + delay——Q3）
+     * 延迟投递闹钟（available_at = 发布时刻 + delay）
      */
     private LocalDateTime availableAt;
 
@@ -129,7 +126,7 @@ public class OutboxRecord implements Serializable {
     private LocalDateTime deliveredTime;
 
     /**
-     * 最近失败类型（只存异常类型不存原文——35 号 §5.12 安全红线）
+     * 最近失败类型。只存异常类型，不存异常原文
      */
     @Nullable
     private String lastError;

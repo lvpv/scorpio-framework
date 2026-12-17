@@ -13,6 +13,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -30,6 +31,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class SaTokenExceptionAdvice {
 
+    /**
+     * 把未登录异常写成统一响应。
+     *
+     * @param ex 异常
+     * @return 结果
+     */
     @ExceptionHandler(NotLoginException.class)
     public ResponseEntity<ActionResult<Void>> handleNotLogin(@NonNull NotLoginException ex) {
         ExceptionCode code = NotLoginScenes.codeOf(ex.getType());
@@ -39,17 +46,29 @@ public class SaTokenExceptionAdvice {
                 .body(ActionResult.error(code.code(), message));
     }
 
+    /**
+     * 按 API Key 建立身份。
+     *
+     * @param ex 异常
+     * @return 结果
+     */
     @ExceptionHandler(ApiKeyException.class)
     public ResponseEntity<ActionResult<Void>> handleApiKey(@NonNull ApiKeyException ex) {
         log.warn("[scorpio][auth] ApiKey 无效: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(ActionResult.error(
                         CoreExceptionCode.TOKEN_INVALID.code(),
-                        ex.getMessage() == null || ex.getMessage().isBlank()
+                        !StringUtils.hasText(ex.getMessage())
                                 ? CoreExceptionCode.TOKEN_INVALID.message()
                                 : ex.getMessage()));
     }
 
+    /**
+     * 把无权限异常写成统一响应。
+     *
+     * @param ex 异常
+     * @return 结果
+     */
     @ExceptionHandler(NotPermissionException.class)
     public ResponseEntity<ActionResult<Void>> handleNotPermission(@NonNull NotPermissionException ex) {
         log.warn("[scorpio][auth] 无权限: code={}", ex.getPermission());
@@ -57,6 +76,12 @@ public class SaTokenExceptionAdvice {
                 .body(ActionResult.error(CoreExceptionCode.FORBIDDEN));
     }
 
+    /**
+     * 把无角色异常写成统一响应。
+     *
+     * @param ex 异常
+     * @return 结果
+     */
     @ExceptionHandler(NotRoleException.class)
     public ResponseEntity<ActionResult<Void>> handleNotRole(@NonNull NotRoleException ex) {
         log.warn("[scorpio][auth] 无角色: role={}", ex.getRole());

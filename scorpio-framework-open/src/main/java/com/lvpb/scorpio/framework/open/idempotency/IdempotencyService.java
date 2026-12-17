@@ -10,9 +10,11 @@ import org.redisson.api.RBucket;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.util.Base64;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -24,6 +26,7 @@ import java.util.regex.Pattern;
  * 构造期不强制注入客户端。</p>
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 public class IdempotencyService {
 
@@ -62,7 +65,7 @@ public class IdempotencyService {
      */
     public IdempotencyOutcome begin(String appId, String method, String route,
                                     String rawKey, String bodyDigest) {
-        if ((appId == null || appId.isBlank()) || (rawKey == null || rawKey.isBlank()) || !KEY_PATTERN.matcher(rawKey).matches()) {
+        if ((!StringUtils.hasText(appId)) || (!StringUtils.hasText(rawKey)) || !KEY_PATTERN.matcher(rawKey).matches()) {
             throw new FrameworkException(OpenReason.OPEN_IDEMPOTENCY_KEY_INVALID);
         }
         RedissonClient redisson = redisson();
@@ -73,9 +76,9 @@ public class IdempotencyService {
         }
         try {
             String stored = read(redisson, snapshotKey);
-            IdempotencySnapshot snapshot = stored == null ? null : decode(stored);
+            IdempotencySnapshot snapshot = Objects.isNull(stored) ? null : decode(stored);
             Decision decision = IdempotencyKeys.decide(
-                    snapshot == null ? null : snapshot.bodyDigest(), bodyDigest);
+                    Objects.isNull(snapshot) ? null : snapshot.bodyDigest(), bodyDigest);
             if (decision == Decision.CONFLICT) {
                 unlockQuietly(lock);
                 throw new FrameworkException(OpenReason.OPEN_IDEMPOTENCY_PAYLOAD_MISMATCH);
@@ -105,12 +108,12 @@ public class IdempotencyService {
      */
     public void commit(IdempotencyOutcome outcome, int status, @Nullable String contentType,
                        byte[] body, String bodyDigest) {
-        if (outcome == null || outcome.replay() || !outcome.holdingLock()) {
+        if (Objects.isNull(outcome) || outcome.replay() || !outcome.holdingLock()) {
             return;
         }
         try {
             IdempotencySnapshot snapshot = new IdempotencySnapshot(
-                    status, contentType, bodyDigest, body == null ? new byte[0] : body);
+                    status, contentType, bodyDigest, Objects.isNull(body) ? new byte[0] : body);
             redisson().<String>getBucket(outcome.snapshotKey()).set(encode(snapshot), snapshotTtl);
         } catch (BusinessException ex) {
             throw ex;
@@ -127,7 +130,7 @@ public class IdempotencyService {
      * @param outcome begin 的执行结果
      */
     public void abort(@Nullable IdempotencyOutcome outcome) {
-        if (outcome == null) {
+        if (Objects.isNull(outcome)) {
             return;
         }
         outcome.releaseLock();
@@ -135,7 +138,7 @@ public class IdempotencyService {
 
     private RedissonClient redisson() {
         RedissonClient client = redissonProvider.getIfAvailable();
-        if (client == null) {
+        if (Objects.isNull(client)) {
             throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
         }
         return client;
@@ -168,8 +171,8 @@ public class IdempotencyService {
     }
 
     static String encode(IdempotencySnapshot snapshot) {
-        String type = snapshot.contentType() == null ? "" : snapshot.contentType().replace('\n', ' ');
-        String body = Base64.getEncoder().encodeToString(snapshot.body() == null ? new byte[0] : snapshot.body());
+        String type = Objects.isNull(snapshot.contentType()) ? "" : snapshot.contentType().replace('\n', ' ');
+        String body = Base64.getEncoder().encodeToString(Objects.isNull(snapshot.body()) ? new byte[0] : snapshot.body());
         return snapshot.status() + "\n" + type + "\n" + snapshot.bodyDigest() + "\n" + body;
     }
 
@@ -179,7 +182,7 @@ public class IdempotencyService {
             throw new BusinessException(CoreExceptionCode.MIDDLEWARE_UNAVAILABLE);
         }
         int status = Integer.parseInt(lines[0]);
-        String type = (lines[1] == null || lines[1].isEmpty()) ? null : lines[1];
+        String type = (Objects.isNull(lines[1]) || lines[1].isEmpty()) ? null : lines[1];
         byte[] body = Base64.getDecoder().decode(lines[3]);
         return new IdempotencySnapshot(status, type, lines[2], body);
     }

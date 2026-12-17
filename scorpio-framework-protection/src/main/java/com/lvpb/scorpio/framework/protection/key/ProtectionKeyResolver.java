@@ -11,35 +11,37 @@ import org.springframework.core.ParameterNameDiscoverer;
 import org.springframework.expression.Expression;
 import org.springframework.expression.ExpressionParser;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
+import org.springframework.util.StringUtils;
 
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
- * 防护域共享 key 解析器（25 号 Q2 共享内核——四注解共用）
+ * 防护域共享 key 解析器（四注解共用）
  *
  * <p><b>职责</b>：材料（SpEL 或方法签名+参数规范化 JSON）→ sha256 摘要 16 hex；
  * 幂等域另加身份段（{@link ProtectionScope}）。锁/限流不自动加身份段（业务
- * 维度归 SpEL——Q6/Q7 裁决）。</p>
+ * 维度归 SpEL）。</p>
  *
  * <p><b>SpEL 预置变量三件套</b>（限流 key 消费、锁可选消费）：{@code #ip}
  * （RequestContext）/ {@code #userId}（UserContext）/ {@code #tenantId}
  * （TenantContext）。</p>
  *
- * <p><b>规范化纪律</b>（forge SpelUtil 坑免疫）：SpEL 求值异常 = <b>上抛</b>
+ * <p><b>规范化纪律</b>：SpEL 求值异常 = <b>上抛</b>
  * （fail-fast——静默归一空前缀会让全部请求共享单键串台）；参数序列化经
- * {@link #PROTECTION_MAPPER}（双排序特性：Map 按键序 + Bean 字段字典序——
- * 序列化即规范化，防 HashMap 迭代序抖动——比 forge 手写 canonicalize 递归
- * 更简且 Jackson 官方特性）。</p>
+ * {@link #PROTECTION_MAPPER}（双排序特性：Map 按键序 + Bean 字段字典序，
+ * 序列化即规范化，防 HashMap 迭代序抖动）。</p>
  *
  * <p><b>身份缺失穿透</b>（幂等 scope 档）：缺租户/用户 → {@link Optional#empty()}
  * ——不防护不降级共享（fail-safe：降级共享=跨租户串台拦截）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public class ProtectionKeyResolver {
 
@@ -47,7 +49,6 @@ public class ProtectionKeyResolver {
      * 规范化序列化 mapper（双排序特性——材料序列化天然稳定：
      * SORT_PROPERTIES_ALPHABETICALLY（Bean 字段字典序）+
      * ORDER_MAP_ENTRIES_BY_KEYS（Map 键序）——防 HashMap 迭代序抖动的
-     * forge SpelUtil 坑免疫，Jackson 3 官方特性优于手写 canonicalize 递归；
      * 独立 JsonMapper 不复用 cache 的 Bean——ObjectProvider 按类型取的
      * NoUnique 风险，评审 P2 决议）
      */
@@ -84,7 +85,7 @@ public class ProtectionKeyResolver {
     public Optional<String> resolveIdempotent(ProtectionScope scope, Method method,
                                               Object[] args, @Nullable String keySpel) {
         String identitySegment = identitySegment(scope);
-        if (identitySegment == null) {
+        if (Objects.isNull(identitySegment)) {
             // 身份缺失穿透（fail-safe：降级共享=跨租户串台拦截，穿透仅此请求失防护）
             return Optional.empty();
         }
@@ -100,7 +101,7 @@ public class ProtectionKeyResolver {
      * @return 求值结果（可为 null——SpEL 表达式自身语义）
      */
     public Object evaluateSpel(String keySpel, Method method, Object[] args) {
-        Object[] safeArgs = args == null ? new Object[0] : args;
+        Object[] safeArgs = Objects.isNull(args) ? new Object[0] : args;
         MethodBasedEvaluationContext context = new MethodBasedEvaluationContext(
                 null, method, safeArgs, parameterNameDiscoverer);
         // 预置变量三件套（限流 #ip/#userId/#tenantId 的数据源——锁同款可选）
@@ -114,20 +115,20 @@ public class ProtectionKeyResolver {
     private @Nullable String identitySegment(ProtectionScope scope) {
         return switch (scope) {
             case GLOBAL -> "global";
-            case TENANT -> TenantContext.getTenantId() == null
+            case TENANT -> Objects.isNull(TenantContext.getTenantId())
                     ? null
                     : "t:" + TenantContext.getTenantId();
-            case TENANT_USER -> TenantContext.getTenantId() == null
-                    || UserContext.getUserId() == null
+            case TENANT_USER -> Objects.isNull(TenantContext.getTenantId())
+                    || Objects.isNull(UserContext.getUserId())
                     ? null
                     : "t:" + TenantContext.getTenantId() + ":u:" + UserContext.getUserId();
         };
     }
 
     private String material(Method method, Object[] args, @Nullable String keySpel) {
-        if ((keySpel == null || keySpel.isBlank())) {
+        if (!StringUtils.hasText(keySpel)) {
             // 默认材料：方法签名 + 参数规范化 JSON（PROTECTION_MAPPER 双排序——序列化即规范化）
-            Object[] safeArgs = args == null ? new Object[0] : args;
+            Object[] safeArgs = Objects.isNull(args) ? new Object[0] : args;
             return method.toGenericString() + "|" + PROTECTION_MAPPER.writeValueAsString(
                     java.util.Arrays.asList(safeArgs));
         }
@@ -145,7 +146,7 @@ public class ProtectionKeyResolver {
             org.aspectj.lang.ProceedingJoinPoint joinPoint) {
         java.lang.reflect.Method declared =
                 ((org.aspectj.lang.reflect.MethodSignature) joinPoint.getSignature()).getMethod();
-        Class<?> target = joinPoint.getTarget() != null
+        Class<?> target = Objects.nonNull(joinPoint.getTarget())
                 ? joinPoint.getTarget().getClass()
                 : declared.getDeclaringClass();
         return org.springframework.aop.support.AopUtils.getMostSpecificMethod(declared, target);

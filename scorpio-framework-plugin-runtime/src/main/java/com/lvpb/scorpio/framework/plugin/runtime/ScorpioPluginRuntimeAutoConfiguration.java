@@ -20,6 +20,7 @@ import java.nio.file.Path;
  * 插件运行时宿主自动装配。
  *
  * @author lvpb
+ * @since 2026-12-15
  */
 @Slf4j
 @AutoConfiguration(after = ScorpioPluginAutoConfiguration.class)
@@ -73,6 +74,11 @@ public class ScorpioPluginRuntimeAutoConfiguration implements SmartInitializingS
         return new PluginRequestRouter(runtimeManager);
     }
 
+    /**
+     * 全部单例就绪后做启动检查或注册。
+     *
+     * {@inheritDoc}
+     */
     @Override
     public void afterSingletonsInstantiated() {
         PluginRuntimeManager manager = applicationContext.getBean(PluginRuntimeManager.class);

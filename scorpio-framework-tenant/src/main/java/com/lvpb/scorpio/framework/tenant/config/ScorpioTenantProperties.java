@@ -5,9 +5,10 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * tenant 模块配置面（16 号规格 Q-T02/Q-T08）
+ * tenant 模块配置面
  *
  * @author lvpb
+ * @since 2026-12-02
  */
 @Data
 @ConfigurationProperties("scorpio.tenant")
@@ -19,7 +20,7 @@ public class ScorpioTenantProperties {
     private boolean enabled = true;
 
     /**
-     * 是否开启多租户（默认开启，用户裁决肯定式命名）：
+     * 是否开启多租户（默认开启，肯定式命名）：
      * true=多租户严格（无租户上下文抛 TENANT_REQUIRED——异步丢失防静默污染）；
      * false=单租户兜底（无上下文归平台租户 1——数据恒带租户标记，未来开多租户零迁移）
      */
@@ -32,8 +33,7 @@ public class ScorpioTenantProperties {
     private TenantIsolationMode isolationMode = TenantIsolationMode.FIELD;
 
     /**
-     * Dev 联调 Header 解析通道（16 号 Q-T08 安全红线）：<b>仅开发环境显式开启</b>——
-     * 生产绝不开启（外部伪造头越权）。F3-auth 落地前的租户模拟联调通道。
+     * 开发环境用请求头模拟租户。外部伪造头即可越权，生产环境不要开启。
      */
     private boolean devHeaderResolverEnabled = false;
 }

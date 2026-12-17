@@ -4,24 +4,18 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * mybatis 模块配置面（14 号规格 Q-M03）
- *
- * <p><b>配置面最小化</b>：本模块自有配置仅 enabled 一项——其余全部走原生前缀：
- * {@code mybatis-plus.*}（mapper-locations/global-config 等，原生默认已是好约定）、
- * {@code mybatis-plus-join.if-exists}（MPJ 判空策略）、
- * {@code spring.datasource.druid.*}（连接池细调）——三方配置零透传（转发无联动
- * 语义即无增值）。</p>
+ * MyBatis 模块开关，前缀 {@code scorpio.mybatis}。只有 {@code enabled}。
+ * 映射、连表判空和连接池仍用 MyBatis-Plus 与数据源自己的配置。
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 @Data
 @ConfigurationProperties("scorpio.mybatis")
 public class ScorpioMybatisProperties {
 
     /**
-     * 增强层开关（Q-M01 X 裁决）：默认 true——引入即生效、零配置；
-     * 显式置 false 时 scorpio 增强（实体基类填充/墓碑补写/分页桥接/拦截器编排）
-     * 退场，回退 MP 原生行为——这是被传递引入时的唯一退出通道。
+     * 是否装配审计填充、逻辑删除补写和拦截器。默认 true；设为 false 时这些增强不注册。
      */
     private boolean enabled = true;
 }

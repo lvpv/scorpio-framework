@@ -8,6 +8,7 @@ import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 
 /**
@@ -28,7 +29,7 @@ public class SocialClientRegistry {
     public SocialClientRegistry(@NonNull List<SocialClient> socialClients) {
         for (SocialClient client : socialClients) {
             SocialPlatform platform = client.platform();
-            if (platform == null) {
+            if (Objects.isNull(platform)) {
                 continue;
             }
             if (clients.containsKey(platform)) {
@@ -46,7 +47,7 @@ public class SocialClientRegistry {
      */
     public @NonNull SocialClient require(@NonNull SocialPlatform platform) {
         SocialClient client = clients.get(platform);
-        if (client == null) {
+        if (Objects.isNull(client)) {
             throw new FrameworkException(SocialReason.SOCIAL_CLIENT_NOT_FOUND);
         }
         return client;

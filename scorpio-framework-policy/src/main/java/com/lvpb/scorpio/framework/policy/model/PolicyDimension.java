@@ -1,12 +1,13 @@
 package com.lvpb.scorpio.framework.policy.model;
 
 /**
- * 策略维度（26 号 Q1——五维度，评审修正后不含脱敏）
+ * 策略维度（五维度，评审修正后不含脱敏）
  *
  * <p>ENCRYPT/LOG 本轮建位不接线——接线归 crypto/log 模块将来消费
  * （建位成本为零、避免将来返工加字段）。</p>
  *
  * @author lvpb
+ * @since 2026-11-27
  */
 public enum PolicyDimension {
 
