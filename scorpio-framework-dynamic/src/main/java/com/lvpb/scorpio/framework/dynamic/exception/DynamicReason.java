@@ -10,7 +10,9 @@ public enum DynamicReason implements FrameworkReason {
     IDENTIFIER_INVALID("非法标识符（表名/列名）"),
     IDENTIFIER_NOT_ALLOWED("标识符不在白名单"),
     QUERY_EMPTY_PROJECTION("投影列为空"),
-    QUERY_UNSUPPORTED("不支持的查询构造");
+    QUERY_UNSUPPORTED("不支持的查询构造"),
+    TENANT_REQUIRED("动态表操作缺少租户上下文"),
+    DDL_INVALID("动态 DDL 非法");
 
     private final String message;
 
