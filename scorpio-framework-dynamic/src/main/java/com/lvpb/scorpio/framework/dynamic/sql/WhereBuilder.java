@@ -10,58 +10,45 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
- * WHERE 片段共享构建（Query / Update / Delete 共用）。
+ * WHERE 片段共享构建（Query / Update / Delete 共用）。引号在 append 时按方言落地。
  */
 final class WhereBuilder {
 
-    private final List<String> parts = new ArrayList<>();
-    private final List<Object> params = new ArrayList<>();
+    private final List<Part> parts = new ArrayList<>();
 
     WhereBuilder eq(@NonNull String column, @Nullable Object value) {
-        parts.add(SafeIdentifier.of(column).quoted() + " = ?");
-        params.add(value);
+        parts.add(Part.eq(column, value));
         return this;
     }
 
     WhereBuilder in(@NonNull String column, @NonNull Collection<?> values) {
         Objects.requireNonNull(values, "values");
-        if (values.isEmpty()) {
-            parts.add("1 = 0");
-            return this;
-        }
-        String placeholders = String.join(", ", values.stream().map(v -> "?").toList());
-        parts.add(SafeIdentifier.of(column).quoted() + " IN (" + placeholders + ")");
-        params.addAll(values);
+        parts.add(Part.in(column, List.copyOf(values)));
         return this;
     }
 
     WhereBuilder like(@NonNull String column, @NonNull String pattern) {
-        parts.add(SafeIdentifier.of(column).quoted() + " LIKE ?");
-        params.add(pattern);
+        parts.add(Part.like(column, pattern));
         return this;
     }
 
     WhereBuilder isNull(@NonNull String column) {
-        parts.add(SafeIdentifier.of(column).quoted() + " IS NULL");
+        parts.add(Part.isNull(column));
         return this;
     }
 
     WhereBuilder gte(@NonNull String column, @Nullable Object value) {
-        parts.add(SafeIdentifier.of(column).quoted() + " >= ?");
-        params.add(value);
+        parts.add(Part.op(column, ">=", value));
         return this;
     }
 
     WhereBuilder lte(@NonNull String column, @Nullable Object value) {
-        parts.add(SafeIdentifier.of(column).quoted() + " <= ?");
-        params.add(value);
+        parts.add(Part.op(column, "<=", value));
         return this;
     }
 
     WhereBuilder between(@NonNull String column, @Nullable Object from, @Nullable Object to) {
-        parts.add(SafeIdentifier.of(column).quoted() + " BETWEEN ? AND ?");
-        params.add(from);
-        params.add(to);
+        parts.add(Part.between(column, from, to));
         return this;
     }
 
@@ -69,12 +56,13 @@ final class WhereBuilder {
         if (sqlFragment == null || sqlFragment.isBlank()) {
             throw new FrameworkException(DynamicReason.QUERY_UNSUPPORTED);
         }
-        parts.add("(" + sqlFragment + ")");
+        List<Object> bound = new ArrayList<>();
         if (fragmentParams != null) {
             for (Object fragmentParam : fragmentParams) {
-                params.add(fragmentParam);
+                bound.add(fragmentParam);
             }
         }
+        parts.add(Part.raw(sqlFragment, bound));
         return this;
     }
 
@@ -82,17 +70,87 @@ final class WhereBuilder {
         return parts.isEmpty();
     }
 
-    void appendTo(@NonNull StringBuilder sql, @NonNull List<Object> bound) {
+    void appendTo(@NonNull StringBuilder sql, @NonNull List<Object> bound, char quote) {
         if (parts.isEmpty()) {
             return;
         }
-        sql.append(" WHERE ").append(String.join(" AND ", parts));
-        bound.addAll(params);
+        sql.append(" WHERE ");
+        for (int i = 0; i < parts.size(); i++) {
+            if (i > 0) {
+                sql.append(" AND ");
+            }
+            parts.get(i).append(sql, bound, quote);
+        }
     }
 
     void requireNonEmpty() {
         if (parts.isEmpty()) {
             throw new FrameworkException(DynamicReason.QUERY_UNSUPPORTED, "UPDATE/DELETE 必须带 WHERE");
+        }
+    }
+
+    @FunctionalInterface
+    private interface Part {
+
+        void append(@NonNull StringBuilder sql, @NonNull List<Object> bound, char quote);
+
+        static Part eq(String column, Object value) {
+            return (sql, bound, quote) -> {
+                sql.append(SafeIdentifier.of(column).quoted(quote)).append(" = ?");
+                bound.add(value);
+            };
+        }
+
+        static Part op(String column, String operator, Object value) {
+            return (sql, bound, quote) -> {
+                sql.append(SafeIdentifier.of(column).quoted(quote)).append(' ').append(operator).append(" ?");
+                bound.add(value);
+            };
+        }
+
+        static Part like(String column, String pattern) {
+            return (sql, bound, quote) -> {
+                sql.append(SafeIdentifier.of(column).quoted(quote)).append(" LIKE ?");
+                bound.add(pattern);
+            };
+        }
+
+        static Part isNull(String column) {
+            return (sql, bound, quote) ->
+                    sql.append(SafeIdentifier.of(column).quoted(quote)).append(" IS NULL");
+        }
+
+        static Part between(String column, Object from, Object to) {
+            return (sql, bound, quote) -> {
+                sql.append(SafeIdentifier.of(column).quoted(quote)).append(" BETWEEN ? AND ?");
+                bound.add(from);
+                bound.add(to);
+            };
+        }
+
+        static Part in(String column, List<Object> values) {
+            return (sql, bound, quote) -> {
+                if (values.isEmpty()) {
+                    sql.append("1 = 0");
+                    return;
+                }
+                sql.append(SafeIdentifier.of(column).quoted(quote)).append(" IN (");
+                for (int i = 0; i < values.size(); i++) {
+                    if (i > 0) {
+                        sql.append(", ");
+                    }
+                    sql.append('?');
+                    bound.add(values.get(i));
+                }
+                sql.append(')');
+            };
+        }
+
+        static Part raw(String fragment, List<Object> params) {
+            return (sql, bound, quote) -> {
+                sql.append('(').append(fragment).append(')');
+                bound.addAll(params);
+            };
         }
     }
 }

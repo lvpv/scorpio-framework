@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 最小方言 DDL 生成（只产出语句，不执行——19 §4.1）。
@@ -43,6 +44,17 @@ public final class DialectDdlBuilder {
      * CREATE TABLE。
      */
     public @NonNull String createTable(@NonNull String table, @NonNull List<ColumnDef> columns) {
+        return createTable(table, columns, false, null);
+    }
+
+    /**
+     * CREATE TABLE（可选 IF NOT EXISTS / 表选项，如 MySQL ENGINE）。
+     */
+    public @NonNull String createTable(
+            @NonNull String table,
+            @NonNull List<ColumnDef> columns,
+            boolean ifNotExists,
+            @Nullable String tableOptions) {
         SafeIdentifier tableId = SafeIdentifier.of(table);
         if (columns == null || columns.isEmpty()) {
             throw new FrameworkException(DynamicReason.DDL_INVALID, "建表至少一列");
@@ -58,7 +70,15 @@ public final class DialectDdlBuilder {
         if (!pks.isEmpty()) {
             defs.add("PRIMARY KEY (" + String.join(", ", pks) + ")");
         }
-        return "CREATE TABLE " + quote(tableId) + " (" + String.join(", ", defs) + ")";
+        StringBuilder sql = new StringBuilder("CREATE TABLE ");
+        if (ifNotExists) {
+            sql.append("IF NOT EXISTS ");
+        }
+        sql.append(quote(tableId)).append(" (").append(String.join(", ", defs)).append(')');
+        if (tableOptions != null && !tableOptions.isBlank()) {
+            sql.append(' ').append(tableOptions.trim());
+        }
+        return sql.toString();
     }
 
     /**
@@ -84,7 +104,7 @@ public final class DialectDdlBuilder {
             case INT -> "INT";
             case TEXT -> dialect == Dialect.MYSQL ? "LONGTEXT" : "TEXT";
             case BOOLEAN -> dialect == Dialect.MYSQL ? "TINYINT(1)" : "BOOLEAN";
-            case TIMESTAMP -> "TIMESTAMP";
+            case TIMESTAMP, DATETIME -> dialect == Dialect.MYSQL ? "DATETIME(3)" : "TIMESTAMP";
             case VARCHAR -> {
                 int len = column.length() == null ? 255 : column.length();
                 if (len <= 0) {

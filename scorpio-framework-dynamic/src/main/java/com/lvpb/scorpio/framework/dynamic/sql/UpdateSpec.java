@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 public final class UpdateSpec {
 
     private final @NonNull SafeIdentifier table;
+    private char quote = '"';
     private final @NonNull Map<SafeIdentifier, Object> values = new LinkedHashMap<>();
     private final @NonNull WhereBuilder where = new WhereBuilder();
 
@@ -32,6 +33,15 @@ public final class UpdateSpec {
 
     public static @NonNull UpdateSpec table(@NonNull String table) {
         return table(SafeIdentifier.of(table));
+    }
+
+    public @NonNull UpdateSpec mysql() {
+        return quote('`');
+    }
+
+    public @NonNull UpdateSpec quote(char quoteChar) {
+        this.quote = quoteChar;
+        return this;
     }
 
     public @NonNull UpdateSpec set(@NonNull String column, @Nullable Object value) {
@@ -60,16 +70,16 @@ public final class UpdateSpec {
         }
         where.requireNonEmpty();
         List<Object> bound = new ArrayList<>();
-        StringBuilder sql = new StringBuilder("UPDATE ").append(table.quoted()).append(" SET ");
+        StringBuilder sql = new StringBuilder("UPDATE ").append(table.quoted(quote)).append(" SET ");
         int i = 0;
         for (Map.Entry<SafeIdentifier, Object> entry : values.entrySet()) {
             if (i++ > 0) {
                 sql.append(", ");
             }
-            sql.append(entry.getKey().quoted()).append(" = ?");
+            sql.append(entry.getKey().quoted(quote)).append(" = ?");
             bound.add(entry.getValue());
         }
-        where.appendTo(sql, bound);
+        where.appendTo(sql, bound, quote);
         return new Compiled(sql.toString(), List.copyOf(bound));
     }
 

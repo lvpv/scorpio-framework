@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 public final class DeleteSpec {
 
     private final @NonNull SafeIdentifier table;
+    private char quote = '"';
     private final @NonNull WhereBuilder where = new WhereBuilder();
 
     private DeleteSpec(@NonNull SafeIdentifier table) {
@@ -27,6 +28,15 @@ public final class DeleteSpec {
 
     public static @NonNull DeleteSpec from(@NonNull String table) {
         return from(SafeIdentifier.of(table));
+    }
+
+    public @NonNull DeleteSpec mysql() {
+        return quote('`');
+    }
+
+    public @NonNull DeleteSpec quote(char quoteChar) {
+        this.quote = quoteChar;
+        return this;
     }
 
     public @NonNull DeleteSpec eq(@NonNull String column, @Nullable Object value) {
@@ -47,8 +57,8 @@ public final class DeleteSpec {
     public @NonNull Compiled compile() {
         where.requireNonEmpty();
         List<Object> bound = new ArrayList<>();
-        StringBuilder sql = new StringBuilder("DELETE FROM ").append(table.quoted());
-        where.appendTo(sql, bound);
+        StringBuilder sql = new StringBuilder("DELETE FROM ").append(table.quoted(quote));
+        where.appendTo(sql, bound, quote);
         return new Compiled(sql.toString(), List.copyOf(bound));
     }
 

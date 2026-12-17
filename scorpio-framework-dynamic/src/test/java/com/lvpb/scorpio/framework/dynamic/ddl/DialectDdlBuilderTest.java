@@ -26,4 +26,21 @@ class DialectDdlBuilderTest {
                 "user_form", ColumnDef.of("remark", ColumnType.TEXT));
         assertThat(ddl).isEqualTo("ALTER TABLE `user_form` ADD COLUMN `remark` LONGTEXT");
     }
+
+    @Test
+    void createTableIfNotExistsWithOptions() {
+        String ddl = DialectDdlBuilder.mysql().createTable(
+                "bag",
+                List.of(
+                        ColumnDef.of("id", ColumnType.BIGINT).asPrimaryKey(),
+                        ColumnDef.of("data_json", ColumnType.TEXT),
+                        ColumnDef.of("create_time", ColumnType.DATETIME).notNull(),
+                        ColumnDef.of("update_time", ColumnType.DATETIME).notNull()),
+                true,
+                "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        assertThat(ddl).startsWith("CREATE TABLE IF NOT EXISTS `bag`");
+        assertThat(ddl).contains("`create_time` DATETIME(3) NOT NULL");
+        assertThat(ddl).endsWith("ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    }
 }
+
