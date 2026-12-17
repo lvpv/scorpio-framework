@@ -13,7 +13,7 @@
     <description>版本仲裁 BOM。三方版本唯一声明点；随模块落地逐步登记。</description>
 
     <properties>
-        <revision>1.0.0-SNAPSHOT</revision>
+        <revision>1.0.0</revision>
         <spring-boot.version>4.2.1</spring-boot.version>
         <hutool.version>5.8.48</hutool.version>
         <ip2region.version>3.3.7</ip2region.version>
