@@ -22,10 +22,10 @@
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
-        <!-- cache 模块（RTopic 广播跨实例刷新——可选消费，无 Redis=单实例模式） -->
+        <!-- RTopic 广播；客户端由使用方 cache 提供 -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
-            <artifactId>scorpio-framework-cache</artifactId>
+            <groupId>org.redisson</groupId>
+            <artifactId>redisson</artifactId>
             <optional>true</optional>
         </dependency>
 
@@ -35,10 +35,15 @@
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
 
-        <!-- Web provided（PolicyFilter 编译面——无 web 部署快照/解析编程面仍可用） -->
+        <!-- PolicyFilter 编译面；provided 不传 Tomcat -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
             <scope>provided</scope>
         </dependency>
 

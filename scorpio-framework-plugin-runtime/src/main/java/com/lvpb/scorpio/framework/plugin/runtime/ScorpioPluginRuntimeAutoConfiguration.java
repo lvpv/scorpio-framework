@@ -7,7 +7,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -94,12 +93,12 @@ public class ScorpioPluginRuntimeAutoConfiguration implements SmartInitializingS
     /**
      * 有 Spring MVC 时注册前缀映射。
      * <p>嵌套类仅有 {@code @Configuration}，会被宿主 {@code @ComponentScan(com.lvpb.scorpio)}
-     * 单独扫到；必须自带 Bean/开关条件，不能只靠外层 AutoConfiguration 条件。
+     * 单独扫到；必须自带开关条件。不在嵌套类上用 {@code @ConditionalOnBean(Router)}——
+     * 同 AutoConfiguration 内兄弟 Bean 对嵌套条件常不可见，改由方法参数注入。</p>
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "org.springframework.web.servlet.HandlerMapping")
     @ConditionalOnProperty(prefix = "scorpio.plugin.runtime", name = "host-enabled", havingValue = "true")
-    @ConditionalOnBean(PluginRequestRouter.class)
     static class PluginWebConfiguration {
 
         /**

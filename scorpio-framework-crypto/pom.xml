@@ -13,7 +13,7 @@
 
     <artifactId>scorpio-framework-crypto</artifactId>
     <name>Scorpio Framework Crypto</name>
-    <description>Scorpio 加密模块（L2，23 号规格——Q1~Q9 用户九项裁决落码）——① 算法双栈混搭（对称 SM4/AES-GCM + 非对称 RSA/SM2 + 散列 SM3/SHA256——按用途独立配置任意混搭，无栈抽象层）+ Encryptor SPI 注册制；② BCrypt 归位（core PasswordEncoder 契约实现——auth 的 hutool 直引先行债偿还）；③ FPC1 版本化持久化密文（双读/密钥轮换）+ Fpc1TextEncryptor（core TextEncryptor 契约兑现——11 号 R1-13）；④ 租户密钥隔离（CryptoKeyProvider SPI + 信封加密——全局主密钥加密租户密钥 + 解析链：租户上下文优先→全局兜底）+ 用户追加场景支持（不同租户自配算法与密钥）；⑤ 迁移骨架（PersistentCryptoMigrator SPI + CryptoMigrationReport + canRetireLegacy——编排归业务四件事：扫表（EncryptedFieldRegistry 注册表枚举）/批游标分页/报告呈现/权限）；⑥ 脱敏 9 策略 + DesensitizeStrategy SPI（Jackson 序列化层）；⑦ 密钥自举 EPP（首启生成主密钥）；⑧ 预留位（密钥协商/报文加密三件套——Q5/Q7 裁决将来一体落地，密钥解析链已抽象支持会话密钥源插入；防重放归 protection——Q6 交叉引用）。依赖：core（两契约）+ hutool-crypto（BCrypt/SM/RSA/AES）+ BouncyCastle（国密 Provider）。</description>
+    <description>Scorpio 加密模块（L2，23 号规格——Q1~Q9 用户九项裁决落码）——① 算法双栈混搭（对称 SM4/AES-GCM + 非对称 RSA/SM2 + 散列 SM3/SHA256——按用途独立配置任意混搭，无栈抽象层）+ Encryptor SPI 注册制；② BCrypt 归位（core PasswordEncoder 契约实现——auth 的 hutool 直引先行债偿还）；③ FPC1 版本化持久化密文（双读/密钥轮换）+ Fpc1TextEncryptor（core TextEncryptor 契约兑现——11 号 R1-13）；④ 租户密钥隔离（CryptoKeyProvider SPI + 信封加密——全局主密钥加密租户密钥 + 解析链：租户上下文优先→全局兜底）+ 用户追加场景支持（不同租户自配算法与密钥）；⑤ 迁移骨架（PersistentCryptoMigrator SPI + CryptoMigrationReport + canRetireLegacy——编排归业务四件事：扫表（EncryptedFieldRegistry 注册表枚举）/批游标分页/报告呈现/权限）；⑥ 脱敏 9 策略 + DesensitizeStrategy SPI（Jackson 序列化层）；⑦ 密钥须显式配置（不自举）；⑧ 预留位（密钥协商/报文加密三件套——Q5/Q7 裁决将来一体落地，密钥解析链已抽象支持会话密钥源插入；防重放归 protection——Q6 交叉引用）。依赖：core（两契约）+ hutool-crypto（BCrypt/SM/RSA/AES）+ BouncyCastle（国密 Provider）。</description>
 
     <dependencies>
         <!-- core（TextEncryptor/PasswordEncoder 双契约——全部模块指向 core，互不相识） -->
@@ -35,7 +35,7 @@
             <artifactId>bcprov-jdk18on</artifactId>
         </dependency>
 
-        <!-- Spring Boot 基础（auto-configure 注解体系 + EPP spring.factories） -->
+        <!-- Spring Boot 基础（auto-configure 注解体系） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
@@ -56,11 +56,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

@@ -13,7 +13,7 @@
 
     <artifactId>scorpio-framework-protection</artifactId>
     <name>Scorpio Framework Protection</name>
-    <description>Scorpio 防护模块（006 段——25 号规格）：五域统一内核——幂等防重（@Idempotent 三策略 + Lua Token 状态机）/ 业务互斥（@Lock + watchdog 纪律）/ 限流（@RateLimit + 桶 digest 治理）/ 签名验签（三形态：per-path 域 + @Signature + 材料化门面；六要素签名串 + HMAC + 身份链注入）/ 防重放（nonce SETNX TTL=2×窗）。fail 语义矩阵：正确性 fail-closed / 性能 fail-open / 单实例降级本地。三消费面：任意接口开放（本模块）/ openapi 能力平台（L3）/ outbound（L3）。不引 lock4j（显式租约语义分歧）与 sa-token-sign（全局 Filter 撞 22 号红线）。</description>
+    <description>Scorpio 防护模块（006 段——25 号规格）：五域统一内核——幂等防重（Idempotent 三策略 + Lua Token 状态机）/ 业务互斥（Lock + watchdog 纪律）/ 限流（RateLimit + 桶 digest 治理）/ 签名验签（三形态：per-path 域 + @Signature + 材料化门面；六要素签名串 + HMAC + 身份链注入）/ 防重放（nonce SETNX TTL=2×窗）。fail 语义矩阵：正确性 fail-closed / 性能 fail-open / 单实例降级本地。三消费面：任意接口开放（本模块）/ openapi 能力平台（L3）/ outbound（L3）。不引 lock4j（显式租约语义分歧）与 sa-token-sign（全局 Filter 撞 22 号红线）。</description>
 
     <dependencies>
         <!-- core 契约（上下文/异常体系——key 预置变量三源） -->
@@ -64,11 +64,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

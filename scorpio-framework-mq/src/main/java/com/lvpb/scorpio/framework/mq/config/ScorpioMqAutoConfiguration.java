@@ -55,7 +55,7 @@ import java.util.Set;
  *       广播；缺席无 Bean→EventBus 本地降级一发）</li>
  * </ul>
  *
- * <p>profile=reliable（或 outbox.enabled=true）必须同时有 Store 和调度器，否则启动失败。
+ * <p>profile=reliable 必须同时有 Store 和调度器，否则启动失败。
  * local 不装配调度器。可靠档拒绝 transport 不是 local。event-packages 空则不扫描，
  * 另收集全部 {@link EventTypeContributor}。</p>
  *
@@ -148,7 +148,7 @@ public class ScorpioMqAutoConfiguration implements SmartInitializingSingleton {
     }
 
     /**
-     * Outbox 调度器（outbox.enabled=true 才装配——启动在 afterSingletons）。
+     * Outbox 调度器（profile=reliable 才装配——启动在 afterSingletons）。
      *
      * <p><b>B-5 修正（store.mybatis 整删暴露的时序缺陷）</b>：参数经
      * {@code ObjectProvider} 弱引用解析——Store 缺席时 Bean 仍可创建（store=null，

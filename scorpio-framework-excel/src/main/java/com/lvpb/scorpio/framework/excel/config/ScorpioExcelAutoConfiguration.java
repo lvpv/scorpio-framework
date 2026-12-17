@@ -28,7 +28,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.Environment;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -59,9 +58,7 @@ public class ScorpioExcelAutoConfiguration implements SmartInitializingSingleton
      * @param properties         配置
      * @param environment        环境（废弃键与 profile）
      */
-    public ScorpioExcelAutoConfiguration(ApplicationContext applicationContext, ScorpioExcelProperties properties,
-                                         Environment environment) {
-        ExcelProfileSupport.rejectLegacyKeys(environment);
+    public ScorpioExcelAutoConfiguration(ApplicationContext applicationContext, ScorpioExcelProperties properties) {
         ExcelProfileSupport.requireKnownProfile(properties.getProfile());
         ExcelProfileSupport.requireKnownUnknownStrategy(properties.getUnknownColumnStrategy());
         this.applicationContext = applicationContext;

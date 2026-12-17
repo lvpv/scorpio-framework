@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  * 全局默认密钥源（内置链位 300——解析链兜底，永远最后）
  *
  * <p>命中条件：配置面 {@code scorpio.crypto.global-key} 非空（显式配置或 EPP
- * 自举注入）。未配置即返回 null → 链尽头 fail-closed（KEY_NOT_RESOLVED，
+ * 显式配置）。未配置即返回 null → 链尽头 fail-closed（KEY_NOT_RESOLVED，
  * 禁止明文裸奔——加密体系红线）。</p>
  *
  * @author lvpb

@@ -9,16 +9,15 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InaccessibleObjectException;
-import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
 /**
@@ -61,31 +60,20 @@ public final class LogMasker {
             new ConcurrentHashMap<>();
 
     /**
-     * crypto DesensitizeService 运行时绑定（反射调用——log 可在 crypto 缺席时加载）
+     * crypto 脱敏函数（由条件桥注入；缺席时部分脱敏降为 ***）
      */
-    private static volatile @Nullable Object desensitizeService;
-
-    private static volatile @Nullable Method desensitizeMethod;
+    private static volatile @Nullable BiFunction<String, String, String> desensitizeFn;
 
     private LogMasker() {
     }
 
     /**
-     * 绑定 crypto 脱敏门面（由 log AutoConfiguration 在单例就绪后注入；可传 null 解绑）。
+     * 绑定 crypto 脱敏函数（可传 null 解绑）。
      *
-     * @param service {@code DesensitizeService} 实例或 null
+     * @param fn {@code (type, value) -> masked} 或 null
      */
-    public static void bindDesensitize(@Nullable Object service) {
-        desensitizeService = service;
-        desensitizeMethod = null;
-        if (service == null) {
-            return;
-        }
-        try {
-            desensitizeMethod = service.getClass().getMethod("desensitize", String.class, String.class);
-        } catch (NoSuchMethodException ex) {
-            desensitizeService = null;
-        }
+    public static void bindDesensitize(@Nullable BiFunction<String, String, String> fn) {
+        desensitizeFn = fn;
     }
 
     /**
@@ -94,7 +82,7 @@ public final class LogMasker {
      * @return true 已绑定
      */
     public static boolean isDesensitizeBound() {
-        return desensitizeService != null && desensitizeMethod != null;
+        return desensitizeFn != null;
     }
 
     /**
@@ -228,15 +216,13 @@ public final class LogMasker {
     }
 
     private static @Nullable String invokeCrypto(String type, String text) {
-        Object service = desensitizeService;
-        Method method = desensitizeMethod;
-        if (service == null || method == null) {
+        BiFunction<String, String, String> fn = desensitizeFn;
+        if (fn == null) {
             return null;
         }
         try {
-            Object result = method.invoke(service, type, text);
-            return Optional.ofNullable(result).map(String::valueOf).orElse(null);
-        } catch (ReflectiveOperationException | RuntimeException ex) {
+            return fn.apply(type, text);
+        } catch (RuntimeException ex) {
             return null;
         }
     }

@@ -1,2 +1,3 @@
+com.lvpb.scorpio.framework.file.config.ScorpioFileCryptoBridgeConfiguration
 com.lvpb.scorpio.framework.file.config.ScorpioFileAutoConfiguration
 com.lvpb.scorpio.framework.file.config.FilePathResourceConfiguration

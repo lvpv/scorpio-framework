@@ -54,9 +54,8 @@ public class DeviceAuthorizationEndpoint {
         ClientIdAndSecretModel idSecret = SaOAuth2Manager.getDataResolver().readClientIdAndSecret(req);
         SaClientModel client = SaOAuth2Manager.getTemplate()
                 .checkClientSecret(idSecret.getClientId(), idSecret.getClientSecret());
-        if (!client.getAllowGrantTypes().contains(OauthGrantTypes.DEVICE_CODE)
-                && !client.getAllowGrantTypes().contains(OauthGrantTypes.DEVICE_CODE_SHORT)) {
-            throw new SaOAuth2Exception("应用未开放的 grant_type: device_code");
+        if (!client.getAllowGrantTypes().contains(OauthGrantTypes.DEVICE_CODE)) {
+            throw new SaOAuth2Exception("应用未开放的 grant_type: " + OauthGrantTypes.DEVICE_CODE);
         }
         List<String> scopes = parseScopes(req.getParam(OauthConstants.Param.SCOPE));
         if (!scopes.isEmpty()) {

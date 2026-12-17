@@ -17,7 +17,6 @@ import com.lvpb.scorpio.framework.trans.aop.TranslateResultAspect;
 import com.lvpb.scorpio.framework.trans.cache.InProcessTransCache;
 import com.lvpb.scorpio.framework.trans.cache.TransCache;
 import com.lvpb.scorpio.framework.trans.cache.TransCacheKey;
-import com.lvpb.scorpio.framework.trans.config.ReflectiveTransMasker;
 import com.lvpb.scorpio.framework.trans.config.ScorpioTransAutoConfiguration;
 import com.lvpb.scorpio.framework.trans.config.ScorpioTransProperties;
 import com.lvpb.scorpio.framework.trans.config.ScorpioTransProperties.UnknownValuePolicy;
@@ -126,7 +125,7 @@ public class TransContractTest {
     void maskCallsDesensitizer() {
         ScorpioTransProperties properties = new ScorpioTransProperties();
         MapDict dict = new MapDict(Map.of("gender", Map.of("M", "男")));
-        TransMasker masker = new ReflectiveTransMasker(new FakeMask());
+        TransMasker masker = (type, raw) -> "#" + type + ":" + raw;
         TranslationService service = service(properties, List.of(dict), List.of(), cache(properties), masker);
         MaskedVo vo = new MaskedVo();
         vo.gender = "M";
@@ -598,12 +597,6 @@ public class TransContractTest {
         @Bean
         TranslatedEndpoint translatedEndpoint() {
             return new TranslatedEndpoint();
-        }
-    }
-
-    public static class FakeMask {
-        public String desensitize(String maskType, String raw) {
-            return "#" + maskType + ":" + raw;
         }
     }
 

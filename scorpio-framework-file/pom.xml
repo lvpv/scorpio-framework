@@ -22,16 +22,22 @@
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
-        <!-- crypto 硬（31 号 Q3——存储密钥 FPC1 解密） -->
+        <!-- crypto optional：FPC1 密文密钥；明文密钥不需要 -->
         <dependency>
             <groupId>com.lvpb.scorpio</groupId>
             <artifactId>scorpio-framework-crypto</artifactId>
+            <optional>true</optional>
         </dependency>
 
-        <!-- AWS SDK v2 s3 单件（31 号 Q10——S3 兼容三协议；optional：local-only 部署零 AWS 依赖） -->
+        <!-- AWS SDK v2；开 S3 须同时声明 apache-client（SDK 不传递 HTTP 实现） -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>apache-client</artifactId>
             <optional>true</optional>
         </dependency>
 
@@ -60,6 +66,13 @@
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- FileLayerArchTest 直接使用；父 POM 的 starter-test 不含 ArchUnit -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
+            <scope>test</scope>
+        </dependency>
+
         <!-- IDE 配置元数据：编译期生成 spring-configuration-metadata.json（F29——24 模块补齐） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -67,15 +80,5 @@
             <optional>true</optional>
         </dependency>
 
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.tngtech.archunit</groupId>
-            <artifactId>archunit-junit5</artifactId>
-            <scope>test</scope>
-        </dependency>
     </dependencies>
 </project>

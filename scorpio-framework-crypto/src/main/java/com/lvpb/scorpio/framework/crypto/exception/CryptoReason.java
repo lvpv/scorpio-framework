@@ -13,8 +13,8 @@ public enum CryptoReason implements FrameworkReason {
     /** 加密密钥未解析——租户 SPI 未命中且全局密钥未配置（fail-closed，禁止明文裸奔） */
     KEY_NOT_RESOLVED("加密密钥未解析——租户 SPI 未命中且全局密钥未配置（fail-closed，禁止明文裸奔）"),
 
-    /** 信封主密钥未配置——租户密钥隔离不可用，请配置 scorpio.crypto.master-key 或开启自举 */
-    MASTER_KEY_REQUIRED("信封主密钥未配置——租户密钥隔离不可用，请配置 scorpio.crypto.master-key 或开启自举"),
+    /** 信封主密钥未配置——租户密钥隔离不可用，请显式配置 scorpio.crypto.master-key */
+    MASTER_KEY_REQUIRED("信封主密钥未配置——租户密钥隔离不可用，请显式配置 scorpio.crypto.master-key"),
 
     /** 加密算法配置不受支持——请检查 scorpio.crypto 三项算法配置或租户密钥材料 */
     ALGORITHM_CONFIG_INVALID("加密算法配置不受支持——请检查 scorpio.crypto 三项算法配置或租户密钥材料"),
@@ -34,8 +34,8 @@ public enum CryptoReason implements FrameworkReason {
     /** 密文密钥版本与当前密钥不匹配——轮换后未完成迁移，请执行迁移或核对 keyId 治理 */
     PERSISTENT_KEY_MISMATCH("密文密钥版本与当前密钥不匹配——轮换后未完成迁移，请执行迁移或核对 keyId 治理"),
 
-    /** 非版本化值读取已关闭——存量数据迁移未完成（迁移窗口请开启 scorpio.crypto.legacy-read-enabled） */
-    LEGACY_READ_DISABLED("非版本化值读取已关闭——存量数据迁移未完成（迁移窗口请开启 scorpio.crypto.legacy-read-enabled）"),
+    /** 非 FPC1 值不可在热路径读取——请用 PersistentCryptoMigrator / reencrypt 迁移后再读 */
+    LEGACY_READ_DISABLED("非 FPC1 值不可读取——请先用 PersistentCryptoMigrator（reencrypt）迁移为版本化密文"),
 
     /** 密文解密失败——载荷被篡改或密钥不匹配 */
     CIPHER_DECRYPT_FAILED("密文解密失败——载荷被篡改或密钥不匹配"),

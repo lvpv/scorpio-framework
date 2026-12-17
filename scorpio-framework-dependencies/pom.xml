@@ -14,17 +14,22 @@
 
     <properties>
         <revision>1.0.0-SNAPSHOT</revision>
-        <spring-boot.version>4.2.0</spring-boot.version>
+        <spring-boot.version>4.2.1</spring-boot.version>
         <hutool.version>5.8.48</hutool.version>
         <ip2region.version>3.3.7</ip2region.version>
         <jspecify.version>1.0.1</jspecify.version>
         <archunit.version>1.5.1</archunit.version>
-        <jackson-bom.version>3.1.8</jackson-bom.version>
-        <logback.version>1.6.5</logback.version>
+        <!-- 与 SB 4.2.1 同线；CVE 补丁须显式盖过 SB 自带的 3.1.9（import 排在 SB 之前） -->
+        <jackson-bom.version>3.1.10</jackson-bom.version>
+        <logback.version>1.6.8</logback.version>
         <flatten.version>1.8.0</flatten.version>
         <mybatis-plus.version>3.5.18</mybatis-plus.version>
+        <!-- 与 MP Boot4 starter 对齐；覆盖 dynamic-datasource 写死的 4.0.0 -->
+        <mybatis-spring.version>4.1.0</mybatis-spring.version>
         <mybatis-plus-join.version>1.5.9</mybatis-plus-join.version>
         <druid.version>1.2.28</druid.version>
+        <!-- 与 fesod-sheet 传递的 POI 对齐 -->
+        <poi.version>5.5.1</poi.version>
         <dynamic-datasource.version>4.6.0</dynamic-datasource.version>
         <cosid.version>5.0.0</cosid.version>
         <sa-token.version>1.46.0</sa-token.version>
@@ -32,18 +37,30 @@
         <sa-token-oauth2.version>1.46.0</sa-token-oauth2.version>
         <sa-token-sso.version>1.46.0</sa-token-sso.version>
         <sa-token-rest-client.version>1.46.0</sa-token-rest-client.version>
-        <bouncycastle.version>1.86</bouncycastle.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
         <redisson.version>4.8.0</redisson.version>
         <aviator.version>5.4.4</aviator.version>
         <rocketmq-client.version>5.5.1</rocketmq-client.version>
         <aws-s3.version>2.57.12</aws-s3.version>
-        <tika.version>3.2.3</tika.version>
+        <!-- 留 3.x：3.3.3→3.4.0 修 CVE-2026-149050；勿跳 4.x -->
+        <tika.version>3.4.0</tika.version>
         <fesod.version>2.1.0-incubating</fesod.version>
+        <!-- 传递依赖统一钉死（Excel/POI、RocketMQ optional、Mockito test） -->
+        <commons-codec.version>1.23.0</commons-codec.version>
+        <!-- 32.0.1-jre→33.8.0-jre：跨小版本，仅 RocketMQ optional 路径；API 兼容 JRE 线 -->
+        <guava.version>33.8.0-jre</guava.version>
+        <!-- 1.10.3→1.16.0：at.yawk fork，≥1.11.4 才清 CVE；与 org.lz4 旧坐标勿混 -->
+        <lz4-java.version>1.16.0</lz4-java.version>
+        <!-- 1.5.2-2→1.5.7-29：同 1.5 线最小安全档（≥1.5.7-14）；暂不跳 1.6.x -->
+        <zstd-jni.version>1.5.7-29</zstd-jni.version>
+        <objenesis.version>3.6</objenesis.version>
+        <!-- rocketmq-remoting → reflections 0.9.11 钉死 3.21.0-GA；其 POM 仍引用 JDK8 tools.jar，JDK21 下有效模型告警 -->
+        <javassist.version>3.30.2-GA</javassist.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
-            <!-- 漏洞覆盖须在 SB import 之前 -->
+            <!-- 漏洞覆盖须在 SB import 之前（Maven DM 同 GA 先声明者胜） -->
             <dependency>
                 <groupId>tools.jackson</groupId>
                 <artifactId>jackson-bom</artifactId>
@@ -60,6 +77,31 @@
                 <groupId>ch.qos.logback</groupId>
                 <artifactId>logback-core</artifactId>
                 <version>${logback.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>commons-codec</groupId>
+                <artifactId>commons-codec</artifactId>
+                <version>${commons-codec.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>at.yawk.lz4</groupId>
+                <artifactId>lz4-java</artifactId>
+                <version>${lz4-java.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.luben</groupId>
+                <artifactId>zstd-jni</artifactId>
+                <version>${zstd-jni.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.objenesis</groupId>
+                <artifactId>objenesis</artifactId>
+                <version>${objenesis.version}</version>
             </dependency>
 
             <dependency>
@@ -112,9 +154,19 @@
                 <version>${mybatis-plus.version}</version>
             </dependency>
             <dependency>
+                <groupId>org.mybatis</groupId>
+                <artifactId>mybatis-spring</artifactId>
+                <version>${mybatis-spring.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>com.github.yulichang</groupId>
                 <artifactId>mybatis-plus-join-boot-starter</artifactId>
                 <version>${mybatis-plus-join.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.alibaba</groupId>
+                <artifactId>druid</artifactId>
+                <version>${druid.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.alibaba</groupId>
@@ -184,11 +236,6 @@
                 <version>${hutool.version}</version>
             </dependency>
             <dependency>
-                <groupId>cn.hutool</groupId>
-                <artifactId>hutool-jwt</artifactId>
-                <version>${hutool.version}</version>
-            </dependency>
-            <dependency>
                 <groupId>org.bouncycastle</groupId>
                 <artifactId>bcprov-jdk18on</artifactId>
                 <version>${bouncycastle.version}</version>
@@ -207,11 +254,6 @@
                 <groupId>cn.dev33</groupId>
                 <artifactId>sa-token-oauth2</artifactId>
                 <version>${sa-token-oauth2.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>cn.dev33</groupId>
-                <artifactId>sa-token-jwt</artifactId>
-                <version>${sa-token.version}</version>
             </dependency>
             <dependency>
                 <groupId>cn.dev33</groupId>
@@ -284,6 +326,11 @@
                 <version>${rocketmq-client.version}</version>
             </dependency>
             <dependency>
+                <groupId>org.javassist</groupId>
+                <artifactId>javassist</artifactId>
+                <version>${javassist.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>com.lvpb.scorpio</groupId>
                 <artifactId>scorpio-framework-mq</artifactId>
                 <version>${revision}</version>
@@ -292,6 +339,21 @@
                 <groupId>software.amazon.awssdk</groupId>
                 <artifactId>s3</artifactId>
                 <version>${aws-s3.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>apache-client</artifactId>
+                <version>${aws-s3.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi</artifactId>
+                <version>${poi.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi-ooxml</artifactId>
+                <version>${poi.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.lvpb.scorpio</groupId>
@@ -377,11 +439,6 @@
             <dependency>
                 <groupId>com.lvpb.scorpio</groupId>
                 <artifactId>scorpio-framework-log</artifactId>
-                <version>${revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
-                <artifactId>scorpio-framework-test</artifactId>
                 <version>${revision}</version>
             </dependency>
         </dependencies>

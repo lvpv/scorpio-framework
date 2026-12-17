@@ -34,9 +34,11 @@
              （BOM 不再管理，example-tenant 实测踩坑同款姿势）：直接依赖 aspectjweaver（BOM 管
              1.9.25.1）+ spring-aop 经 mybatis→SB 传递；框架不强制依赖——无 AOP 环境切面退场、
              注解为无害标记（与 tenant @IgnoreTenant 同哲学） -->
+        <!-- optional：无 AOP 时切面退场，注解为无害标记 -->
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-aspects</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <!-- spring-web（P1-31 请求出口清理 Filter 编译面——OncePerRequestFilter；

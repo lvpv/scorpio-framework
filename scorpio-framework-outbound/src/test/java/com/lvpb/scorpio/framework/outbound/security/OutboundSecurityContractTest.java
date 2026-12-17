@@ -315,14 +315,12 @@ class OutboundSecurityContractTest {
                 .extracting(OutboundSecurityContractTest::reasonOf)
                 .isEqualTo(OutboundReason.OUTBOUND_SECRET_INVALID);
 
-        Object boom = new Object() {
-            @SuppressWarnings("unused")
-            public String decrypt(String value) {
-                throw new IllegalStateException("bad key");
-            }
-        };
         ConfigOutboundSecretProvider broken = new ConfigOutboundSecretProvider(
-                Map.of("JOB_WEBHOOK", "FPC1:AES:k:payload"), boom, "app");
+                Map.of("JOB_WEBHOOK", "FPC1:AES:k:payload"),
+                value -> {
+                    throw new IllegalStateException("bad key");
+                },
+                "app");
         assertThatThrownBy(() -> broken.secretOf("JOB_WEBHOOK"))
                 .extracting(OutboundSecurityContractTest::reasonOf)
                 .isEqualTo(OutboundReason.OUTBOUND_SECRET_INVALID);

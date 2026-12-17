@@ -5,11 +5,10 @@ import com.lvpb.scorpio.framework.outbound.exception.OutboundReason;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 /**
  * 配置面密钥。FPC1 密文在解密服务缺席或解密失败时拒绝，不再按原文放行。
@@ -21,20 +20,20 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ConfigOutboundSecretProvider implements OutboundSecretProvider {
 
     private final Map<String, String> configuredSecrets;
-    private final @Nullable Object fpc1Decryptor;
+    private final @Nullable Function<String, String> fpc1Decrypt;
     private final @Nullable String appId;
     private final Set<String> plaintextWarned = ConcurrentHashMap.newKeySet();
 
     /**
      * @param configuredSecrets 场景 → 密钥或 FPC1 密文
-     * @param fpc1Decryptor     解密服务，可空
+     * @param fpc1Decrypt       FPC1 解密函数，可空
      * @param appId             签名身份
      */
     public ConfigOutboundSecretProvider(Map<String, String> configuredSecrets,
-                                        @Nullable Object fpc1Decryptor,
+                                        @Nullable Function<String, String> fpc1Decrypt,
                                         @Nullable String appId) {
         this.configuredSecrets = configuredSecrets == null ? Map.of() : configuredSecrets;
-        this.fpc1Decryptor = fpc1Decryptor;
+        this.fpc1Decrypt = fpc1Decrypt;
         this.appId = appId;
     }
 
@@ -59,25 +58,18 @@ public class ConfigOutboundSecretProvider implements OutboundSecretProvider {
             }
             return raw;
         }
-        if (fpc1Decryptor == null) {
+        if (fpc1Decrypt == null) {
             throw new FrameworkException(OutboundReason.OUTBOUND_SECRET_INVALID);
         }
         try {
-            Method method = fpc1Decryptor.getClass().getMethod("decrypt", String.class);
-            Object decrypted = method.invoke(fpc1Decryptor, raw);
-            if (decrypted == null || (String.valueOf(decrypted) == null || String.valueOf(decrypted).isBlank())) {
-                throw new FrameworkException(OutboundReason.OUTBOUND_SECRET_INVALID);
-            }
-            String text = String.valueOf(decrypted);
-            if (text.startsWith("FPC1:")) {
+            String text = fpc1Decrypt.apply(raw);
+            if ((text == null || text.isBlank()) || text.startsWith("FPC1:")) {
                 throw new FrameworkException(OutboundReason.OUTBOUND_SECRET_INVALID);
             }
             return text;
         } catch (FrameworkException ex) {
             throw ex;
-        } catch (InvocationTargetException ex) {
-            throw new FrameworkException(OutboundReason.OUTBOUND_SECRET_INVALID, ex.getCause());
-        } catch (ReflectiveOperationException ex) {
+        } catch (RuntimeException ex) {
             throw new FrameworkException(OutboundReason.OUTBOUND_SECRET_INVALID, ex);
         }
     }

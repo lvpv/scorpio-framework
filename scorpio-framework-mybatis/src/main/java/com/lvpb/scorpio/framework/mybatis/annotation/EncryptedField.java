@@ -20,8 +20,7 @@ import java.lang.annotation.Target;
  *   <li>加密列<b>不支持等值/模糊查询条件</b>（随机 IV 密文不可比较）——
  *   QueryWrapper/UpdateWrapper 的 set/eq 值不参与加密</li>
  *   <li>结果类型为 Map 的查询不参与解密（仅实体结果映射）</li>
- *   <li>存量明文列迁移窗口需开启 {@code scorpio.crypto.legacy-read-enabled}
- *   （默认 fail-closed 拒读）</li>
+ *   <li>非 FPC1 列须先用 PersistentCryptoMigrator 迁移，热路径拒读</li>
  * </ul>
  *
  * <p>领域注解不带品牌前缀（12 号命名基线）。</p>

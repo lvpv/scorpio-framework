@@ -7,7 +7,8 @@
 - 坐标：`com.lvpb.scorpio` / `scorpio-framework-{module}`
 - 版本：`${revision}` + flatten（`validate` 阶段）
 - 三方版本只在 `scorpio-framework-dependencies`
-- 功能模块 pom **禁止**声明 JUnit 等 test 依赖；测试集中在 `scorpio-framework-test`
+- 功能模块 pom **禁止**声明 JUnit 等 test 依赖（父 POM 已注入 `starter-test`）；**契约测 / 单测跟模块走**（`src/test`）
+- **无** `scorpio-framework-test` 聚合仓；跨模块 ArchUnit（零业务表 / 零 Mapper / core 无 AutoConfiguration）挂在 reactor 末模块 `scorpio-framework-datasource`
 - lombok 每模块显式 `provided`；其余 core 白名单传递物不重复声明
 
 ## 2. 模块与包
@@ -48,6 +49,10 @@
 - core：**无** Boot 自动装配、**无**统一 `*Configuration` 入口（依赖传递引入即可）
 - 能力模块：`@AutoConfiguration` + 本模块 imports；不强制 `@Import` core
 - 防线类（oauth/sso/datapermission/open）缺省关
+- **尽量不用 `EnvironmentPostProcessor`**：约定大于配置、依赖即开关
+  - crypto：显式配 `scorpio.crypto.master-key` / `global-key`（不自举）
+  - datasource：禁止 `druid-spring-boot-*-starter`，用裸 `druid` + dynamic-ds
+  - job：需要调度才引入本模块；`enabled=false` 不替代「别引 jar」
 
 ## 6. 代码风格
 

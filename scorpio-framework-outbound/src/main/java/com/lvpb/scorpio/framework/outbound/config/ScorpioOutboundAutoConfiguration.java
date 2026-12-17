@@ -19,10 +19,9 @@ import com.lvpb.scorpio.framework.outbound.signer.ConfigOutboundSecretProvider;
 import com.lvpb.scorpio.framework.outbound.signer.HmacSha256OutboundSigner;
 import com.lvpb.scorpio.framework.outbound.signer.OutboundRequestSigner;
 import com.lvpb.scorpio.framework.outbound.signer.OutboundSecretProvider;
-import com.lvpb.scorpio.framework.protection.circuitbreaker.CircuitBreakerManager;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
-import org.redisson.api.RedissonClient;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -35,6 +34,7 @@ import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Condition;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ConditionContext;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.core.type.AnnotatedTypeMetadata;
@@ -96,18 +96,20 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
     }
 
     /**
-     * 白名单快照。
+     * 白名单快照。Redisson 只从嵌套桥注入，外层签名不出现该类型。
      *
-     * @param storeProvider    Store
-     * @param redissonProvider Redisson，可缺席
+     * @param storeProvider Store
+     * @param redisson      Redisson 句柄，类缺席时没有这个 Bean
      * @return 快照
      */
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
     public OutboundWhitelistSnapshot outboundWhitelistSnapshot(
             ObjectProvider<OutboundWhitelistStore> storeProvider,
-            ObjectProvider<RedissonClient> redissonProvider) {
-        return new OutboundWhitelistSnapshot(storeProvider, redissonProvider,
+            ObjectProvider<RedissonRef> redisson) {
+        RedissonRef ref = redisson.getIfAvailable();
+        return new OutboundWhitelistSnapshot(storeProvider.getIfAvailable(),
+                ref == null ? null : ref.value,
                 properties.getSnapshot().getRefreshInterval());
     }
 
@@ -126,33 +128,37 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
     }
 
     /**
-     * 韧性护栏。熔断 Bean 缺席时不熔断（bulkhead 仍在）。
+     * 韧性护栏。Redisson / 熔断只从嵌套桥注入，缺席时本地放行。
      *
-     * @param redissonProvider      Redisson
-     * @param circuitBreakerManager 熔断，可缺席
+     * @param redisson Redisson 句柄
+     * @param breaker  熔断句柄
      * @return 护栏
      */
     @Bean
     @ConditionalOnMissingBean
-    public OutboundResilienceGuard outboundResilienceGuard(
-            ObjectProvider<RedissonClient> redissonProvider,
-            ObjectProvider<CircuitBreakerManager> circuitBreakerManager) {
-        return new OutboundResilienceGuard(redissonProvider.getIfAvailable(),
-                circuitBreakerManager.getIfAvailable(), properties.getBulkhead().getMaxConcurrent());
+    public OutboundResilienceGuard outboundResilienceGuard(ObjectProvider<RedissonRef> redisson,
+                                                           ObjectProvider<BreakerRef> breaker) {
+        RedissonRef redis = redisson.getIfAvailable();
+        BreakerRef fuse = breaker.getIfAvailable();
+        return new OutboundResilienceGuard(
+                redis == null ? null : redis.value,
+                fuse == null ? null : fuse.value,
+                properties.getBulkhead().getMaxConcurrent());
     }
 
     /**
-     * 配置面密钥。FPC1 解密失败或 crypto 缺席时拒发。
+     * 配置面密钥。crypto 缺席时明文可用、FPC1 拒发。
      *
-     * @param fpc1Provider 解密服务，可缺席
+     * @param fpc1 解密句柄
      * @return 密钥面
      */
     @Bean
     @ConditionalOnMissingBean(OutboundSecretProvider.class)
-    public OutboundSecretProvider configOutboundSecretProvider(
-            ObjectProvider<com.lvpb.scorpio.framework.crypto.persistence.VersionedPersistentCryptoService> fpc1Provider) {
+    public OutboundSecretProvider configOutboundSecretProvider(ObjectProvider<Fpc1Ref> fpc1) {
+        Fpc1Ref ref = fpc1.getIfAvailable();
         return new ConfigOutboundSecretProvider(properties.getSigner().getSecrets(),
-                fpc1Provider.getIfAvailable(), properties.getSigner().getAppId());
+                ref == null ? null : ref.decrypt,
+                properties.getSigner().getAppId());
     }
 
     /**
@@ -225,44 +231,115 @@ public class ScorpioOutboundAutoConfiguration implements SmartInitializingSingle
         OutboundWhitelistSnapshot snapshot = applicationContext.getBean(OutboundWhitelistSnapshot.class);
         snapshot.reloadStrict();
         snapshot.startCalibration();
-        int registered = registerAuditEvent();
         Object mqPresent = applicationContext.getBeanProvider(
                 com.lvpb.scorpio.framework.core.event.EventBus.class).getIfAvailable();
         String source = store == null ? "无"
                 : store instanceof YmlOutboundWhitelistStore ? "yml rules"
                 : store.getClass().getSimpleName();
+        BreakerRef breakerRef = applicationContext.getBeanProvider(BreakerRef.class).getIfAvailable();
+        boolean breakerPresent = breakerRef != null && breakerRef.value != null;
+        Object auditRegistered = applicationContext.containsBean("outboundAuditEventRegistered")
+                ? applicationContext.getBean("outboundAuditEventRegistered") : 0;
         log.info("[scorpio] outbound 已装配（profile: {} | 策略源: {} | 熔断: {} | "
                         + "签名场景: {} 个 | 审计: {}（自报注册 {} 条） | bulkhead: {} | 超时: {}/{}/{}/{}）",
                 profile,
                 source,
-                applicationContext.getBeanProvider(CircuitBreakerManager.class)
-                        .getIfAvailable() != null ? "protection" : "缺席（放行）",
+                breakerPresent ? "protection" : "缺席（放行）",
                 properties.getSignedScenes().size(),
                 mqPresent != null ? "mq 事件+日志双轨" : "纯日志降级",
-                registered,
+                auditRegistered,
                 properties.getBulkhead().getMaxConcurrent(),
                 properties.getConnectTimeout(), properties.getReadTimeout(),
                 properties.getWriteTimeout(), properties.getCallTimeout());
     }
 
-    private int registerAuditEvent() {
-        if (!org.springframework.util.ClassUtils.isPresent(
-                "com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry",
-                getClass().getClassLoader())) {
-            return 0;
+    /** 可选协作者句柄，避免外层方法签名出现第三方类型。 */
+    static final class RedissonRef {
+        final Object value;
+        RedissonRef(Object value) {
+            this.value = value;
         }
-        try {
-            Class<?> registryType = Class.forName("com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry");
-            Object registry = applicationContext.getBeanProvider(registryType).getIfAvailable();
+    }
+
+    static final class BreakerRef {
+        final Object value;
+        BreakerRef(Object value) {
+            this.value = value;
+        }
+    }
+
+    static final class Fpc1Ref {
+        final java.util.function.Function<String, String> decrypt;
+        Fpc1Ref(java.util.function.Function<String, String> decrypt) {
+            this.decrypt = decrypt;
+        }
+    }
+
+    /**
+     * Redisson 在 classpath 时才加载。
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(org.redisson.api.RedissonClient.class)
+    static class RedissonBridgeConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean
+        public RedissonRef outboundRedissonRef(
+                ObjectProvider<org.redisson.api.RedissonClient> clients) {
+            return new RedissonRef(clients.getIfAvailable());
+        }
+    }
+
+    /**
+     * protection 熔断类在 classpath 时才加载。
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(com.lvpb.scorpio.framework.protection.circuitbreaker.CircuitBreakerManager.class)
+    static class CircuitBreakerBridgeConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean
+        public BreakerRef outboundBreakerRef(
+                ObjectProvider<com.lvpb.scorpio.framework.protection.circuitbreaker.CircuitBreakerManager> managers) {
+            return new BreakerRef(managers.getIfAvailable());
+        }
+    }
+
+    /**
+     * crypto 在 classpath 时才加载。
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(com.lvpb.scorpio.framework.crypto.persistence.VersionedPersistentCryptoService.class)
+    static class CryptoBridgeConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean
+        public Fpc1Ref outboundFpc1Ref(
+                ObjectProvider<com.lvpb.scorpio.framework.crypto.persistence.VersionedPersistentCryptoService> services) {
+            com.lvpb.scorpio.framework.crypto.persistence.VersionedPersistentCryptoService service =
+                    services.getIfAvailable();
+            return new Fpc1Ref(service == null ? null : service::decrypt);
+        }
+    }
+
+    /**
+     * mq 在场时自报注册出站审计事件。
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry.class)
+    static class AuditEventBridgeConfiguration {
+
+        @Bean(name = "outboundAuditEventRegistered")
+        @ConditionalOnMissingBean(name = "outboundAuditEventRegistered")
+        public Integer outboundAuditEventRegistered(
+                ObjectProvider<com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry> registries) {
+            com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry registry = registries.getIfAvailable();
             if (registry == null) {
                 return 0;
             }
-            java.lang.reflect.Method register = registryType.getMethod("register", String.class, Class.class);
-            return (int) register.invoke(registry,
+            return registry.register(
                     DomainEventRegistry.resolveEventType(OutboundAuditEvent.class),
                     OutboundAuditEvent.class);
-        } catch (ReflectiveOperationException ex) {
-            return 0;
         }
     }
 

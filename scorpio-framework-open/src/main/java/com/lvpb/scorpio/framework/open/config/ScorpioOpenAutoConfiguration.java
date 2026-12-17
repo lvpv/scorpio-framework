@@ -1,5 +1,6 @@
 package com.lvpb.scorpio.framework.open.config;
 
+import com.lvpb.scorpio.framework.core.event.DomainEventRegistry;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.open.audit.OpenApiAuditEvent;
 import com.lvpb.scorpio.framework.open.audit.OpenAuditPublisher;
@@ -24,6 +25,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 
 /**
  * open 模块自动装配（28 号规格——批 5 装配收口）
@@ -169,29 +171,10 @@ public class ScorpioOpenAutoConfiguration implements SmartInitializingSingleton 
             throw new FrameworkException(OpenReason.OPEN_REDIS_REQUIRED);
         }
         snapshot.startCalibration();
-        // 审计事件自报注册（mq optional——按类名探测，避免缺席时 CNFE）
-        int registered = 0;
-        if (org.springframework.util.ClassUtils.isPresent(
-                "com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry",
-                getClass().getClassLoader())) {
-            try {
-                Class<?> registryType = Class.forName(
-                        "com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry");
-                Object registry = applicationContext.getBeanProvider(registryType).getIfAvailable();
-                if (registry != null) {
-                    java.lang.reflect.Method register = registryType.getMethod(
-                            "register", String.class, Class.class);
-                    registered = (int) register.invoke(registry,
-                            com.lvpb.scorpio.framework.core.event.DomainEventRegistry
-                                    .resolveEventType(OpenApiAuditEvent.class),
-                            OpenApiAuditEvent.class);
-                }
-            } catch (ReflectiveOperationException ignored) {
-                // mq 缺席或注册失败：审计降级纯日志
-            }
-        }
         Object mqPresent = applicationContext.getBeanProvider(
                 com.lvpb.scorpio.framework.core.event.EventBus.class).getIfAvailable();
+        Object registered = applicationContext.containsBean("openAuditEventRegistered")
+                ? applicationContext.getBean("openAuditEventRegistered") : 0;
         log.info("[scorpio] open 已装配（防线: 验签+防重放+配额+身份 | 幂等: HTTP 快照 TTL {} | "
                         + "审计: {}（自报注册 {} 条） | 动态策略: {} | Redis: {}）",
                 properties.getIdempotency().getSnapshotTtl(),
@@ -218,5 +201,26 @@ public class ScorpioOpenAutoConfiguration implements SmartInitializingSingleton 
             }
         }
         return false;
+    }
+
+    /**
+     * mq 在场时自报注册开放审计事件。
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry.class)
+    static class AuditEventBridgeConfiguration {
+
+        @Bean(name = "openAuditEventRegistered")
+        @ConditionalOnMissingBean(name = "openAuditEventRegistered")
+        public Integer openAuditEventRegistered(
+                ObjectProvider<com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry> registries) {
+            com.lvpb.scorpio.framework.mq.registry.EventTypeRegistry registry = registries.getIfAvailable();
+            if (registry == null) {
+                return 0;
+            }
+            return registry.register(
+                    DomainEventRegistry.resolveEventType(OpenApiAuditEvent.class),
+                    OpenApiAuditEvent.class);
+        }
     }
 }

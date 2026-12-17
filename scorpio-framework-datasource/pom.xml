@@ -22,32 +22,29 @@
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
-        <!-- 动态数据源全家（引入即获得 @DS/分组/懒加载/故障转移原生能力；
-             传递 mybatis-spring 4.0.0 已由 BOM 钉 4.1.0 仲裁覆盖——15 号 Q-D02） -->
+        <!-- 动态数据源；传递的 mybatis-spring 由 BOM 钉 4.1.0 -->
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>dynamic-datasource-spring-boot4-starter</artifactId>
         </dependency>
 
-        <!-- MP 注解包（纯枚举/注解零传递）：方言家族的 DbType 对齐载体（15 号 Q-D07——
-             方言与 MP 分页方言同源不造第二套枚举） -->
+        <!-- MP 注解包（纯枚举/注解零传递）：方言 DbType 对齐 -->
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-annotation</artifactId>
         </dependency>
 
-        <!-- Druid 池（Creator 双路构建：预置 setDriverClassName / 动态 setDriver(Shim)——15 号 Q-D04；
-             与 mybatis 模块同坐标同版本，BOM 已管理） -->
+        <!-- 只要池类（setDriver）；不要 starter 自动配置抢建空池 -->
         <dependency>
             <groupId>com.alibaba</groupId>
-            <artifactId>druid-spring-boot-4-starter</artifactId>
+            <artifactId>druid</artifactId>
         </dependency>
 
-        <!-- 多库迁移编排编译期需要（版本走 SB 基线 12.4.0；
-             单库迁移归 mybatis 的 starter-flyway——D 裁决，本模块不引） -->
+        <!-- 多库迁移编排；主库 Flyway 与方言包由使用方显式引入 -->
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <!-- Lombok（编译期工具例外：provided 不传递，必须每模块显式声明；见 CONVENTIONS 1.5） -->
@@ -62,9 +59,11 @@
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
         </dependency>
+
+        <!-- 跨模块 ArchUnit 边界守卫挂在 reactor 末模块（原 framework-test 已删） -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

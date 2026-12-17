@@ -11,8 +11,8 @@ import java.util.List;
 /**
  * mq 模块配置面（27 号 Q3/Q4/Q6 裁决——全键有消费点纪律）
  *
- * <p>profile 缺省 local。outbox.enabled=true 只是 profile=reliable 的别名
- * （即使 profile 仍取缺省 local）。broadcast.enabled 缺省 false。</p>
+ * <p>profile 缺省 local；可靠档只认 {@code scorpio.mq.profile=reliable}。
+ * broadcast.enabled 缺省 false。</p>
  *
  * <p>transport 二段式（追加裁决）：transport=local|redis|queue；queue.type=
  * rocketmq（缺省）——rabbitmq/kafka 经业务自定义 EventTransport Bean 扩展。</p>
@@ -49,7 +49,7 @@ public class ScorpioMqProperties {
     private List<String> eventPackages = new ArrayList<>();
 
     /**
-     * Outbox 参数。enabled=true 只作为 profile=reliable 的别名。
+     * Outbox 调度参数（仅 profile=reliable 时生效）。
      */
     private Outbox outbox = new Outbox();
 
@@ -59,12 +59,12 @@ public class ScorpioMqProperties {
     private Broadcast broadcast = new Broadcast();
 
     /**
-     * 是否按可靠档运行。profile=reliable，或 outbox.enabled=true。
+     * 是否按可靠档运行。只认 {@link Profile#RELIABLE}。
      *
      * @return 可靠档返回 true
      */
     public boolean reliableEnabled() {
-        return profile == Profile.RELIABLE || outbox.isEnabled();
+        return profile == Profile.RELIABLE;
     }
 
     /**
@@ -149,10 +149,6 @@ public class ScorpioMqProperties {
     @Data
     public static class Outbox {
 
-        /**
-         * 可靠档别名。true 等同 profile=reliable，即使 profile 缺省仍是 local。
-         */
-        private boolean enabled = false;
         /**
          * 调度间隔（Q4：5s 缺省）
          */

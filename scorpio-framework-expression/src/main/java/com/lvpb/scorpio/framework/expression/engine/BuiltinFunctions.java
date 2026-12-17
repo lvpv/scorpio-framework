@@ -46,6 +46,9 @@ public final class BuiltinFunctions {
     /**
      * 注册全部内置函数（装配期一次性——运行期锁定）。
      *
+     * <p>同名覆盖 Aviator 内置时先 {@code removeFunction}，避免库侧
+     * 「already exists, but is replaced」WARN 噪音。</p>
+     *
      * @param engine 沙箱引擎
      */
     public static void registerAll(SandboxedAviatorEngine engine) {
@@ -56,52 +59,58 @@ public final class BuiltinFunctions {
         registerSeq(engine);
     }
 
+    /** 先卸同名再挂沙箱实现，杜绝 Aviator 替换 WARN。 */
+    private static void put(SandboxedAviatorEngine engine, AbstractFunction function) {
+        engine.instance().removeFunction(function.getName());
+        engine.instance().addFunction(function);
+    }
+
     // ==================== math 系 8（必要补齐——沙箱内原生不可用） ====================
 
     private static void registerMath(SandboxedAviatorEngine engine) {
-        engine.instance().addFunction(fn("math.abs", 1, (env, args) -> {
+        put(engine, fn("math.abs", 1, (env, args) -> {
             Number number = toNumber(env, args[0]);
             if (number instanceof Long l) {
                 return AviatorLong.valueOf(Math.abs(l));
             }
             return AviatorDouble.valueOf(Math.abs(number.doubleValue()));
         }));
-        engine.instance().addFunction(fn("math.round", 1, (env, args) ->
+        put(engine, fn("math.round", 1, (env, args) ->
                 AviatorLong.valueOf(Math.round(toNumber(env, args[0]).doubleValue()))));
-        engine.instance().addFunction(fn("math.floor", 1, (env, args) ->
+        put(engine, fn("math.floor", 1, (env, args) ->
                 AviatorDouble.valueOf(Math.floor(toNumber(env, args[0]).doubleValue()))));
-        engine.instance().addFunction(fn("math.ceil", 1, (env, args) ->
+        put(engine, fn("math.ceil", 1, (env, args) ->
                 AviatorDouble.valueOf(Math.ceil(toNumber(env, args[0]).doubleValue()))));
-        engine.instance().addFunction(fn("math.max", 2, (env, args) ->
+        put(engine, fn("math.max", 2, (env, args) ->
                 toNumber(env, args[0]).doubleValue() >= toNumber(env, args[1]).doubleValue()
                         ? numeric(env, args[0]) : numeric(env, args[1])));
-        engine.instance().addFunction(fn("math.min", 2, (env, args) ->
+        put(engine, fn("math.min", 2, (env, args) ->
                 toNumber(env, args[0]).doubleValue() <= toNumber(env, args[1]).doubleValue()
                         ? numeric(env, args[0]) : numeric(env, args[1])));
-        engine.instance().addFunction(fn("math.pow", 2, (env, args) ->
+        put(engine, fn("math.pow", 2, (env, args) ->
                 AviatorDouble.valueOf(Math.pow(toNumber(env, args[0]).doubleValue(),
                         toNumber(env, args[1]).doubleValue()))));
-        engine.instance().addFunction(fn("math.sqrt", 1, (env, args) ->
+        put(engine, fn("math.sqrt", 1, (env, args) ->
                 AviatorDouble.valueOf(Math.sqrt(toNumber(env, args[0]).doubleValue()))));
     }
 
     // ==================== string 系 7 ====================
 
     private static void registerString(SandboxedAviatorEngine engine) {
-        engine.instance().addFunction(fn("string.length", 1, (env, args) ->
+        put(engine, fn("string.length", 1, (env, args) ->
                 AviatorLong.valueOf(string(env, args[0]).length())));
-        engine.instance().addFunction(fn("string.contains", 2, (env, args) ->
+        put(engine, fn("string.contains", 2, (env, args) ->
                 AviatorBoolean.valueOf(string(env, args[0]).contains(string(env, args[1])))));
-        engine.instance().addFunction(fn("string.startsWith", 2, (env, args) ->
+        put(engine, fn("string.startsWith", 2, (env, args) ->
                 AviatorBoolean.valueOf(string(env, args[0]).startsWith(string(env, args[1])))));
-        engine.instance().addFunction(fn("string.endsWith", 2, (env, args) ->
+        put(engine, fn("string.endsWith", 2, (env, args) ->
                 AviatorBoolean.valueOf(string(env, args[0]).endsWith(string(env, args[1])))));
-        engine.instance().addFunction(fn("string.indexOf", 2, (env, args) ->
+        put(engine, fn("string.indexOf", 2, (env, args) ->
                 AviatorLong.valueOf(string(env, args[0]).indexOf(string(env, args[1])))));
-        engine.instance().addFunction(fn("string.replace", 3, (env, args) ->
+        put(engine, fn("string.replace", 3, (env, args) ->
                 new AviatorString(string(env, args[0]).replace(
                         string(env, args[1]), string(env, args[2])))));
-        engine.instance().addFunction(fn("string.substring", 2, (env, args) ->
+        put(engine, fn("string.substring", 2, (env, args) ->
                 new AviatorString(string(env, args[0]).substring(
                         (int) toNumber(env, args[1]).longValue()))));
     }
@@ -109,17 +118,17 @@ public final class BuiltinFunctions {
     // ==================== date 系 4（Aviator 没有——表单高频） ====================
 
     private static void registerDate(SandboxedAviatorEngine engine) {
-        engine.instance().addFunction(fn("date.now", 0, (env, args) ->
+        put(engine, fn("date.now", 0, (env, args) ->
                 new AviatorString(LocalDateTime.now()
                         .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")))));
-        engine.instance().addFunction(fn("date.today", 0, (env, args) ->
+        put(engine, fn("date.today", 0, (env, args) ->
                 new AviatorString(LocalDate.now().toString())));
-        engine.instance().addFunction(fn("date.diffDays", 2, (env, args) -> {
+        put(engine, fn("date.diffDays", 2, (env, args) -> {
             LocalDate start = LocalDate.parse(string(env, args[0]));
             LocalDate end = LocalDate.parse(string(env, args[1]));
             return AviatorLong.valueOf(ChronoUnit.DAYS.between(start, end));
         }));
-        engine.instance().addFunction(fn("date.addDays", 2, (env, args) -> {
+        put(engine, fn("date.addDays", 2, (env, args) -> {
             LocalDate base = LocalDate.parse(string(env, args[0]));
             return new AviatorString(base.plusDays(toNumber(env, args[1]).longValue()).toString());
         }));
@@ -128,11 +137,11 @@ public final class BuiltinFunctions {
     // ==================== logic 系 3（coalesce/isEmpty 是补的） ====================
 
     private static void registerLogic(SandboxedAviatorEngine engine) {
-        engine.instance().addFunction(fn("logic.if", 3, (env, args) ->
+        put(engine, fn("logic.if", 3, (env, args) ->
                 truthy(env, args[0]) ? args[1] : args[2]));
-        engine.instance().addFunction(fn("logic.coalesce", 2, (env, args) ->
+        put(engine, fn("logic.coalesce", 2, (env, args) ->
                 isNil(env, args[0]) ? args[1] : args[0]));
-        engine.instance().addFunction(fn("logic.isEmpty", 1, (env, args) -> {
+        put(engine, fn("logic.isEmpty", 1, (env, args) -> {
             if (isNil(env, args[0])) {
                 return AviatorBoolean.TRUE;
             }
@@ -153,21 +162,21 @@ public final class BuiltinFunctions {
     // ==================== seq 系 3 ====================
 
     private static void registerSeq(SandboxedAviatorEngine engine) {
-        engine.instance().addFunction(fn("seq.list", -1, (env, args) -> {
+        put(engine, fn("seq.list", -1, (env, args) -> {
             List<Object> list = new ArrayList<>();
             for (AviatorObject arg : args) {
                 list.add(arg.getValue(env));
             }
             return javaLike(list);
         }));
-        engine.instance().addFunction(fn("seq.set", -1, (env, args) -> {
+        put(engine, fn("seq.set", -1, (env, args) -> {
             Set<Object> set = new HashSet<>();
             for (AviatorObject arg : args) {
                 set.add(arg.getValue(env));
             }
             return javaLike(new ArrayList<>(set));
         }));
-        engine.instance().addFunction(fn("seq.map", -1, (env, args) -> {
+        put(engine, fn("seq.map", -1, (env, args) -> {
             Map<Object, Object> map = new LinkedHashMap<>();
             for (int i = 0; i + 1 < args.length; i += 2) {
                 map.put(args[i].getValue(env), args[i + 1].getValue(env));

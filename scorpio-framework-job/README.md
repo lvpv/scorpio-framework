@@ -2,6 +2,13 @@
 
 L1 调度薄壳：消费 Spring Boot Quartz `Scheduler`，**不**注册 `@Primary SchedulerFactoryBean`。
 
+## 约定（依赖即开关）
+
+- **需要调度**：引入本模块（传递 `spring-boot-starter-quartz`），按下方分档配置。
+- **不需要调度**：不要引入本模块。不要靠 `scorpio.job.enabled=false`「假装没引入」——该开关只停 Scorpio 侧装配，**不会**自动排除 Boot `QuartzAutoConfiguration`。
+- 若 classpath 上必须暂时留着 job / quartz，自行配置：
+  `spring.autoconfigure.exclude=org.springframework.boot.quartz.autoconfigure.QuartzAutoConfiguration`。
+
 ## 分档
 
 | profile | Quartz | 台账 | 数据源 |

@@ -20,7 +20,7 @@ import java.util.Map;
 import org.jspecify.annotations.NonNull;
 
 /**
- * Device Code 换票：{@code grant_type=urn:ietf:params:oauth:grant-type:device_code}（兼容 {@code device_code}）。
+ * Device Code 换票：{@code grant_type=urn:ietf:params:oauth:grant-type:device_code}。
  *
  * @author lvpb
  * @since 2026-12-10

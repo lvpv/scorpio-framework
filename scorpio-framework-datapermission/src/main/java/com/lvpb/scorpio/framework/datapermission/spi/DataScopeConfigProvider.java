@@ -12,8 +12,7 @@ import org.jspecify.annotations.Nullable;
  * <b>每张表</b>各调用一次——实现方必须自行缓存（推荐启动期快照或 Caffeine 短 TTL），
  * 不得每次调用回查数据库。</p>
  *
- * <p><b>未配置表语义</b>：返回 null → 框架按 unconfigured-table-policy 处理
- * （默认 DENY 拒绝——06 号宪法"永不默认放行"；开发期可切 WARN 放行+告警）。</p>
+ * <p><b>未配置表语义</b>：返回 null → 框架 DENY（06 号宪法「永不默认放行」）。</p>
  *
  * @author lvpb
  */

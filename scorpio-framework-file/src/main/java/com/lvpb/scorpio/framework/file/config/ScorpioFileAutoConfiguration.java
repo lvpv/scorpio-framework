@@ -1,8 +1,8 @@
 package com.lvpb.scorpio.framework.file.config;
 
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
-import com.lvpb.scorpio.framework.crypto.persistence.VersionedPersistentCryptoService;
 import com.lvpb.scorpio.framework.file.exception.FileReason;
+import com.lvpb.scorpio.framework.file.spi.StorageSecretDecryptor;
 import com.lvpb.scorpio.framework.file.security.FileValidator;
 import com.lvpb.scorpio.framework.file.service.FileMultipartService;
 import com.lvpb.scorpio.framework.file.service.FileQuotaService;
@@ -150,7 +150,7 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
      * @param grantStoreProvider       授权
      * @param validator                校验器
      * @param quotaService             配额
-     * @param fpc1Provider             FPC1
+     * @param secretDecryptorProvider  密钥解密（crypto 桥）
      * @param scannerProvider          扫描器
      * @param storageFactory           存储工厂
      * @param ticketService            短票
@@ -165,7 +165,7 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
                                     ObjectProvider<FileBlobStore> blobStoreProvider,
                                     ObjectProvider<FileGrantStore> grantStoreProvider,
                                     FileValidator validator, FileQuotaService quotaService,
-                                    ObjectProvider<VersionedPersistentCryptoService> fpc1Provider,
+                                    ObjectProvider<StorageSecretDecryptor> secretDecryptorProvider,
                                     ObjectProvider<FileScanner> scannerProvider,
                                     DelegatingObjectStorageFactory storageFactory,
                                     FileTicketService ticketService,
@@ -174,7 +174,7 @@ public class ScorpioFileAutoConfiguration implements SmartInitializingSingleton,
         FileService service = new FileService(metadataStoreProvider.getIfAvailable(), configStoreProvider.getIfAvailable(),
                 usageStoreProvider.getIfAvailable(), downloadLogStoreProvider.getIfAvailable(),
                 blobStoreProvider.getIfAvailable(), grantStoreProvider.getIfAvailable(),
-                validator, quotaService, properties, fpc1Provider.getIfAvailable(),
+                validator, quotaService, properties, secretDecryptorProvider.getIfAvailable(),
                 scannerProvider.getIfAvailable(), storageFactory, ticketService);
         service.bindExtensions(attachedProvider.orderedStream().toList(), cdnProvider.getIfAvailable());
         return service;

@@ -30,14 +30,10 @@
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-oauth2</artifactId>
         </dependency>
-        <!-- OIDC id_token：官方 OidcScopeHandler 依赖；本模块用 RSA 覆盖签发并暴露 JWKS -->
-        <dependency>
-            <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-jwt</artifactId>
-        </dependency>
+        <!-- id_token / private_key_jwt 走本模块 OauthRs256Jwt，不引 sa-token-jwt（会拉回 hutool） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter</artifactId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework</groupId>
@@ -59,16 +55,5 @@
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
         </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
-
     </dependencies>
 </project>

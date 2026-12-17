@@ -10,8 +10,7 @@ import org.jspecify.annotations.Nullable;
  * 迁移 SPI 默认实现（S-Default——FPC1 服务上的值级编排原语）
  *
  * <p><b>execute 语义</b>（幂等——重跑安全）：ACTIVE/EMPTY 原样返回（业务跳过
- * UPDATE）；LEGACY 走 reencrypt（legacy-read 未开会以 LEGACY_READ_DISABLED 抛错
- * ——迁移窗口必须显式开启）；STALE_KEY/UNKNOWN 与解密失败一律先
+ * UPDATE）；LEGACY 走 reencrypt（按明文包成 FPC1）；STALE_KEY/UNKNOWN 与失败一律先
  * {@link CryptoMigrationReport#recordFailed()} 再抛——业务批事务断点续跑。</p>
  *
  * @author lvpb

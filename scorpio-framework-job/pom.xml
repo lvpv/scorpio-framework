@@ -22,16 +22,10 @@
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
-        <!-- Quartz 调度引擎（SB starter 传递；BOM 钉 2.5.2） -->
+        <!-- Quartz：版本随 Boot parent；starter 已传递 spring-boot-starter -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-quartz</artifactId>
-        </dependency>
-
-        <!-- Spring Boot 基础 -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter</artifactId>
         </dependency>
 
         <!-- outbound optional：JOB_WEBHOOK 告警；未启用则拒发并打日志 -->
@@ -59,11 +53,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

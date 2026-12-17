@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * 授权码 PKCE（RFC 7636，仅 S256 / plain）。
  *
- * <p>challenge 与 code 同寿，存 Sa-Token Dao（随 Redis/内存 Dao）。</p>
+ * <p>开启后 challenge / verifier 一律必填。绑定与 code 同寿，存 Sa-Token Dao。</p>
  *
  * @author lvpb
  * @since 2026-12-10
@@ -38,7 +38,7 @@ public class OauthPkceService {
     }
 
     /**
-     * 授权码生成后绑定 challenge（有则存；required 且缺失则拒绝）。
+     * 授权码生成后绑定 challenge（开启 PKCE 时 challenge 必填）。
      *
      * @param code 授权码
      */
@@ -47,14 +47,12 @@ public class OauthPkceService {
             return;
         }
         SaRequest req = SaHolder.getRequest();
-        String challenge = (req.getParam("code_challenge") == null ? null : req.getParam("code_challenge").trim());
-        String method = ((req.getParam("code_challenge_method") == null ? null : req.getParam("code_challenge_method").trim()) == null || (req.getParam("code_challenge_method") == null ? null : req.getParam("code_challenge_method").trim()).isBlank() ? METHOD_PLAIN : (req.getParam("code_challenge_method") == null ? null : req.getParam("code_challenge_method").trim()));
-        if ((challenge == null || challenge.isBlank())) {
-            if (properties.isRequired()) {
-                throw new SaOAuth2Exception("缺少 code_challenge")
-                        .setCode(SaOAuth2ErrorCode.CODE_30125);
-            }
-            return;
+        String challenge = trimParam(req.getParam("code_challenge"));
+        String methodRaw = trimParam(req.getParam("code_challenge_method"));
+        String method = (methodRaw == null || methodRaw.isBlank()) ? METHOD_PLAIN : methodRaw;
+        if (challenge == null || challenge.isBlank()) {
+            throw new SaOAuth2Exception("缺少 code_challenge")
+                    .setCode(SaOAuth2ErrorCode.CODE_30125);
         }
         String normalized = method.toUpperCase(Locale.ROOT);
         if (!METHOD_S256.equals(normalized) && !METHOD_PLAIN.equalsIgnoreCase(method)) {
@@ -66,7 +64,7 @@ public class OauthPkceService {
     }
 
     /**
-     * 换票前校验 code_verifier（有绑定才校验；required 时无绑定也拒绝无 verifier 的请求）。
+     * 换票前校验 code_verifier（开启 PKCE 时 verifier 与绑定一律必填）。
      *
      * @param code 授权码
      */
@@ -76,15 +74,12 @@ public class OauthPkceService {
         }
         String bound = SaManager.getSaTokenDao().get(KEY_PREFIX + code);
         SaRequest req = SaHolder.getRequest();
-        String verifier = (req.getParam("code_verifier") == null ? null : req.getParam("code_verifier").trim());
-        if ((bound == null || bound.isBlank())) {
-            if (properties.isRequired() && (verifier == null || verifier.isBlank())) {
-                throw new SaOAuth2Exception("缺少 code_verifier")
-                        .setCode(SaOAuth2ErrorCode.CODE_30125);
-            }
-            return;
+        String verifier = trimParam(req.getParam("code_verifier"));
+        if (bound == null || bound.isBlank()) {
+            throw new SaOAuth2Exception("缺少 code_verifier 绑定（授权时未提交 code_challenge）")
+                    .setCode(SaOAuth2ErrorCode.CODE_30125);
         }
-        if ((verifier == null || verifier.isBlank())) {
+        if (verifier == null || verifier.isBlank()) {
             throw new SaOAuth2Exception("缺少 code_verifier")
                     .setCode(SaOAuth2ErrorCode.CODE_30125);
         }
@@ -100,6 +95,10 @@ public class OauthPkceService {
                     .setCode(SaOAuth2ErrorCode.CODE_30125);
         }
         SaManager.getSaTokenDao().delete(KEY_PREFIX + code);
+    }
+
+    private static @Nullable String trimParam(@Nullable String raw) {
+        return raw == null ? null : raw.trim();
     }
 
     private static boolean matches(String method, String challenge, String verifier) {

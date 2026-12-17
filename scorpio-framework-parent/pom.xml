@@ -15,7 +15,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -24,6 +24,10 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>21</maven.compiler.release>
         <flatten.version>1.8.0</flatten.version>
+        <!-- 盖过 spring-boot-starter-parent 同名属性（Boot DM 用 ${commons-codec.version}） -->
+        <commons-codec.version>1.23.0</commons-codec.version>
+        <!-- 与 scorpio-framework-dependencies 一致；盖过 Boot 自带 jackson-bom -->
+        <jackson-bom.version>3.1.10</jackson-bom.version>
     </properties>
 
     <dependencyManagement>
@@ -37,6 +41,29 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <!--
+      全局测试依赖：须写在 <dependencies> 而非 dependencyManagement。
+      Maven 不会把 DM 里的 exclusions 传给子模块；子模块若再声明同 GA 会整段覆盖本条。
+      android-json 无安全新版本，只能排除 jsonassert 传递链。
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.skyscreamer</groupId>
+                    <artifactId>jsonassert</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>com.vaadin.external.google</groupId>
+                    <artifactId>android-json</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+    </dependencies>
 
     <build>
         <pluginManagement>
@@ -84,8 +111,12 @@
                                 <bannedDependencies>
                                     <excludes>
                                         <exclude>com.baomidou:mybatis-plus-spring-boot3-starter</exclude>
+                                        <exclude>com.alibaba:druid-spring-boot-3-starter</exclude>
+                                        <exclude>com.alibaba:druid-spring-boot-4-starter</exclude>
+                                        <exclude>com.baomidou:dynamic-datasource-spring-boot3-starter</exclude>
+                                        <exclude>cn.dev33:sa-token-spring-boot3-starter</exclude>
                                     </excludes>
-                                    <message>禁止 Boot 3 的 MyBatis 起步依赖进入 classpath</message>
+                                    <message>禁止 Boot3 同族 starter；禁止 druid-spring-boot-*-starter（dynamic-ds 用裸 druid）</message>
                                 </bannedDependencies>
                             </rules>
                         </configuration>

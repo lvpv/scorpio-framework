@@ -15,8 +15,7 @@ import org.jspecify.annotations.Nullable;
  * <p><b>分类语义</b>（inspect 按当前密钥 keyId 对照）：</p>
  * <ul>
  *   <li>{@link Format#EMPTY} —— 空值（DB 空列，原样保留）</li>
- *   <li>{@link Format#LEGACY} —— 非 FPC1 前缀值：存量明文或旧系统密文
- *   （读取策略归 legacy-read 开关——是否明文透传由迁移窗口决定）</li>
+ *   <li>{@link Format#LEGACY} —— 非 FPC1 前缀值：须先 reencrypt 迁移，热路径不可读</li>
  *   <li>{@link Format#ACTIVE} —— keyId 与当前密钥一致的版本化密文</li>
  *   <li>{@link Format#STALE_KEY} —— 格式合法但 keyId 非当前（轮换后未迁移的行）</li>
  *   <li>{@link Format#UNKNOWN} —— 格式非法（段数/算法/keyId/载荷校验不过）</li>
@@ -87,7 +86,7 @@ public record PersistentCiphertext(
          */
         EMPTY,
         /**
-         * 非 FPC1 值——存量明文/旧系统密文（legacy-read 策略裁决）
+         * 非 FPC1 值——须迁移为版本化密文
          */
         LEGACY,
         /**

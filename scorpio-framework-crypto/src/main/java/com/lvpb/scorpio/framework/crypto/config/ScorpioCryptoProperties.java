@@ -14,8 +14,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * 国密主场景）。租户级覆盖经 {@code CryptoKeyProvider} SPI 材料（Q1 用户追加场景：
  * 不同租户自配算法与密钥），本配置面为全局默认。</p>
  *
- * <p>密钥自举：master-key/global-key 未显式配置时由 EPP 首启生成并写入
- * {@code ~/.scorpio/secrets/crypto.properties}（forge 同款能力、路径简化）。</p>
+ * <p><b>约定</b>：不自动生成密钥。使用方须显式配置 {@code master-key} /
+ * {@code global-key}（环境变量、密钥管理或 {@code spring.config.import} 导入已有文件）。</p>
  *
  * @author lvpb
  */
@@ -44,8 +44,8 @@ public class ScorpioCryptoProperties {
     private String hashAlgorithm = HashAlgorithm.SM3.code();
 
     /**
-     * 信封主密钥（Base64 AES 16/24/32 字节——加密租户密钥；<b>永不上库</b>，
-     * 仅自举文件/环境变量承载；未配置则租户密钥隔离不可用——fail-fast）
+     * 信封主密钥（Base64 AES 16/24/32 字节——加密租户密钥；<b>永不上库</b>；
+     * 未配置则租户密钥隔离不可用）
      */
     private String masterKey;
 
@@ -56,26 +56,8 @@ public class ScorpioCryptoProperties {
     private String globalKey;
 
     /**
-     * 全局密钥版本标识（FPC1 密文头/轮换追溯——自举时生成 bootstrap-{随机}）
+     * 全局密钥版本标识（FPC1 密文头/轮换追溯）
      */
     private String globalKeyId = CryptoConstants.GLOBAL_KEY_ID_DEFAULT;
 
-    /**
-     * 密钥自举开关（EPP——true=master-key/global-key 未显式配置时首启生成；
-     * 纯生产环境显式配密钥的可关闭）
-     */
-    private boolean bootstrapEnabled = true;
-
-    /**
-     * 自举文件路径（默认 ~/.scorpio/secrets/crypto.properties——多实例共享主机时
-     * 各实例应显式区分路径或统一共享同一份）
-     */
-    private String bootstrapFile;
-
-    /**
-     * 双读策略（FPC1 双读的旧值侧——23 号 Q4）：true=非 FPC1 值按明文透传（迁移
-     * 窗口期：存量明文列可读可迁）；false=遇非 FPC1 值 fail-closed 抛错（<b>默认
-     * ——未迁移不裸读；canRetireLegacy 成立后的终态也是 false）
-     */
-    private boolean legacyReadEnabled = false;
 }

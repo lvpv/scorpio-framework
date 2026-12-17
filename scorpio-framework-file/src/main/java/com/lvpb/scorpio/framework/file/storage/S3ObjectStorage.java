@@ -63,7 +63,8 @@ public class S3ObjectStorage implements ObjectStorage {
                 .credentialsProvider(StaticCredentialsProvider.create(
                         AwsBasicCredentials.create(
                                 accessKey,
-                                secretKey)));
+                                secretKey)))
+                .httpClientBuilder(software.amazon.awssdk.http.apache.ApacheHttpClient.builder());
         if ((resolvedEndpoint != null && !resolvedEndpoint.isBlank())) {
             // S3 兼容（MinIO/RustFS）——endpointOverride + path-style 访问
             builder = builder.endpointOverride(URI.create(

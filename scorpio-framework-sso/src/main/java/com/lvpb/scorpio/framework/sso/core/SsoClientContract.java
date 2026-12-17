@@ -40,7 +40,7 @@ public final class SsoClientContract {
         String dao = daoClassName == null || daoClassName.isBlank() ? "" : daoClassName;
         if (dao.contains("SaTokenDaoDefault") || dao.contains("Memory")) {
             throw new IllegalStateException(
-                    "SSO 模式二（is-http=false）：须与认证中心共享 Redis（显式引入 sa-token-redisson），"
+                    "SSO 模式二（is-http=false）：须与认证中心共享 Redis（引入 scorpio-framework-cache 提供 RedissonClient；auth 已传递 sa-token-redisson 插件），"
                             + "当前 Dao=" + dao + " 无法跨应用校验 ticket");
         }
     }

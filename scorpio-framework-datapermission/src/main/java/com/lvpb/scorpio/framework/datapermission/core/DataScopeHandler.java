@@ -4,7 +4,6 @@ import java.util.Objects;
 
 import com.baomidou.mybatisplus.extension.plugins.handler.MultiDataPermissionHandler;
 import com.lvpb.scorpio.framework.core.context.UserContext;
-import com.lvpb.scorpio.framework.datapermission.config.ScorpioDatapermissionProperties;
 import com.lvpb.scorpio.framework.datapermission.enums.DataScopeType;
 import com.lvpb.scorpio.framework.core.exception.CoreExceptionCode;
 import com.lvpb.scorpio.framework.datapermission.expression.SqlPredicate;
@@ -38,7 +37,7 @@ import java.util.stream.Collectors;
  * <p><b>主流程</b>（每表一次）：</p>
  * <ol>
  *   <li>跳过通道检查（Q3-B：@IgnoreDataScope 的 ThreadLocal）</li>
- *   <li>表配置查询（未配置 → DENY/WARN 策略——06 号宪法默认 DENY）</li>
+ *   <li>表配置查询（未配置 → DENY——06 号宪法）</li>
  *   <li>用户上下文构建（匿名 → fail-closed 拒绝；UserInfo → 一次构建请求内复用）</li>
  *   <li>范围集并集聚合（DataScopeSet——ALL 短路 / 空→SELF 兜底 / 多范围 OR）</li>
  *   <li>逐范围构建谓词（内置 7 值 + SPI 100+ 委派）+ 缺列降级链（Q3-A）</li>
@@ -59,24 +58,21 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
     private final OrgClosureProvider orgClosureProvider;
     private final RegionProvider regionProvider;
     private final Map<Integer, DataScopePredicateProvider> customProviders;
-    private final ScorpioDatapermissionProperties properties;
 
     /**
      * 构造注入。
      *
-     * @param configProvider    表配置 SPI（S-Fail）
-     * @param userProvider      用户范围 SPI（S-Fail）
+     * @param configProvider     表配置 SPI（S-Fail）
+     * @param userProvider       用户范围 SPI（S-Fail）
      * @param orgClosureProvider 部门子树 SPI（S-Fail）
-     * @param regionProvider    区划子树 SPI（S-Fail）
-     * @param customProviders   自定义码 Provider 集（容器收集——可空集合法）
-     * @param properties        配置面
+     * @param regionProvider     区划子树 SPI（S-Fail）
+     * @param customProviders    自定义码 Provider 集（容器收集——可空集合法）
      */
     public DataScopeHandler(DataScopeConfigProvider configProvider,
                             DataScopeUserProvider userProvider,
                             OrgClosureProvider orgClosureProvider,
                             RegionProvider regionProvider,
-                            List<DataScopePredicateProvider> customProviders,
-                            ScorpioDatapermissionProperties properties) {
+                            List<DataScopePredicateProvider> customProviders) {
         this.configProvider = configProvider;
         this.userProvider = userProvider;
         this.orgClosureProvider = orgClosureProvider;
@@ -84,7 +80,6 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
         this.customProviders = customProviders == null ? Map.of() : customProviders.stream()
                 .collect(Collectors.toMap(DataScopePredicateProvider::scopeCode,
                         Function.identity(), (a, b) -> b));
-        this.properties = properties;
     }
 
     /**
@@ -108,17 +103,9 @@ public class DataScopeHandler implements MultiDataPermissionHandler {
         // ② 表配置（未配置 → 策略处理）
         DataScopeTableConfig config = configProvider.findByTableName(tableName);
         if (config == null) {
-            if (properties.getUnconfiguredTablePolicy()
-                    == ScorpioDatapermissionProperties.UnconfiguredPolicy.DENY) {
-                // 06 号宪法：默认拒绝（生产红线——"永不默认放行"）
-                log.error("[scorpio] 数据权限 DENY：表 {} 未配置（mapper={}）——"
-                        + "请在 DataScopeConfigProvider 登记或配置 WARN 策略", tableName, mappedStatementId);
-                throw new BusinessException(CoreExceptionCode.FORBIDDEN);
-            }
-            // WARN 兼容模式（开发期）：放行 + 单表一次告警
-            log.warn("[scorpio] 数据权限 WARN：表 {} 未配置，按兼容策略放行（生产请改 DENY）——mapper={}",
-                    tableName, mappedStatementId);
-            return where;
+            log.error("[scorpio] 数据权限 DENY：表 {} 未配置（mapper={}）——"
+                    + "请在 DataScopeConfigProvider 登记", tableName, mappedStatementId);
+            throw new BusinessException(CoreExceptionCode.FORBIDDEN);
         }
 
         // ③ 用户上下文（同请求构建一次——ThreadLocal 缓存；匿名 → Q3-B fail-closed）

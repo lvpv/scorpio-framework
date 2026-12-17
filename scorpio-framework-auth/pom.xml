@@ -33,11 +33,10 @@
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-apikey</artifactId>
         </dependency>
-        <!-- 可选：业务显式引入 + 提供 RedissonClient 时启用 Redis 会话 -->
+        <!-- 传递插件（不建 Redis 客户端）；容器有 RedissonClient（通常来自 cache）时才启用 Redis 会话 -->
         <dependency>
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-redisson</artifactId>
-            <optional>true</optional>
         </dependency>
         <!-- 可选：policy 在场时提供默认 PolicyAuthDecider -->
         <dependency>
@@ -69,16 +68,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

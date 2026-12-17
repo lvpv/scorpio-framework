@@ -49,7 +49,9 @@ public enum FileReason implements FrameworkReason {
     /** path 档缺少合法 domain */
     FILE_DOMAIN_REQUIRED("path 档须配置 scorpio.file.domain（scheme://host[:port]，无路径）"),
     /** 禁止的历史配置键 */
-    FILE_LEGACY_KEY_FORBIDDEN("禁止 scorpio.file.simple-mode / endpoint-enabled，请改用 profile");
+    FILE_LEGACY_KEY_FORBIDDEN("禁止 scorpio.file.simple-mode / endpoint-enabled，请改用 profile"),
+    /** FPC1 密文无法解密（crypto 缺席或解密失败） */
+    FILE_SECRET_DECRYPT_FAILED("存储密钥为 FPC1 密文，但解密不可用");
 
     private final String message;
 

@@ -93,34 +93,6 @@ public class RedisRealtimeRouter extends LocalRealtimeRouter implements Disposab
         this.bus = bus;
     }
 
-    /**
-     * 兼容旧测试：单发布端口视为广播，节点定向走同一端口。
-     *
-     * @param registry  会话注册表
-     * @param publisher 发布端口
-     * @param nodeId    本节点
-     * @param metrics   指标
-     */
-    public RedisRealtimeRouter(RealtimeSessionRegistry registry, RoutePublisher publisher,
-                               String nodeId, WebsocketMetrics metrics) {
-        this(registry, new ClusterMessageBus() {
-            @Override
-            public void publishBroadcast(String json) {
-                publisher.publish(json);
-            }
-
-            @Override
-            public void publishToNode(String targetNode, String json) {
-                publisher.publish(json);
-            }
-
-            @Override
-            public void close() {
-                // 测试桩
-            }
-        }, nodeId, metrics, new com.lvpb.scorpio.framework.websocket.session.NoOpRealtimeSessionIndex());
-    }
-
     @Override
     public void routeToSession(Long tenantId, Long userId, String sessionId, RealtimeFrame frame) {
         if (sessionId != null) {

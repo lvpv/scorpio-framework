@@ -13,7 +13,7 @@ import java.util.Arrays;
 /**
  * 信封加密器（23 号 Q1——全局主密钥加密/解包租户密钥）
  *
- * <p><b>职责</b>：租户密钥经全局主密钥（配置 scorpio.crypto.master-key 或自举 EPP）
+ * <p><b>职责</b>：租户密钥经全局主密钥（须显式配置 scorpio.crypto.master-key）
  * 加解密。<b>框架持有主密钥</b>（实现方不接触）；{@code CryptoKeyProvider} 实现方只
  * 返回密文——主密钥永不上库、不进业务库。</p>
  *

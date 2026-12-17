@@ -49,7 +49,6 @@ public class OidcDiscoveryService {
                 OauthGrantTypes.QR_CODE,
                 OauthGrantTypes.SOCIAL));
         if (properties.getDevice().isEnabled()) {
-            // 对外只暴露 RFC 正式值；短名 device_code 仅内部兼容受理
             grants.add(OauthGrantTypes.DEVICE_CODE);
         }
         doc.put("grant_types_supported", grants);

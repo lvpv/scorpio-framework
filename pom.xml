@@ -43,7 +43,6 @@
         <module>scorpio-framework-plugin</module>
         <module>scorpio-framework-plugin-runtime</module>
         <module>scorpio-framework-datasource</module>
-        <module>scorpio-framework-test</module>
     </modules>
 
     <properties>

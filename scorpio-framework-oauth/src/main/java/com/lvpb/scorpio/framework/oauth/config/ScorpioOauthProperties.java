@@ -53,14 +53,11 @@ public class ScorpioOauthProperties {
     @Data
     public static class Pkce {
 
-        /** 是否启用 PKCE 绑定与校验 */
-        private boolean enabled = true;
-
         /**
-         * true：授权码申请必须带 {@code code_challenge}（推荐公开客户端）；
-         * false：有 challenge 才校验，无则兼容旧客户端。
+         * 是否启用 PKCE。开启后授权码申请必须带 {@code code_challenge}，
+         * 换票必须带 {@code code_verifier}（RFC 7636）。
          */
-        private boolean required = false;
+        private boolean enabled = true;
     }
 
     @Data

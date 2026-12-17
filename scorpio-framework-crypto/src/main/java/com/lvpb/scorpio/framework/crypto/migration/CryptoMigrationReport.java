@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.LongAdder;
  * （execute 成功迁移的值计 migrated 不再计 legacy——盘点与终态判断一致）。</p>
  *
  * <p><b>{@link #canRetireLegacy()}</b>：legacy/staleKey/unknown/failed 全零才为 true
- * ——即全库只剩 ACTIVE/EMPTY，可安全关闭 legacy-read（退役明文透传通道）。</p>
+ * ——即全库只剩 ACTIVE/EMPTY，迁移完成。</p>
  *
  * <p>线程安全（LongAdder——业务并行分片盘点安全）。</p>
  *
@@ -85,10 +85,9 @@ public class CryptoMigrationReport {
     }
 
     /**
-     * 是否可退役 legacy 读取（legacy/staleKey/unknown/failed 全零——
-     * 全库只剩 ACTIVE/EMPTY，关 legacy-read 即 fail-closed 终态）。
+     * 迁移是否完成（legacy/staleKey/unknown/failed 全零——全库只剩 ACTIVE/EMPTY）。
      *
-     * @return true 可退役
+     * @return true 已无待迁值
      */
     public boolean canRetireLegacy() {
         return legacy.sum() == 0 && staleKey.sum() == 0 && unknown.sum() == 0 && failed.sum() == 0;

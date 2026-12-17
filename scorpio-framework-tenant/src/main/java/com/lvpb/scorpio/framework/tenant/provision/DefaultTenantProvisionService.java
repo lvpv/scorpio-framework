@@ -129,8 +129,7 @@ public class DefaultTenantProvisionService implements TenantProvisionService {
      */
     private void provisionDatabase(Long tenantId) {
         DynamicDataSourceManager manager = dataSourceManagerProvider.getIfAvailable();
-        MultiDsFlywayOrchestrator orchestrator = orchestratorProvider.getIfAvailable();
-        if (manager == null || orchestrator == null) {
+        if (manager == null) {
             throw new FrameworkException(TenantReason.DATASOURCE_MODULE_REQUIRED);
         }
         TenantDatasourceConfig config = tenantProvider == null
@@ -138,10 +137,14 @@ public class DefaultTenantProvisionService implements TenantProvisionService {
         if (config == null) {
             throw new FrameworkException(TenantReason.TENANT_PROVIDER_REQUIRED);
         }
-        // ① 建库（方言域知识——租户库名规则由连接配置的 URL 承载；仅当库不存在时）
         String dsKey = Objects.requireNonNullElse(config.dsKey(), "tenant_" + tenantId);
         manager.addDataSource(dsKey, config.url(), config.username(), config.password(), config.driverClass());
-        // ② 显式迁移（Q-D06 注册≠迁移——开通场景必迁移）
+        MultiDsFlywayOrchestrator orchestrator = orchestratorProvider.getIfAvailable();
+        if (orchestrator == null) {
+            log.warn("[scorpio] 租户 {} 数据源 {} 已注册，未装配 MultiDsFlywayOrchestrator（引入 flyway-core 并开启 scorpio.datasource.flyway.enabled）——跳过迁移",
+                    tenantId, dsKey);
+            return;
+        }
         orchestrator.migrate(dsKey);
     }
 }

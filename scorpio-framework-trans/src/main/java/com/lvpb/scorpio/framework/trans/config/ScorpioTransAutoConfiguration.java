@@ -1,6 +1,5 @@
 package com.lvpb.scorpio.framework.trans.config;
 
-import com.lvpb.scorpio.framework.core.exception.FrameworkException;
 import com.lvpb.scorpio.framework.trans.aop.TranslateResultAspect;
 import com.lvpb.scorpio.framework.trans.cache.InProcessTransCache;
 import com.lvpb.scorpio.framework.trans.cache.TransCache;
@@ -8,7 +7,6 @@ import com.lvpb.scorpio.framework.trans.constant.TransConstants;
 import com.lvpb.scorpio.framework.trans.core.TranslationService;
 import com.lvpb.scorpio.framework.trans.dict.DictChangedEvent;
 import com.lvpb.scorpio.framework.trans.dict.TransDictProviderAdapter;
-import com.lvpb.scorpio.framework.trans.exception.TransReason;
 import com.lvpb.scorpio.framework.trans.mask.TransMasker;
 import com.lvpb.scorpio.framework.trans.spi.DictLabelProvider;
 import com.lvpb.scorpio.framework.trans.spi.DisplayNameProvider;
@@ -144,59 +142,45 @@ public class ScorpioTransAutoConfiguration implements SmartInitializingSingleton
     }
 
     /**
-     * cache 在 classpath 且存在客户端 Bean 时改走受管通道。
+     * cache 在场时改走受管通道（类型仅出现在本嵌套配置）。
      */
     @Configuration(proxyBeanMethods = false)
     @Order(Ordered.HIGHEST_PRECEDENCE)
-    @ConditionalOnClass(name = "com.lvpb.scorpio.framework.cache.client.CacheClient")
+    @ConditionalOnClass(com.lvpb.scorpio.framework.cache.client.CacheClient.class)
     static class CacheBridgeConfiguration {
 
-        private static final String CACHE_CLIENT = "com.lvpb.scorpio.framework.cache.client.CacheClient";
-
         /**
-         * @param properties         配置
-         * @param applicationContext 上下文
+         * @param properties 配置
+         * @param client     受管缓存客户端
          * @return 受管翻译缓存
          */
         @Bean
-        @ConditionalOnBean(type = CACHE_CLIENT)
+        @ConditionalOnBean(com.lvpb.scorpio.framework.cache.client.CacheClient.class)
         @ConditionalOnMissingBean(TransCache.class)
-        public TransCache cacheClientTransCache(ScorpioTransProperties properties, ApplicationContext applicationContext) {
-            try {
-                Class<?> type = Class.forName(CACHE_CLIENT);
-                Object client = applicationContext.getBean(type);
-                return new com.lvpb.scorpio.framework.trans.cache.CacheClientTransCache(
-                        (com.lvpb.scorpio.framework.cache.client.CacheClient) client, properties);
-            } catch (ClassNotFoundException ex) {
-                throw new FrameworkException(TransReason.TRANS_PROVIDER_FAILED, "缓存客户端不在 classpath", ex);
-            }
+        public TransCache cacheClientTransCache(
+                ScorpioTransProperties properties,
+                com.lvpb.scorpio.framework.cache.client.CacheClient client) {
+            return new com.lvpb.scorpio.framework.trans.cache.CacheClientTransCache(client, properties);
         }
     }
 
     /**
-     * crypto 在 classpath 且存在脱敏 Bean 时注册反射桥。本配置不把该类型写进翻译主类。
+     * crypto 在场时注册脱敏桥（类型仅出现在本嵌套配置）。
      */
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(name = "com.lvpb.scorpio.framework.crypto.desensitize.DesensitizeService")
+    @ConditionalOnClass(com.lvpb.scorpio.framework.crypto.desensitize.DesensitizeService.class)
     static class CryptoBridgeConfiguration {
 
-        private static final String DESENSITIZE_SERVICE =
-                "com.lvpb.scorpio.framework.crypto.desensitize.DesensitizeService";
-
         /**
-         * @param applicationContext 上下文
+         * @param desensitizeService crypto 脱敏门面
          * @return 脱敏桥
          */
         @Bean
-        @ConditionalOnBean(type = DESENSITIZE_SERVICE)
+        @ConditionalOnBean(com.lvpb.scorpio.framework.crypto.desensitize.DesensitizeService.class)
         @ConditionalOnMissingBean(TransMasker.class)
-        public TransMasker transMasker(ApplicationContext applicationContext) {
-            try {
-                Class<?> type = Class.forName(DESENSITIZE_SERVICE);
-                return new ReflectiveTransMasker(applicationContext.getBean(type));
-            } catch (ClassNotFoundException ex) {
-                throw new FrameworkException(TransReason.TRANS_MASK_REQUIRED, "脱敏服务不在 classpath", ex);
-            }
+        public TransMasker transMasker(
+                com.lvpb.scorpio.framework.crypto.desensitize.DesensitizeService desensitizeService) {
+            return desensitizeService::desensitize;
         }
     }
 

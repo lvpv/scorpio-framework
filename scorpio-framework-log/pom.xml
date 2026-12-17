@@ -22,12 +22,7 @@
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
-        <!-- web optional：批处理/MQ 可不引 web；请求六件经 LogRequestSupport -->
-        <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
-            <artifactId>scorpio-framework-web</artifactId>
-            <optional>true</optional>
-        </dependency>
+        <!-- 请求采集 optional；不依赖 scorpio-web；无 Servlet 时 AuditContext 惰性降级 -->
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>
@@ -91,12 +86,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
-        </dependency>
-
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

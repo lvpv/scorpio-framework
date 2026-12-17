@@ -1,6 +1,6 @@
 # Scorpio Framework
 
-L1 机制框架干净仓（Boot 4.1.2 / Java 21）。
+L1 机制框架干净仓（Boot 4.2.1 / Java 21）。
 
 ## 当前进度
 

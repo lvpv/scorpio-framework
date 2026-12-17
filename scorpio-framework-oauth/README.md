@@ -8,8 +8,8 @@ SaOAuth2DataLoader（库表客户端）
        ├─ qr_code       QrCodeGrantHandler（自定义）
        ├─ social        SocialGrantHandler（优先 SocialLoginService.requireBound）
        ├─ refresh_token RefreshTokenGrantHandler（新 Sa≡AT，旧票宽限）
-       ├─ device_code   DeviceCodeGrantHandler（RFC 8628；对外 URN，短名内部兼容）
-       ├─ authorization_code（官方 + PKCE）
+       ├─ device_code   DeviceCodeGrantHandler（RFC 8628 URN）
+       ├─ authorization_code（官方 + PKCE，challenge/verifier 必填）
        └─ /oauth2/client_token（凭证）
 ```
 

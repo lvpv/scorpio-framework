@@ -9,15 +9,11 @@ import com.lvpb.scorpio.framework.tenant.handler.TenantEntityTableScanner;
 import com.lvpb.scorpio.framework.tenant.provision.DefaultTenantProvisionService;
 import com.lvpb.scorpio.framework.tenant.provision.TenantProvisionService;
 import com.lvpb.scorpio.framework.tenant.resolver.TenantIsolationResolver;
-import com.lvpb.scorpio.framework.tenant.resolver.TenantRequestResolver;
 import com.lvpb.scorpio.framework.tenant.spi.PolicyTenantDecider;
 import com.lvpb.scorpio.framework.tenant.spi.TenantProvider;
 import com.lvpb.scorpio.framework.tenant.executor.TenantExecutor;
 import com.lvpb.scorpio.framework.tenant.web.IgnoreTenantAspect;
 import com.lvpb.scorpio.framework.tenant.web.TenantDatabaseRoutingFilter;
-import com.lvpb.scorpio.framework.tenant.web.TenantWebFilter;
-import jakarta.servlet.FilterRegistration;
-import jakarta.servlet.ServletContext;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -29,6 +25,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 
 /**
  * tenant 模块自动装配（16 号规格）
@@ -167,55 +164,61 @@ public class ScorpioTenantAutoConfiguration implements SmartInitializingSingleto
         return new IgnoreTenantAspect();
     }
 
-    // ==================== Web 层（servlet 探测） ====================
-
     /**
-     * 会话链解析默认实现。dev-header-resolver-enabled=true 时让位
-     * （反条件——解析器"替换"语义：同接口仅一 Bean，避免 tenantWebFilter
-     * 单注入歧义；2026-10-31 example-tenant 实测 bug 回填：双 Bean 同存
-     * 导致启动失败 "expected single matching bean but found 2"）。
-     *
-     * @return 解析器
+     * Web 层：嵌套类隔离 servlet 类型，纯 job 进程不加载本配置（外层签名零 HttpServletRequest）。
      */
-    @Bean
-    @ConditionalOnMissingBean(TenantRequestResolver.class)
-    @ConditionalOnProperty(prefix = "scorpio.tenant", name = "dev-header-resolver-enabled",
-            havingValue = "false", matchIfMissing = true)
-    public TenantRequestResolver sessionTenantRequestResolver() {
-        return new com.lvpb.scorpio.framework.tenant.resolver.SessionTenantRequestResolver();
-    }
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "jakarta.servlet.http.HttpServletRequest")
+    static class WebTenantConfiguration {
 
-    /**
-     * Dev Header 解析（Q-T08 安全红线：仅 dev 显式开启替换默认解析——
-     * 优先于会话链以支持 auth 未落地期间的租户模拟）。
-     *
-     * @return 解析器
-     */
-    @Bean
-    @ConditionalOnProperty(prefix = "scorpio.tenant", name = "dev-header-resolver-enabled", havingValue = "true")
-    public TenantRequestResolver devHeaderTenantRequestResolver() {
-        return new com.lvpb.scorpio.framework.tenant.resolver.DevHeaderTenantRequestResolver();
-    }
+        /**
+         * 会话链解析默认实现。
+         *
+         * @param properties 模块配置
+         * @return 解析器
+         */
+        @Bean
+        @ConditionalOnMissingBean(com.lvpb.scorpio.framework.tenant.resolver.TenantRequestResolver.class)
+        @ConditionalOnProperty(prefix = "scorpio.tenant", name = "dev-header-resolver-enabled",
+                havingValue = "false", matchIfMissing = true)
+        public com.lvpb.scorpio.framework.tenant.resolver.TenantRequestResolver sessionTenantRequestResolver(
+                ScorpioTenantProperties properties) {
+            return new com.lvpb.scorpio.framework.tenant.resolver.SessionTenantRequestResolver();
+        }
 
-    /**
-     * 租户 Web 过滤器（解析链+status 防线；order=15——认证之后安全头之前）。
-     *
-     * @param requestResolver 解析策略
-     * @param tenantProvider  租户提供者（可空）
-     * @return 注册器
-     */
-    @Bean
-    @ConditionalOnClass(name = "jakarta.servlet.ServletRequest")
-    @ConditionalOnMissingBean
-    public org.springframework.boot.web.servlet.FilterRegistrationBean<TenantWebFilter> tenantWebFilter(
-            TenantRequestResolver requestResolver,
-            org.springframework.beans.factory.ObjectProvider<TenantProvider> tenantProvider) {
-        TenantWebFilter filter = new TenantWebFilter(requestResolver, tenantProvider.getIfAvailable(), properties);
-        org.springframework.boot.web.servlet.FilterRegistrationBean<TenantWebFilter> registration =
-                new org.springframework.boot.web.servlet.FilterRegistrationBean<>(filter);
-        registration.setOrder(15);
-        registration.setName("tenantWebFilter");
-        return registration;
+        /**
+         * Dev Header 解析（仅显式开启时替换默认）。
+         *
+         * @return 解析器
+         */
+        @Bean
+        @ConditionalOnProperty(prefix = "scorpio.tenant", name = "dev-header-resolver-enabled", havingValue = "true")
+        public com.lvpb.scorpio.framework.tenant.resolver.TenantRequestResolver devHeaderTenantRequestResolver() {
+            return new com.lvpb.scorpio.framework.tenant.resolver.DevHeaderTenantRequestResolver();
+        }
+
+        /**
+         * 租户 Web 过滤器（order=15）。
+         *
+         * @param requestResolver 解析策略
+         * @param tenantProvider  租户提供者
+         * @param properties      模块配置
+         * @return 注册器
+         */
+        @Bean
+        @ConditionalOnMissingBean
+        public org.springframework.boot.web.servlet.FilterRegistrationBean<
+                com.lvpb.scorpio.framework.tenant.web.TenantWebFilter> tenantWebFilter(
+                com.lvpb.scorpio.framework.tenant.resolver.TenantRequestResolver requestResolver,
+                org.springframework.beans.factory.ObjectProvider<TenantProvider> tenantProvider,
+                ScorpioTenantProperties properties) {
+            var filter = new com.lvpb.scorpio.framework.tenant.web.TenantWebFilter(
+                    requestResolver, tenantProvider.getIfAvailable(), properties);
+            var registration = new org.springframework.boot.web.servlet.FilterRegistrationBean<>(filter);
+            registration.setOrder(15);
+            registration.setName("tenantWebFilter");
+            return registration;
+        }
     }
 
     // ==================== DATABASE 库级路由（41 号遗留③补齐——16 号 Q-T05） ====================

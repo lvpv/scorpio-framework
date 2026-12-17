@@ -19,8 +19,8 @@ import java.util.concurrent.Semaphore;
  */
 public class OutboundResilienceGuard {
 
-    private final @Nullable RedissonClient redisson;
-    private final @Nullable CircuitBreakerManager circuitBreakerManager;
+    private final @Nullable Object redisson;
+    private final @Nullable Object circuitBreakerManager;
     private final int maxConcurrent;
     private final ConcurrentMap<String, Semaphore> localBulkhead = new ConcurrentHashMap<>();
 
@@ -29,8 +29,8 @@ public class OutboundResilienceGuard {
      * @param circuitBreakerManager 熔断，可空（不熔断）
      * @param maxConcurrent        场景并发上限
      */
-    public OutboundResilienceGuard(@Nullable RedissonClient redisson,
-                                   @Nullable CircuitBreakerManager circuitBreakerManager,
+    public OutboundResilienceGuard(@Nullable Object redisson,
+                                   @Nullable Object circuitBreakerManager,
                                    int maxConcurrent) {
         this.redisson = redisson;
         this.circuitBreakerManager = circuitBreakerManager;
@@ -46,8 +46,9 @@ public class OutboundResilienceGuard {
         if (!tryAcquireBulkhead(scene)) {
             throw new FrameworkException(OutboundReason.OUTBOUND_BULKHEAD_FULL);
         }
-        if (circuitBreakerManager != null
-                && !circuitBreakerManager.tryAcquire(OutboundConstants.CIRCUIT_BREAKER_KEY_PREFIX + scene)) {
+        CircuitBreakerManager breaker = circuitBreaker();
+        if (breaker != null
+                && !breaker.tryAcquire(OutboundConstants.CIRCUIT_BREAKER_KEY_PREFIX + scene)) {
             release(scene);
             throw new FrameworkException(OutboundReason.OUTBOUND_CIRCUIT_OPEN);
         }
@@ -59,8 +60,9 @@ public class OutboundResilienceGuard {
      * @param scene 场景
      */
     public void recordSuccess(String scene) {
-        if (circuitBreakerManager != null) {
-            circuitBreakerManager.recordSuccess(OutboundConstants.CIRCUIT_BREAKER_KEY_PREFIX + scene);
+        CircuitBreakerManager breaker = circuitBreaker();
+        if (breaker != null) {
+            breaker.recordSuccess(OutboundConstants.CIRCUIT_BREAKER_KEY_PREFIX + scene);
         }
     }
 
@@ -70,8 +72,9 @@ public class OutboundResilienceGuard {
      * @param scene 场景
      */
     public void recordFailure(String scene) {
-        if (circuitBreakerManager != null) {
-            circuitBreakerManager.recordFailure(OutboundConstants.CIRCUIT_BREAKER_KEY_PREFIX + scene);
+        CircuitBreakerManager breaker = circuitBreaker();
+        if (breaker != null) {
+            breaker.recordFailure(OutboundConstants.CIRCUIT_BREAKER_KEY_PREFIX + scene);
         }
     }
 
@@ -88,7 +91,7 @@ public class OutboundResilienceGuard {
             }
             return;
         }
-        redisson.getSemaphore(OutboundConstants.BULKHEAD_KEY_PREFIX + scene).release();
+        redissonClient().getSemaphore(OutboundConstants.BULKHEAD_KEY_PREFIX + scene).release();
     }
 
     private boolean tryAcquireBulkhead(String scene) {
@@ -96,10 +99,18 @@ public class OutboundResilienceGuard {
             Semaphore local = localBulkhead.computeIfAbsent(scene, key -> new Semaphore(maxConcurrent));
             return local.tryAcquire();
         }
-        RSemaphore semaphore = redisson.getSemaphore(OutboundConstants.BULKHEAD_KEY_PREFIX + scene);
+        RSemaphore semaphore = redissonClient().getSemaphore(OutboundConstants.BULKHEAD_KEY_PREFIX + scene);
         if (!semaphore.isExists()) {
             semaphore.trySetPermits(maxConcurrent);
         }
         return semaphore.tryAcquire();
+    }
+
+    private @Nullable RedissonClient redissonClient() {
+        return (RedissonClient) redisson;
+    }
+
+    private @Nullable CircuitBreakerManager circuitBreaker() {
+        return circuitBreakerManager == null ? null : (CircuitBreakerManager) circuitBreakerManager;
     }
 }

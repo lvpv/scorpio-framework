@@ -34,13 +34,17 @@
             <groupId>org.redisson</groupId>
             <artifactId>redisson-spring-boot-starter</artifactId>
         </dependency>
-        <!-- SB4 redis 装配链必要件（2026-11-07 backlog 清理实证发现）：starter 的 V4 装配类
-             @ConditionalOnClass(DataRedisAutoConfiguration) 硬要求本模块类在场，starter 对
-             SB4 autoconfigure 仅 optional 不传递——缺此依赖则 V4 跳过、RedissonClient 缺席，
-             cache/auth/protection/policy 的 Redis 底座全降级；版本 SB BOM 管理 -->
+        <!-- SB4：V4 装配类 @ConditionalOnClass(DataRedisAutoConfiguration) 需要本模块在场；
+             必须排除 lettuce，否则盖掉 redisson-starter 对 lettuce 的 exclusion，破坏单栈 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-data-redis</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>io.lettuce</groupId>
+                    <artifactId>lettuce-core</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <!-- L1 本地缓存引擎（MULTI/LOCAL 模式——逐条目 Expiry；版本 SB BOM 管理 3.2.4） -->
@@ -72,11 +76,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

@@ -67,7 +67,6 @@ public class ScorpioDatapermissionAutoConfiguration implements SmartInitializing
      * @param orgClosureProvider 部门子树 SPI
      * @param regionProvider    区划 SPI
      * @param customProviders   自定义码 Provider 集（容器收集——可空）
-     * @param properties        配置面
      * @return 处理器
      */
     @Bean
@@ -77,11 +76,10 @@ public class ScorpioDatapermissionAutoConfiguration implements SmartInitializing
             DataScopeUserProvider userProvider,
             OrgClosureProvider orgClosureProvider,
             RegionProvider regionProvider,
-            ObjectProvider<DataScopePredicateProvider> customProviders,
-            ScorpioDatapermissionProperties properties) {
+            ObjectProvider<DataScopePredicateProvider> customProviders) {
         List<DataScopePredicateProvider> customs = customProviders.orderedStream().toList();
         return new DataScopeHandler(configProvider, userProvider, orgClosureProvider,
-                regionProvider, customs, properties);
+                regionProvider, customs);
     }
 
     /**
@@ -93,14 +91,10 @@ public class ScorpioDatapermissionAutoConfiguration implements SmartInitializing
      */
     @Bean
     @ConditionalOnMissingBean
-    public DataPermissionInterceptor dataPermissionInterceptor(
-            DataScopeHandler handler, ScorpioDatapermissionProperties properties) {
+    public DataPermissionInterceptor dataPermissionInterceptor(DataScopeHandler handler) {
         DataPermissionInterceptor interceptor = new DataPermissionInterceptor();
         interceptor.setDataPermissionHandler(handler);
         log.info("[scorpio] datapermission: MP 官方 DataPermissionInterceptor 已创建（待 mybatis 编排收集）");
-        if (properties.getUnconfiguredTablePolicy() == ScorpioDatapermissionProperties.UnconfiguredPolicy.WARN) {
-            log.warn("[scorpio][datapermission] unconfigured-table-policy=WARN：未配置表将放行，生产请改为 DENY");
-        }
         return interceptor;
     }
 
@@ -145,9 +139,8 @@ public class ScorpioDatapermissionAutoConfiguration implements SmartInitializing
         checkSpi(RegionProvider.class, "RegionProvider（区划子树编码）");
         long customs = applicationContext.getBeanNamesForType(DataScopePredicateProvider.class).length;
         log.info("[scorpio] datapermission 已装配（范围并集 | 7 内置值 + {} 自定义码 | "
-                        + "缺列降级 SELF | 未配置表策略: {} | SELECT/UPDATE/DELETE 三路改写）",
-                customs, applicationContext.getBean(ScorpioDatapermissionProperties.class)
-                        .getUnconfiguredTablePolicy());
+                        + "缺列降级 SELF | 未配置表 DENY | SELECT/UPDATE/DELETE 三路改写）",
+                customs);
     }
 
     /**

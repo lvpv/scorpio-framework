@@ -32,7 +32,7 @@ import java.util.Set;
  * Map 参数（MP 的 et/ew 包装）/ Collection 参数（批量），深度护栏防环。</p>
  *
  * <p><b>读路径</b>（ResultSetHandler.handleResultSets）：结果实体加密字段逐个
- * 解密（FPC1 → 明文；存量明文按 legacy-read 策略透传/拒读——语义在
+ * 解密（FPC1 → 明文；非 FPC1 拒读——语义在
  * TextEncryptor 实现侧，本拦截器只做字段路由）。Map 结果不参与（无属性可映射）。</p>
  *
  * <p><b>装配语义</b>：encryptor 可空——容器无 core.TextEncryptor 时透传零干预

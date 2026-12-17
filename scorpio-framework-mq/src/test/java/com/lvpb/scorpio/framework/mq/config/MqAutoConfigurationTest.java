@@ -86,11 +86,15 @@ class MqAutoConfigurationTest {
     }
 
     @Test
-    void outboxEnabledAliasRequiresStore() {
-        runner.withPropertyValues("scorpio.mq.outbox.enabled=true").run(context -> {
-            assertThat(context).hasFailed();
-            assertThat(failureText(context.getStartupFailure())).contains("可靠投递未启用或未提供 OutboxStore");
-        });
+    void outboxEnabledAloneDoesNotOpenReliable() {
+        runner.withPropertyValues("scorpio.mq.outbox.enabled=true")
+                .withBean(OutboxStore.class, InMemoryOutboxStore::new)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    ScorpioMqProperties properties = context.getBean(ScorpioMqProperties.class);
+                    assertThat(properties.reliableEnabled()).isFalse();
+                    assertThat(context).doesNotHaveBean(OutboxDispatcher.class);
+                });
     }
 
     @Test

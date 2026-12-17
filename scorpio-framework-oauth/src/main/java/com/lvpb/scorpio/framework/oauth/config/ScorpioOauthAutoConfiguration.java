@@ -16,7 +16,6 @@ import com.lvpb.scorpio.framework.oauth.device.DeviceAuthorizationService;
 import com.lvpb.scorpio.framework.oauth.endpoint.DeviceAuthorizationEndpoint;
 import com.lvpb.scorpio.framework.oauth.endpoint.OauthEndpoints;
 import com.lvpb.scorpio.framework.oauth.endpoint.OidcDiscoveryEndpoint;
-import com.lvpb.scorpio.framework.oauth.grant.DeviceCodeAliasGrantHandler;
 import com.lvpb.scorpio.framework.oauth.grant.DeviceCodeGrantHandler;
 import com.lvpb.scorpio.framework.oauth.grant.PasswordGrantHandler;
 import com.lvpb.scorpio.framework.oauth.grant.QrCodeGrantHandler;
@@ -48,7 +47,7 @@ import org.springframework.context.annotation.Bean;
 /**
  * OAuth 装配。客户端由业务 {@code SaOAuth2DataLoader} 提供。
  *
- * <p>password / sms_code / qr_code / social / refresh_token / device_code 注册为 GrantTypeHandler，
+ * <p>password / sms_code / qr_code / social / refresh_token / device（RFC URN）注册为 GrantTypeHandler，
  * 统一 {@code /oauth2/token}。OIDC / PKCE / introspect / discovery / JWKS / private_key_jwt 由本模块增强。</p>
  *
  * @author lvpb
@@ -230,14 +229,6 @@ public class ScorpioOauthAutoConfiguration {
                 deviceAuthorizationService, userAuthenticator, oauthSessionService);
     }
 
-    @Bean
-    @ConditionalOnBean(DeviceCodeGrantHandler.class)
-    @ConditionalOnMissingBean
-    public DeviceCodeAliasGrantHandler deviceCodeAliasGrantHandler(
-            DeviceCodeGrantHandler deviceCodeGrantHandler) {
-        return new DeviceCodeAliasGrantHandler(deviceCodeGrantHandler);
-    }
-
     /**
      * 启动后：注册 GrantHandler、包装 DataResolver（private_key_jwt）、OIDC / PKCE。
      */
@@ -285,8 +276,7 @@ public class ScorpioOauthAutoConfiguration {
                 SaOAuth2DataGenerate current = SaOAuth2Manager.getDataGenerate();
                 if (!(current instanceof PkceDataGenerate)) {
                     SaOAuth2Manager.setDataGenerate(new PkceDataGenerate(current, pkce));
-                    log.info("[scorpio][oauth][pkce] DataGenerate 已包装（required={}）",
-                            properties.getPkce().isRequired());
+                    log.info("[scorpio][oauth][pkce] DataGenerate 已包装（challenge/verifier 必填）");
                 }
             }
         };

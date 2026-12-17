@@ -7,7 +7,7 @@ import com.lvpb.scorpio.framework.core.context.TraceContext;
 import com.lvpb.scorpio.framework.core.context.UserContext;
 import com.lvpb.scorpio.framework.core.context.UserInfo;
 import com.lvpb.scorpio.framework.core.exception.FrameworkException;
-import com.lvpb.scorpio.framework.crypto.persistence.VersionedPersistentCryptoService;
+import com.lvpb.scorpio.framework.file.spi.StorageSecretDecryptor;
 import com.lvpb.scorpio.framework.file.config.ScorpioFileProperties;
 import com.lvpb.scorpio.framework.file.constant.FileConstants;
 import com.lvpb.scorpio.framework.file.exception.FileReason;
@@ -75,7 +75,7 @@ public class FileService {
     private final FileValidator validator;
     private final FileQuotaService quotaService;
     private final ScorpioFileProperties properties;
-    private final @Nullable VersionedPersistentCryptoService fpc1;
+    private final @Nullable StorageSecretDecryptor secretDecryptor;
     private final @Nullable FileScanner scanner;
     private final ObjectStorageFactory storageFactory;
     private final @Nullable FileTicketService ticketService;
@@ -95,7 +95,7 @@ public class FileService {
      * @param validator        校验
      * @param quotaService     配额
      * @param properties       配置
-     * @param fpc1             密钥解密，可空
+     * @param secretDecryptor  密钥解密，可空
      * @param scanner          扫描，可空
      * @param storageFactory   存储工厂
      * @param ticketService    短票
@@ -109,7 +109,7 @@ public class FileService {
                        FileValidator validator,
                        FileQuotaService quotaService,
                        ScorpioFileProperties properties,
-                       @Nullable VersionedPersistentCryptoService fpc1,
+                       @Nullable StorageSecretDecryptor secretDecryptor,
                        @Nullable FileScanner scanner,
                        ObjectStorageFactory storageFactory,
                        @Nullable FileTicketService ticketService) {
@@ -122,7 +122,7 @@ public class FileService {
         this.validator = validator;
         this.quotaService = quotaService;
         this.properties = properties;
-        this.fpc1 = fpc1;
+        this.secretDecryptor = secretDecryptor;
         this.scanner = scanner;
         this.storageFactory = storageFactory;
         this.ticketService = ticketService;
@@ -771,10 +771,18 @@ public class FileService {
     }
 
     private StorageConfig decryptSecret(StorageConfig config) {
-        if ((config.secretKeyCipher() == null || config.secretKeyCipher().isBlank()) || fpc1 == null) {
+        String cipher = config.secretKeyCipher();
+        if (cipher == null || cipher.isBlank() || !cipher.startsWith("FPC1:")) {
             return config;
         }
-        String plain = fpc1.decrypt(config.secretKeyCipher());
+        if (secretDecryptor == null) {
+            throw new FrameworkException(FileReason.FILE_SECRET_DECRYPT_FAILED,
+                    "存储密钥为 FPC1 密文，但未装配 crypto");
+        }
+        String plain = secretDecryptor.decrypt(cipher);
+        if (plain.isBlank() || plain.startsWith("FPC1:")) {
+            throw new FrameworkException(FileReason.FILE_SECRET_DECRYPT_FAILED, "存储密钥解密失败");
+        }
         return new StorageConfig(config.id(), config.tenantId(), config.configName(), config.storageType(),
                 config.isDefault(), config.enabled(), config.endpoint(), config.accessKey(), plain,
                 config.bucketName(), config.region(), config.basePath(), config.domain(), config.useHttps(),

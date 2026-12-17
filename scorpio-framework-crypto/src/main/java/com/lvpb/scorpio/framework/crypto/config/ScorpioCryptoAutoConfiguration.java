@@ -63,8 +63,9 @@ import java.util.stream.Collectors;
  * <p><b>密码散列</b>：本模块注册默认 {@code PasswordEncoder}（BCrypt）；auth 侧
  * {@code ConditionalOnMissingBean} 兜底，并在启动期把实现灌入 PasswordHasher holder。</p>
  *
- * <p><b>密钥自举</b>：master-key/global-key 未显式配置时经 EPP
- * （{@link CryptoSecretEnvironmentPostProcessor}）首启生成注入——先于本装配执行。</p>
+ * <p><b>密钥约定</b>：不自举。使用方须显式配置 {@code scorpio.crypto.master-key} /
+ * {@code global-key}（环境变量、KMS 或 {@code spring.config.import}）；缺键时信封/
+ * 解析链按既有 fail-closed 语义降级或拒用。</p>
  *
  * @author lvpb
  */
@@ -253,7 +254,7 @@ public class ScorpioCryptoAutoConfiguration implements SmartInitializingSingleto
     @ConditionalOnMissingBean
     public VersionedPersistentCryptoService versionedPersistentCryptoService(
             EncryptorFactory factory, KeyResolutionChain chain, ScorpioCryptoProperties properties) {
-        return new VersionedPersistentCryptoService(factory, chain, properties);
+        return new VersionedPersistentCryptoService(factory, chain);
     }
 
     /**
@@ -413,17 +414,6 @@ public class ScorpioCryptoAutoConfiguration implements SmartInitializingSingleto
      */
     @Override
     public void afterSingletonsInstantiated() {
-        if (properties.isBootstrapEnabled()) {
-            java.util.List<String> profiles = java.util.Arrays.asList(
-                    applicationContext.getEnvironment().getActiveProfiles());
-            boolean prodish = profiles.stream().anyMatch(p ->
-                    "prod".equalsIgnoreCase(p) || "production".equalsIgnoreCase(p));
-            if (prodish) {
-                log.warn("[scorpio][crypto] bootstrapEnabled=true 且 activeProfile 含 prod/production："
-                        + "多实例自举密钥可能不一致，生产请关闭自举并注入 CryptoKeyProvider");
-            }
-        }
-
         EncryptorFactory factory = applicationContext.getBean(EncryptorFactory.class);
         CryptoKeyEnvelope envelope = applicationContext.getBean(CryptoKeyEnvelope.class);
         KeyResolutionChain chain = applicationContext.getBean(KeyResolutionChain.class);
@@ -436,7 +426,7 @@ public class ScorpioCryptoAutoConfiguration implements SmartInitializingSingleto
                 + factory.registeredAsymmetric().size()
                 + factory.registeredHash().size();
         log.info("[scorpio] crypto 已装配（对称 {} | 非对称 {} | 散列 {} | 实现注册 {} 件 | "
-                        + "信封主密钥: {} | 密钥解析链: {} | 租户密钥 SPI: {} | FPC1 双读: legacy-透传 {} | "
+                        + "信封主密钥: {} | 密钥解析链: {} | 租户密钥 SPI: {} | FPC1 热路径拒非版本化 | "
                         + "脱敏策略 {} 类）",
                 factory.defaultSymmetricAlgorithm(),
                 factory.defaultAsymmetricAlgorithm(),
@@ -445,7 +435,6 @@ public class ScorpioCryptoAutoConfiguration implements SmartInitializingSingleto
                 envelope.isReady() ? "已配置" : "未配置（租户密钥隔离不可用）",
                 chainDescription,
                 keyProviders.getIfAvailable() == null ? "OFF" : "ON",
-                properties.isLegacyReadEnabled() ? "ON（迁移窗口）" : "OFF（fail-closed）",
                 desensitizeFactory.registeredCount());
     }
 }

@@ -36,9 +36,9 @@ public enum EnableStatus {
     }
 
     /**
-     * 落库码的字符串形态（迁移期：列仍为 VARCHAR 时可写 {@code "1"}/{@code "0"}）。
+     * 落库码的字符串形态（VARCHAR 列写 {@code "1"}/{@code "0"}）。
      *
-     * <p>新代码优先 {@link #getValue()}（列类型为数值时）。</p>
+     * <p>数值列优先 {@link #getValue()}。</p>
      *
      * @return {@code "1"} 或 {@code "0"}
      */
@@ -47,7 +47,7 @@ public enum EnableStatus {
     }
 
     /**
-     * 按落库数字解析；{@code null} 或未知按启用。
+     * 按落库数字解析；{@code null} 按启用。仅接受 {@code 0}/{@code 1}。
      *
      * @param value 数字码
      * @return 枚举
@@ -61,14 +61,11 @@ public enum EnableStatus {
                 return status;
             }
         }
-        return ENABLED;
+        throw new IllegalArgumentException("非法启用状态: " + value + "（仅允许 0/1）");
     }
 
     /**
-     * 按落库字符串解析。约定仅 {@code "1"}/{@code "0"}；未知按启用。
-     *
-     * <p>列仍为 VARCHAR 时用本方法；数值列用 {@link #fromValue(Integer)}。
-     * 旧值 {@code ENABLED}/{@code DISABLED} 仅作只读兼容，禁止再写入。</p>
+     * 按落库字符串解析。仅接受 {@code "0"}/{@code "1"}；空白按启用。
      *
      * @param code 状态码
      * @return 枚举
@@ -81,12 +78,7 @@ public enum EnableStatus {
         if ("0".equals(trimmed) || "1".equals(trimmed)) {
             return fromValue(Integer.valueOf(trimmed));
         }
-        for (EnableStatus status : values()) {
-            if (status.name().equalsIgnoreCase(trimmed)) {
-                return status;
-            }
-        }
-        return ENABLED;
+        throw new IllegalArgumentException("非法启用状态: " + code + "（仅允许 \"0\"/\"1\"）");
     }
 
     /**

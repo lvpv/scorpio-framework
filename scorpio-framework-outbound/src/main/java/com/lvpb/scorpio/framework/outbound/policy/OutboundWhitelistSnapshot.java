@@ -32,8 +32,9 @@ import java.util.concurrent.atomic.AtomicReference;
 public class OutboundWhitelistSnapshot {
 
     private final @Nullable OutboundWhitelistStore store;
-    private final @Nullable RTopic topic;
-    private final @Nullable Integer listenerId;
+    /** 广播主题；无 Redisson 时保持 null，避免回退路径链接 RTopic。 */
+    private @Nullable Object topic;
+    private @Nullable Integer listenerId;
     private final String sourceId;
     private final Duration refreshInterval;
     private final AtomicReference<List<OutboundWhitelistRule>> rules = new AtomicReference<>(List.of());
@@ -61,29 +62,36 @@ public class OutboundWhitelistSnapshot {
      * @param refreshInterval 校准间隔
      */
     public OutboundWhitelistSnapshot(@Nullable OutboundWhitelistStore store,
-                                    @Nullable RedissonClient redisson,
+                                    @Nullable Object redisson,
                                     Duration refreshInterval) {
         this.store = store;
-        this.refreshInterval = refreshInterval;
+        this.refreshInterval = refreshInterval == null ? Duration.ZERO : refreshInterval;
         this.sourceId = UUID.randomUUID().toString();
-        RTopic created = null;
-        Integer registered = null;
         if (redisson != null) {
-            try {
-                created = redisson.getTopic(
-                        com.lvpb.scorpio.framework.outbound.constant.OutboundConstants.REFRESH_CHANNEL,
-                        StringCodec.INSTANCE);
-                registered = created.addListener(String.class, (channel, message) -> {
-                    if (!sourceId.equals(message)) {
-                        reloadQuietly("广播");
-                    }
-                });
-            } catch (Exception ex) {
-                log.warn("[scorpio][outbound] 白名单广播订阅失败（降级校准兜底）: {}", ex.getMessage());
-            }
+            bindRedisson(redisson);
         }
-        this.topic = created;
-        this.listenerId = registered;
+    }
+
+    /**
+     * 订阅广播。仅在 Redisson 实例非空时调用，回退路径不进入。
+     *
+     * @param redisson RedissonClient
+     */
+    private void bindRedisson(Object redisson) {
+        try {
+            RedissonClient client = (RedissonClient) redisson;
+            RTopic created = client.getTopic(
+                    com.lvpb.scorpio.framework.outbound.constant.OutboundConstants.REFRESH_CHANNEL,
+                    StringCodec.INSTANCE);
+            this.listenerId = created.addListener(String.class, (channel, message) -> {
+                if (!sourceId.equals(message)) {
+                    reloadQuietly("广播");
+                }
+            });
+            this.topic = created;
+        } catch (Exception ex) {
+            log.warn("[scorpio][outbound] 白名单广播订阅失败（降级校准兜底）: {}", ex.getMessage());
+        }
     }
 
     /**
@@ -142,7 +150,7 @@ public class OutboundWhitelistSnapshot {
         reloadQuietly("手动");
         if (topic != null) {
             try {
-                topic.publish(sourceId);
+                ((RTopic) topic).publish(sourceId);
             } catch (Exception ex) {
                 log.warn("[scorpio][outbound] 白名单广播失败（他实例最坏延迟至校准）: {}", ex.getMessage());
             }
@@ -224,7 +232,7 @@ public class OutboundWhitelistSnapshot {
         }
         if (topic != null && listenerId != null) {
             try {
-                topic.removeListener(listenerId);
+                ((RTopic) topic).removeListener(listenerId);
             } catch (Exception ex) {
                 // Redisson 会清理
             }

@@ -25,20 +25,33 @@
         <!-- B-5 裁决（m22265）：store.mybatis 整体删除——OutboxStore 纯 SPI 归能力中心实现；
              表结构（jar 内 scorpio-mq/scorpio-event-tables.sql）随 jar 供同源参照 -->
 
-        <!-- cache 模块（optional——Redisson 底座：BROADCAST RTopic + redis Stream Transport；
-             缺席时广播降级本地一发、Transport 不可选 redis（26 号 Q6 裁决） -->
+        <!-- 只要 RedissonClient（RTopic / Stream）；客户端由使用方 cache 提供，勿挂整份 cache -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
-            <artifactId>scorpio-framework-cache</artifactId>
+            <groupId>org.redisson</groupId>
+            <artifactId>redisson</artifactId>
             <optional>true</optional>
         </dependency>
 
-        <!-- RocketMQ 原生客户端（optional——queue.type=rocketmq 的 Transport 实现；
-             不用 spring-boot-starter（规避 SB4 版本兼容风险），原生 Producer/Consumer 生命周期自管 -->
+        <!-- RocketMQ 原生客户端；排除测试库与并行 logback -->
         <dependency>
             <groupId>org.apache.rocketmq</groupId>
             <artifactId>rocketmq-client</artifactId>
             <optional>true</optional>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.awaitility</groupId>
+                    <artifactId>awaitility</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.apache.rocketmq</groupId>
+                    <artifactId>rocketmq-logback-classic</artifactId>
+                </exclusion>
+                <!-- remoting 传递 reflections→javassist 3.21；BOM 已钉 3.30.2，此处再排除 reflections 减传递噪音 -->
+                <exclusion>
+                    <groupId>org.reflections</groupId>
+                    <artifactId>reflections</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <!-- 事务同步/独立事务（REQUIRES_NEW） -->
@@ -78,11 +91,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

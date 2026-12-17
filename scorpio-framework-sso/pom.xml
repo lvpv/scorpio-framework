@@ -38,10 +38,9 @@
             <artifactId>sa-token-rest-client</artifactId>
         </dependency>
 
-        <!-- Spring Boot 基础（auto-configure 注解体系） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter</artifactId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
         </dependency>
 
         <!-- spring-webmvc（/sso/* 协议端点编译面——STS 协议端点例外，与 oauth /oauth2/* 同性质；
@@ -68,12 +67,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
-        </dependency>
-
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

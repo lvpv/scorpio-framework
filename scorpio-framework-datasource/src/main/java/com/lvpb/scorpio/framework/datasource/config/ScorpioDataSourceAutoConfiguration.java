@@ -15,16 +15,17 @@ import com.lvpb.scorpio.framework.datasource.manager.DynamicDataSourceTaskDecora
 import com.lvpb.scorpio.framework.datasource.manager.DataSourceLifecycle;
 import com.lvpb.scorpio.framework.datasource.manager.DynamicDataSourceManager;
 import com.lvpb.scorpio.framework.datasource.driver.DriverWhitelistRegistry;
-import com.lvpb.scorpio.framework.datasource.migration.MultiDsFlywayOrchestrator;
 import com.lvpb.scorpio.framework.datasource.config.ScorpioDataSourceProperties;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import javax.sql.DataSource;
@@ -203,19 +204,36 @@ public class ScorpioDataSourceAutoConfiguration implements InitializingBean {
     }
 
     /**
-     * 多库迁移编排器（Q-D06：flyway.enabled=true 时装配——migrate-ds 清单启动全量 +
-     * 显式增量 API；主源由 SB 原生链路迁移，编排器防御性跳过）。
-     *
-     * @param dataSource  容器数据源（dynamic-ds 路由实现）
-     * @param environment 环境（读 spring.datasource.dynamic.primary）
-     * @return 编排器
+     * Flyway 多库编排：嵌套隔离，无 flyway-core 时不加载编排类。
      */
-    @Bean
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(org.flywaydb.core.Flyway.class)
     @ConditionalOnProperty(prefix = "scorpio.datasource.flyway", name = "enabled", havingValue = "true")
-    public MultiDsFlywayOrchestrator multiDsFlywayOrchestrator(DataSource dataSource,
-                                                               org.springframework.core.env.Environment environment) {
-        String primary = environment.getProperty("spring.datasource.dynamic.primary", "master");
-        return new MultiDsFlywayOrchestrator(dataSource, primary,
-                properties.getFlyway().getMigrateDs(), properties.getFlyway().getLocations());
+    static class MultiDsFlywayConfiguration {
+
+        /**
+         * @param dataSource  路由数据源
+         * @param environment 环境
+         * @param properties  模块配置
+         * @return 编排器
+         */
+        @Bean
+        public com.lvpb.scorpio.framework.datasource.migration.MultiDsFlywayOrchestrator multiDsFlywayOrchestrator(
+                DataSource dataSource,
+                org.springframework.core.env.Environment environment,
+                ScorpioDataSourceProperties properties) {
+            String primary = environment.getProperty("spring.datasource.dynamic.primary", "master");
+            return new com.lvpb.scorpio.framework.datasource.migration.MultiDsFlywayOrchestrator(
+                    dataSource, primary,
+                    properties.getFlyway().getMigrateDs(), properties.getFlyway().getLocations(),
+                    (ds, locations) -> org.flywaydb.core.Flyway.configure()
+                            .dataSource(ds)
+                            .locations(locations)
+                            .baselineOnMigrate(true)
+                            .failOnMissingLocations(true)
+                            .placeholderReplacement(false)
+                            .load()
+                            .migrate());
+        }
     }
 }
