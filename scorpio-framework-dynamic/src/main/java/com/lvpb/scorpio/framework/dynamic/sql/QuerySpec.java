@@ -10,11 +10,10 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 参数化查询规格（19 §4.1 首刀：SELECT + WHERE + ORDER + LIMIT）。
+ * 参数化查询规格（19 §4.1：SELECT + WHERE + ORDER + LIMIT）。
  *
  * <p>禁止原始 SQL 片段；过滤值一律 {@code ?} 占位。租户 / 数据权限 / 逻辑删除谓词
- * 由调用方以 {@link #andRawPredicate(String, Object...)} 注入已校验片段（仅框架内部
- * 注入点使用——业务侧应只走列白名单 API）。</p>
+ * 由 {@link IsolationPredicates} 或 {@link #andRawPredicate(String, Object...)} 注入。</p>
  *
  * @author lvpb
  */
@@ -22,8 +21,7 @@ public final class QuerySpec {
 
     private final @NonNull SafeIdentifier table;
     private final @NonNull List<SafeIdentifier> columns = new ArrayList<>();
-    private final @NonNull List<String> whereParts = new ArrayList<>();
-    private final @NonNull List<Object> params = new ArrayList<>();
+    private final @NonNull WhereBuilder where = new WhereBuilder();
     private final @NonNull List<String> orderParts = new ArrayList<>();
     private @Nullable Integer limit;
     private @Nullable Integer offset;
@@ -51,50 +49,37 @@ public final class QuerySpec {
     }
 
     public @NonNull QuerySpec eq(@NonNull String column, @Nullable Object value) {
-        whereParts.add(SafeIdentifier.of(column).quoted() + " = ?");
-        params.add(value);
+        where.eq(column, value);
         return this;
     }
 
     public @NonNull QuerySpec in(@NonNull String column, @NonNull Collection<?> values) {
-        Objects.requireNonNull(values, "values");
-        if (values.isEmpty()) {
-            whereParts.add("1 = 0");
-            return this;
-        }
-        String placeholders = String.join(", ", values.stream().map(v -> "?").toList());
-        whereParts.add(SafeIdentifier.of(column).quoted() + " IN (" + placeholders + ")");
-        params.addAll(values);
+        where.in(column, values);
         return this;
     }
 
     public @NonNull QuerySpec like(@NonNull String column, @NonNull String pattern) {
-        whereParts.add(SafeIdentifier.of(column).quoted() + " LIKE ?");
-        params.add(pattern);
+        where.like(column, pattern);
         return this;
     }
 
     public @NonNull QuerySpec isNull(@NonNull String column) {
-        whereParts.add(SafeIdentifier.of(column).quoted() + " IS NULL");
+        where.isNull(column);
         return this;
     }
 
     public @NonNull QuerySpec gte(@NonNull String column, @Nullable Object value) {
-        whereParts.add(SafeIdentifier.of(column).quoted() + " >= ?");
-        params.add(value);
+        where.gte(column, value);
         return this;
     }
 
     public @NonNull QuerySpec lte(@NonNull String column, @Nullable Object value) {
-        whereParts.add(SafeIdentifier.of(column).quoted() + " <= ?");
-        params.add(value);
+        where.lte(column, value);
         return this;
     }
 
     public @NonNull QuerySpec between(@NonNull String column, @Nullable Object from, @Nullable Object to) {
-        whereParts.add(SafeIdentifier.of(column).quoted() + " BETWEEN ? AND ?");
-        params.add(from);
-        params.add(to);
+        where.between(column, from, to);
         return this;
     }
 
@@ -102,15 +87,7 @@ public final class QuerySpec {
      * 框架注入点：已由 tenant/datapermission 生成的安全谓词（含 {@code ?}）。
      */
     public @NonNull QuerySpec andRawPredicate(@NonNull String sqlFragment, Object... fragmentParams) {
-        if (sqlFragment == null || sqlFragment.isBlank()) {
-            throw new FrameworkException(DynamicReason.QUERY_UNSUPPORTED);
-        }
-        whereParts.add("(" + sqlFragment + ")");
-        if (fragmentParams != null) {
-            for (Object fragmentParam : fragmentParams) {
-                params.add(fragmentParam);
-            }
-        }
+        where.andRaw(sqlFragment, fragmentParams);
         return this;
     }
 
@@ -142,7 +119,7 @@ public final class QuerySpec {
         if (columns.isEmpty()) {
             throw new FrameworkException(DynamicReason.QUERY_EMPTY_PROJECTION);
         }
-        List<Object> bound = new ArrayList<>(params);
+        List<Object> bound = new ArrayList<>();
         StringBuilder sql = new StringBuilder("SELECT ");
         for (int i = 0; i < columns.size(); i++) {
             if (i > 0) {
@@ -151,9 +128,7 @@ public final class QuerySpec {
             sql.append(columns.get(i).quoted());
         }
         sql.append(" FROM ").append(table.quoted());
-        if (!whereParts.isEmpty()) {
-            sql.append(" WHERE ").append(String.join(" AND ", whereParts));
-        }
+        where.appendTo(sql, bound);
         if (!orderParts.isEmpty()) {
             sql.append(" ORDER BY ").append(String.join(", ", orderParts));
         }
