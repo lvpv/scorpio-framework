@@ -10,6 +10,7 @@ import com.lvpb.scorpio.framework.log.delivery.LogDeliveryRouter;
 import com.lvpb.scorpio.framework.log.delivery.ReliableDelivery;
 import com.lvpb.scorpio.framework.log.delivery.SyncDelivery;
 import com.lvpb.scorpio.framework.log.listener.AuthEventListener;
+import com.lvpb.scorpio.framework.log.listener.LogStoreEventListener;
 import com.lvpb.scorpio.framework.log.mask.LogMasker;
 import com.lvpb.scorpio.framework.log.service.LogService;
 import com.lvpb.scorpio.framework.log.spi.LogStore;
@@ -179,6 +180,16 @@ public class ScorpioLogAutoConfiguration implements SmartInitializingSingleton {
     @ConditionalOnMissingBean(AuthEventListener.class)
     public AuthEventListener authEventListener(ScorpioLogProperties properties, LogDeliveryRouter router) {
         return new AuthEventListener(properties, router);
+    }
+
+    /**
+     * RELIABLE Outbox 投递后的落库消费者（缺则事件标 DELIVERED 但不进业务表）。
+     */
+    @Bean
+    @ConditionalOnBean(LogStore.class)
+    @ConditionalOnMissingBean(LogStoreEventListener.class)
+    public LogStoreEventListener logStoreEventListener(LogStore store) {
+        return new LogStoreEventListener(store);
     }
 
     /**

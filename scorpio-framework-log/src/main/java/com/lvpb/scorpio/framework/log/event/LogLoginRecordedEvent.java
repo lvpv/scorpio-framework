@@ -11,9 +11,9 @@ import lombok.EqualsAndHashCode;
 /**
  * 登录日志可靠事件（39 号 Q4/Q5——RELIABLE 缺省档，等保登录轨迹不丢）。
  *
- * <p><b>消费者</b>：system 层 @EventListener 落登录日志表；
+ * <p><b>消费者</b>：{@code LogStoreEventListener} → {@code LogStore#saveLogin}；
  * <b>来源</b>：AuthEventListener 四事件（LOGIN/LOGIN_FAILED/LOGOUT/
- * KICKOUT）+ LogService 编程式面。</p>
+ * KICKOUT）+ LogService 编程式面（仅 RELIABLE 档）。</p>
  *
  * @author lvpb
  */

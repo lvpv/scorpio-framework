@@ -11,7 +11,7 @@ import lombok.EqualsAndHashCode;
 /**
  * 操作日志可靠事件（39 号 Q4——RELIABLE 档载荷，Outbox 落库可恢复）。
  *
- * <p><b>消费者</b>：system 层 @EventListener 落操作日志表（建表归业务）；
+ * <p><b>消费者</b>：{@code LogStoreEventListener} → {@code LogStore#saveOperation}（建表归业务 Store）；
  * <b>红线</b>：Entry 的 payload 三字段（requestParams/responseResult/
  * 快照）已过 LogMasker 脱敏——审计即证据，脱敏后记录行为可审计。</p>
  *
