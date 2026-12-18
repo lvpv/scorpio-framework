@@ -30,5 +30,6 @@ mvn -DskipTests install
 ## 发布
 
 中央仓库发布流程、修改说明与异机操作手册见 [PUBLISHING.md](./PUBLISHING.md)。
+旧基线项目同步、坐标迁移与异机接管见 [MIGRATION.md](./MIGRATION.md)。
 
 > AI生成

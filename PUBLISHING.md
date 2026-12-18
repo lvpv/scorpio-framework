@@ -2,6 +2,7 @@
 
 > 适用版本：1.0.0 起。坐标 `io.github.lvpv`，许可证 Apache-2.0。
 > 日常构建（`mvn verify`）与 CI 不受发布配置影响；发布仅在显式 `-P release` 时启用。
+> 持有发布前旧基线（`com.lvpb.scorpio`）的机器请先读 [MIGRATION.md](./MIGRATION.md) 完成同步与迁移。
 
 ## 1. 修改说明（2026-12-18，首发准备）
 
