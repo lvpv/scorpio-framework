@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.lvpb.scorpio</groupId>
+        <groupId>io.github.lvpv</groupId>
         <artifactId>scorpio-framework-parent</artifactId>
         <version>${revision}</version>
         <relativePath>../scorpio-framework-parent</relativePath>
@@ -17,26 +17,26 @@
 
     <dependencies>
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
         <!-- cache 缺席走进程内 Map；桥按类名条件装配，主类不链接 CacheClient -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-cache</artifactId>
             <optional>true</optional>
         </dependency>
 
         <!-- crypto 缺席时 maskType 失败，不回落明文；桥按类名反射，主类不链接 DesensitizeService -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-crypto</artifactId>
             <optional>true</optional>
         </dependency>
 
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-excel</artifactId>
             <optional>true</optional>
         </dependency>

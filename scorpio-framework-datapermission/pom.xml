@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.lvpb.scorpio</groupId>
+        <groupId>io.github.lvpv</groupId>
         <artifactId>scorpio-framework-parent</artifactId>
         <version>${revision}</version>
         <relativePath>../scorpio-framework-parent</relativePath>
@@ -20,7 +20,7 @@
              mybatis 的 scorpioMybatisPlusInterceptor 经 ObjectProvider 收集，19 号 Q7 裁决：
              tenant → datapermission → 分页） -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-mybatis</artifactId>
         </dependency>
 

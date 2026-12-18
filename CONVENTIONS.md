@@ -4,8 +4,9 @@
 
 ## 1. Maven
 
-- 坐标：`com.lvpb.scorpio` / `scorpio-framework-{module}`
+- 坐标：`io.github.lvpv` / `scorpio-framework-{module}`（中央仓库命名空间已按 GitHub 账号 lvpv 验证；Java 根包不变，见 §2）
 - 版本：`${revision}` + flatten（`validate` 阶段）
+- 发布中央仓库：`mvn clean deploy -P release`（GPG 签名 + settings.xml 中 id=central 的门户 Token；日常构建/CI 不带 release profile）
 - 三方版本只在 `scorpio-framework-dependencies`
 - 功能模块 pom **禁止**声明 JUnit 等 test 依赖（父 POM 已注入 `starter-test`）；**契约测 / 单测跟模块走**（`src/test`）
 - **无** `scorpio-framework-test` 聚合仓；跨模块 ArchUnit（零业务表 / 零 Mapper / core 无 AutoConfiguration）挂在 reactor 末模块 `scorpio-framework-datasource`
@@ -80,3 +81,5 @@ L3 模块 outbound、websocket、plugin 缺省关闭，使用方必须写 `scorp
 本仓**不再**内嵌 `examples/`；验证不进 L1 干净仓。
 
 社交登录在 `scorpio-framework-social`（外部 IdP）；oauth 只换票；绑定/配置表在业务 SPI。
+
+> AI生成

@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.lvpb.scorpio</groupId>
+        <groupId>io.github.lvpv</groupId>
         <artifactId>scorpio-framework-parent</artifactId>
         <version>${revision}</version>
         <relativePath>../scorpio-framework-parent</relativePath>
@@ -18,7 +18,7 @@
     <dependencies>
         <!-- core 硬（上下文/异常/JsonUtils/DomainEvent/IpRegionParser） -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
@@ -37,7 +37,7 @@
         <!-- mq optional（39 号 Q4——RELIABLE 投递通道；缺席降级 ASYNC+WARN
              [宪法"mq 不在自动降级"的 scorpio 化：降档不降功能]） -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-mq</artifactId>
             <optional>true</optional>
         </dependency>
@@ -45,14 +45,14 @@
         <!-- crypto optional（Q3——@LogMask 的 PHONE/EMAIL 等规则族复用
              DesensitizeService[框架复用纪律第三次]；缺席降级字段名黑名单单层） -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-crypto</artifactId>
             <optional>true</optional>
         </dependency>
 
         <!-- auth optional：AuthEventListener 监听登录四事件；缺席不装配监听器 -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-auth</artifactId>
             <optional>true</optional>
         </dependency>

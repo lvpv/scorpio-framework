@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.lvpb.scorpio</groupId>
+        <groupId>io.github.lvpv</groupId>
         <artifactId>scorpio-framework-parent</artifactId>
         <version>${revision}</version>
         <relativePath>../scorpio-framework-parent</relativePath>
@@ -17,12 +17,12 @@
 
     <dependencies>
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-auth</artifactId>
         </dependency>
         <!-- social optional：有则 grant_type=social 走 requireBound；无则回落 authenticator -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-social</artifactId>
             <optional>true</optional>
         </dependency>

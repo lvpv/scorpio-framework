@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.lvpb.scorpio</groupId>
+        <groupId>io.github.lvpv</groupId>
         <artifactId>scorpio-framework-parent</artifactId>
         <version>${revision}</version>
         <relativePath>../scorpio-framework-parent</relativePath>
@@ -18,13 +18,13 @@
     <dependencies>
         <!-- core 契约（上下文/异常体系——key 预置变量三源） -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
         <!-- cache 模块（06 号宪法：RedissonClient 在场 + KV 直通——nonce 存储/Redis 基础设施） -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-cache</artifactId>
         </dependency>
         <!-- Spring Boot 基础（自动装配注解体系） -->

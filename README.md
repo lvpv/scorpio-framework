@@ -26,3 +26,9 @@ mvn -DskipTests install
 ## 规范
 
 见 [CONVENTIONS.md](./CONVENTIONS.md)。
+
+## 发布
+
+中央仓库发布流程、修改说明与异机操作手册见 [PUBLISHING.md](./PUBLISHING.md)。
+
+> AI生成

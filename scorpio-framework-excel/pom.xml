@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.lvpb.scorpio</groupId>
+        <groupId>io.github.lvpv</groupId>
         <artifactId>scorpio-framework-parent</artifactId>
         <version>${revision}</version>
         <relativePath>../scorpio-framework-parent</relativePath>
@@ -18,7 +18,7 @@
     <dependencies>
         <!-- core（上下文/异常/事件基建） -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
@@ -26,14 +26,14 @@
         <!-- 路线B 依赖解耦：file 降 optional——excel 业务面只依赖自有 ExcelFileChannel SPI，
              file 在场由装配桥实现（@ConditionalOnClass），缺席时任务档 fail-fast 指引引入 -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-file</artifactId>
             <optional>true</optional>
         </dependency>
 
         <!-- crypto optional：脱敏桥按类名条件装配，列上有 maskType 但服务不在则导出失败 -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-crypto</artifactId>
             <optional>true</optional>
         </dependency>

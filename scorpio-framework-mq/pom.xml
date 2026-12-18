@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.lvpb.scorpio</groupId>
+        <groupId>io.github.lvpv</groupId>
         <artifactId>scorpio-framework-parent</artifactId>
         <version>${revision}</version>
         <relativePath>../scorpio-framework-parent</relativePath>
@@ -18,7 +18,7 @@
     <dependencies>
         <!-- core（EventBus/DomainEvent/Registry/ContextSnapshot 契约 + 异常基座） -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
@@ -75,7 +75,7 @@
 
         <!-- plugin 在场且监听器带 @RequiresFeature 时，注册期调用 FeatureGateChecker。 -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-plugin</artifactId>
             <optional>true</optional>
         </dependency>

@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.lvpb.scorpio</groupId>
+        <groupId>io.github.lvpv</groupId>
         <artifactId>scorpio-framework-parent</artifactId>
         <version>${revision}</version>
         <relativePath>../scorpio-framework-parent</relativePath>
@@ -18,27 +18,27 @@
     <dependencies>
         <!-- core（上下文/异常/事件基建） -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
         <!-- protection 可选：熔断 Bean 缺席时护栏直接放行 -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-protection</artifactId>
             <optional>true</optional>
         </dependency>
 
         <!-- crypto 可选：缺席且密钥为 FPC1 时拒发 -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-crypto</artifactId>
             <optional>true</optional>
         </dependency>
 
         <!-- mq optional（29 号 Q6：出站审计 RELIABLE 事件——缺席 slf4j 双轨降级） -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-mq</artifactId>
             <optional>true</optional>
         </dependency>

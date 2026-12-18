@@ -4,13 +4,36 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.lvpb.scorpio</groupId>
+    <groupId>io.github.lvpv</groupId>
     <artifactId>scorpio-framework-dependencies</artifactId>
     <version>${revision}</version>
     <packaging>pom</packaging>
 
     <name>Scorpio Framework Dependencies (BOM)</name>
     <description>版本仲裁 BOM。三方版本唯一声明点；随模块落地逐步登记。</description>
+    <url>https://github.com/lvpv/scorpio-framework</url>
+
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>lvpv</id>
+            <name>lvpb</name>
+            <url>https://github.com/lvpv</url>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:https://github.com/lvpv/scorpio-framework.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/lvpv/scorpio-framework.git</developerConnection>
+        <url>https://github.com/lvpv/scorpio-framework</url>
+    </scm>
 
     <properties>
         <revision>1.0.0</revision>
@@ -134,12 +157,12 @@
             </dependency>
 
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-core</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-web</artifactId>
                 <version>${revision}</version>
             </dependency>
@@ -174,7 +197,7 @@
                 <version>${druid.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-mybatis</artifactId>
                 <version>${revision}</version>
             </dependency>
@@ -200,17 +223,17 @@
                 <version>${cosid.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-datasource</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-id</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-tenant</artifactId>
                 <version>${revision}</version>
             </dependency>
@@ -286,12 +309,12 @@
                 <version>${redisson.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-cache</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-protection</artifactId>
                 <version>${revision}</version>
             </dependency>
@@ -301,22 +324,22 @@
                 <version>${aviator.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-expression</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-dynamic</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-policy</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-datapermission</artifactId>
                 <version>${revision}</version>
             </dependency>
@@ -331,7 +354,7 @@
                 <version>${javassist.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-mq</artifactId>
                 <version>${revision}</version>
             </dependency>
@@ -356,7 +379,7 @@
                 <version>${poi.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-file</artifactId>
                 <version>${revision}</version>
             </dependency>
@@ -366,57 +389,57 @@
                 <version>${fesod.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-excel</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-job</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-trans</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-social</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-oauth</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-sso</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-open</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-outbound</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-websocket</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-plugin</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-plugin-runtime</artifactId>
                 <version>${revision}</version>
             </dependency>
@@ -427,17 +450,17 @@
                 <version>${sa-token.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-crypto</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-auth</artifactId>
                 <version>${revision}</version>
             </dependency>
             <dependency>
-                <groupId>com.lvpb.scorpio</groupId>
+                <groupId>io.github.lvpv</groupId>
                 <artifactId>scorpio-framework-log</artifactId>
                 <version>${revision}</version>
             </dependency>
@@ -477,4 +500,67 @@
             </plugin>
         </plugins>
     </build>
+
+    <!-- 发布到 Maven 中央仓库：mvn clean deploy -P release（需 GPG 密钥与 settings.xml 中 id=central 的门户 Token） -->
+    <profiles>
+        <profile>
+            <id>release</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <version>3.3.1</version>
+                        <executions>
+                            <execution>
+                                <id>attach-sources</id>
+                                <goals><goal>jar-no-fork</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <version>3.11.2</version>
+                        <configuration>
+                            <doclint>none</doclint>
+                            <charset>UTF-8</charset>
+                            <encoding>UTF-8</encoding>
+                            <docencoding>UTF-8</docencoding>
+                            <quiet>true</quiet>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>attach-javadocs</id>
+                                <goals><goal>jar</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>3.2.7</version>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals><goal>sign</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.8.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>false</autoPublish>
+                            <waitUntil>validated</waitUntil>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

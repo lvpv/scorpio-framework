@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.lvpb.scorpio</groupId>
+        <groupId>io.github.lvpv</groupId>
         <artifactId>scorpio-framework-parent</artifactId>
         <version>${revision}</version>
         <relativePath>../scorpio-framework-parent</relativePath>
@@ -18,33 +18,33 @@
     <dependencies>
         <!-- core（EventBus/DomainEvent 审计事件 + 上下文 + 异常基座） -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
 
         <!-- web（Filter 序基建——防线编排载体） -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-web</artifactId>
         </dependency>
 
         <!-- protection 硬（28 号 Q2/Q5 复用纪律：SignatureService 验签+防重放、
              RateLimitService 调用方配额、SignAppCredentials 凭据档案） -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-protection</artifactId>
         </dependency>
 
         <!-- auth optional：免登录贡献。无 auth 时不装配 OpenAuthExcludeConfiguration -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-auth</artifactId>
             <optional>true</optional>
         </dependency>
 
         <!-- mq optional（28 号 Q6：审计 RELIABLE 事件——缺席时审计降级 slf4j 双轨） -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-mq</artifactId>
             <optional>true</optional>
         </dependency>

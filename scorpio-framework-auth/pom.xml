@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.lvpb.scorpio</groupId>
+        <groupId>io.github.lvpv</groupId>
         <artifactId>scorpio-framework-parent</artifactId>
         <version>${revision}</version>
         <relativePath>../scorpio-framework-parent</relativePath>
@@ -14,12 +14,12 @@
     <description>身份引擎：Sa-Token 薄壳（会话/注解鉴权/ApiKey/IP/Policy/可选 Redis Dao）；登录路径由业务决定；Sign 归 protection。</description>
     <dependencies>
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-core</artifactId>
         </dependency>
         <!-- 可选：在场时把会话事件登记进 mq 注册表 -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-mq</artifactId>
             <optional>true</optional>
         </dependency>
@@ -40,13 +40,13 @@
         </dependency>
         <!-- 可选：policy 在场时提供默认 PolicyAuthDecider -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-policy</artifactId>
             <optional>true</optional>
         </dependency>
         <!-- 可选：在场时提供 Sa-Token RealtimeAuthenticator + 登出踢线；不把 sa-token 写进 websocket -->
         <dependency>
-            <groupId>com.lvpb.scorpio</groupId>
+            <groupId>io.github.lvpv</groupId>
             <artifactId>scorpio-framework-websocket</artifactId>
             <optional>true</optional>
         </dependency>
