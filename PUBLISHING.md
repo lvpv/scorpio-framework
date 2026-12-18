@@ -23,7 +23,7 @@
 
 ```mermaid
 graph TD
-  A[mvn clean deploy -P release] --> B[逐模块 GPG 签名 弹窗输 passphrase]
+  A[预热 GPG passphrase 缓存 见 3.5] --> B[mvn clean deploy -P release 逐模块 GPG 签名]
   B --> C[上传 Sonatype 门户 staging]
   C --> D[门户自动校验 VALIDATED]
   D --> E[人工在门户点 Publish]
@@ -36,9 +36,12 @@ graph TD
 
 在新机器上从零配置到可发布，按以下顺序执行。命名空间与账号绑定，**无需重新验证**。
 
+**前置（代码同步）**：新机器 clone/pull 的仓库必须包含发布配置提交（根 `pom.xml` 含 `central-publishing-maven-plugin` 与 `release` profile）。自检：`Select-String -Path pom.xml -Pattern central-publishing` 有命中即具备；若无，先在持有发布配置的机器上 push，再在本机 pull。
+
 ### 3.1 环境准备
 
 - JDK 21+、Maven 3.9+、Git。
+- 先查 GPG 程序是否可用：`gpg --version`。**新机器没有 GPG 密钥是正常状态**（密钥按 §3.3 新建或迁移，无需从旧机器带任何东西）；若连 gpg 程序也没有：Windows 推荐 `winget install GnuPG.Gpg4win`（或官网下载安装），装完重开终端；也可用 Git for Windows 自带 gpg（见下）。
 - GPG 二选一：
   - Git for Windows 自带 GnuPG（`<Git安装目录>\usr\bin\gpg.exe`），或安装 Gpg4win / 系统 gnupg。
   - **Git 自带 gpg 的两个坑**：
@@ -80,6 +83,15 @@ gpg --keyserver hkps://keyserver.ubuntu.com --send-keys <40位指纹>
 公钥必须能在公共密钥服务器检索到（Sonatype 验签时联网取公钥）。上传后可用
 `https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x<keyId>` 验证（搜索索引可能延迟几分钟，按指纹直查为准）。
 
+**passphrase 缓存配置（建议两台机器都做）**：`~/.gnupg/gpg-agent.conf` 追加以下内容后执行 `gpgconf --kill gpg-agent`：
+
+```
+default-cache-ttl 7200
+max-cache-ttl 28800
+```
+
+原因：deploy 的 batch 签名不弹密码框，完全依赖 agent 缓存，见 §3.5。
+
 ### 3.4 settings.xml
 
 在 Maven 的 `conf/settings.xml`（或 `~/.m2/settings.xml`）`<servers>` 段加入，**id 必须是 `central`**（与插件 `publishingServerId` 一致）：
@@ -98,21 +110,26 @@ gpg --keyserver hkps://keyserver.ubuntu.com --send-keys <40位指纹>
 # Git 自带 gpg 时需要（Gpg4win/系统 gpg 已在 PATH 则跳过）
 $env:Path = "<Git安装目录>\usr\bin;" + $env:Path
 
-# 需要代理的网络环境：JVM 代理只给境外站点，镜像直连
-mvn clean deploy -P release `
-  "-Dhttps.proxyHost=127.0.0.1" "-Dhttps.proxyPort=7890" `
-  "-Dhttp.proxyHost=127.0.0.1" "-Dhttp.proxyPort=7890" `
-  "-Dhttp.nonProxyHosts=maven.aliyun.com|*.aliyun.com|localhost|127.0.0.1"
+# 步骤一：预热 passphrase（首次或缓存超 2 小时必做）。弹密码框由人工输入。
+# 原因：maven-gpg-plugin 以 --batch 签名，禁止弹框；未缓存会报 No pinentry 直接失败
+"test" | gpg --clearsign --local-user <keyId> --output $env:TEMP\prewarm.asc
+# 成功标志：退出码 0 且生成 prewarm.asc；此后 2 小时内 deploy 无需再输密码
+
+# 步骤二：上传。代理参数走环境变量，避免 PowerShell/cmd 对 | 的二次解析
+$env:JAVA_TOOL_OPTIONS = "-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=7890 -Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=7890 -Dhttp.nonProxyHosts=maven.aliyun.com|*.aliyun.com|localhost|127.0.0.1"
+mvn clean deploy -P release "-DskipTests"
+# 不需要代理的网络环境：跳过 JAVA_TOOL_OPTIONS 一行
 ```
 
-- 签名阶段屏幕弹 pinentry 密码框，输入密钥 passphrase（gpg-agent 会缓存一段时间，可能弹 1~2 次）。
-- 插件逐模块上传并等待门户校验，全部 VALIDATED 后命令返回。
+- 成功标志：日志出现 `Uploaded bundle successfully ... deploymentId: <uuid>` 与 `has been validated`；记下 deploymentId 供门户核对。
+- 报 `gpg: signing failed: No pinentry` = 未预热或缓存过期：重跑步骤一再 deploy。
+- **不要**把代理写成 mvn 命令行参数 `-Dhttp.nonProxyHosts=...|...`：cmd 二次解析会把 `|` 当管道符，命令碎裂报错。
 - 发布构建建议先在同代码树跑过完整 `mvn verify`；deploy 时可 `-DskipTests` 节省时间。
 
 ### 3.6 门户 Publish 与验证
 
 1. 门户 → **View Deployments**：确认本次 deployment 状态 VALIDATED，核对构件清单（31 个）。
-2. 点 **Publish**（不可逆）。约 30 分钟后同步到 `repo.maven.apache.org/maven2`；search.maven.org 索引更新需数小时。
+2. 点 **Publish**（不可逆）。约 30 分钟后同步到 `repo.maven.apache.org/maven2`；search.maven.org 索引更新需数小时。国内镜像（阿里云等）从中央仓库二次同步，通常再滞后数小时至一天；**镜像 404 不代表发布失败**，以官方仓库目录为准。
 3. 验证（任选）：
    - 浏览器打开 `https://repo.maven.apache.org/maven2/io/github/lvpv/scorpio-framework-core/1.0.0/`；
    - 干净环境执行 `mvn dependency:get "-Dartifact=io.github.lvpv:scorpio-framework-core:1.0.0"`。
@@ -124,6 +141,9 @@ mvn clean deploy -P release `
 2. 完整 `mvn verify` 通过后，按 §3.5 上传、§3.6 发布。
 3. **已发布版本号不可复用**；修复只能递增版本（如 1.0.1）。中央仓库正式通道不接受 SNAPSHOT。
 4. 建议发布提交打 git tag（如 `v1.0.1`），保证发布物与源码记录对应。
+5. 版本号语义建议：修 bug 递增修订号（1.0.1）；兼容新功能递增次版本号（1.1.0）；破坏性变更递增主版本号（2.0.0）。同步更新 README 的“当前版本”字样。
+6. **多机协作纪律**：发版前先 pull；同一版本号只允许一台机器发布一次（已发布版本再 deploy 会校验失败）；不同机器可用不同 GPG 密钥，不影响同一命名空间发布。
+7. 发布配置本身的改动（POM/profile/文档）须先 commit 并 push，其他机器 pull 后才具备发布能力。
 
 ## 5. 常见问题
 
@@ -134,8 +154,15 @@ mvn clean deploy -P release `
 | `error running '/usr/lib/gnupg/keyboxd'` | Git 自带 gpg 缺 DLL 搜索路径：会话 PATH 前置 `<Git目录>\usr\bin` |
 | `cannot open 'no tty'` | 无终端环境：改在可见终端执行，或配置 gpg-agent.conf 的 pinentry-program 为 pinentry-w32.exe |
 | 签名失败 / 验签不通过 | 公钥未上传密钥服务器，或签名密钥与上传公钥不匹配；按 §3.3 核对 |
+| `gpg: signing failed: No pinentry` | batch 签名不弹框且 passphrase 未缓存：按 §3.5 步骤一预热后重试 |
 | 门户校验 FAILED（缺件） | 某模块缺 sources/javadoc/asc：确认该模块继承 parent 且以 `-P release` 构建；pom  packaging 模块无需 jar 附件 |
 | javadoc 构建报错 | profile 已设 doclint none；若仍失败看具体模块注释语法，修复后重跑 |
 | 上传超时 | 境外链路问题：按 §3.5 配 JVM 代理，镜像域名留在 nonProxyHosts |
+
+## 6. 自动化边界（供 AI 工具执行参考）
+
+- **可由 AI/脚本直接执行**：环境检查、密钥生成命令（passphrase 输入除外）、公钥上传与检索验证、settings.xml 写入（Token 值由人提供）、三处 revision 修改、`mvn verify` / `mvn deploy -P release`、同步探测与 `dependency:get` 验证。
+- **必须由人完成**：门户登录与 Token 生成（浏览器+账号）、pinentry 输入 passphrase、门户点 Publish（不可逆决策）、私钥迁移文件的加密传输。
+- **判定锚点**：verify 以 `BUILD SUCCESS` 且测试 0 失败为准；deploy 以 `has been validated` 为准；发布成功以门户构件页 HTTP 200 为准；全球可用以官方仓库目录出现文件且 `dependency:get` 成功为准。
 
 > AI生成
