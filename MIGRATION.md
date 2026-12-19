@@ -83,6 +83,8 @@
 
 ## 5. 那台电脑如何一步一步更新与迁移
 
+下列 PowerShell 命令给 Windows 主机器用。macOS 把同样的 git 步骤改成 bash 即可，无需另写一套流程。本机若已经 `main` 对齐 `origin/main` 且含 `70d4c5e` / `9f290e9` / MIGRATION 提交，跳过 Step 0～2，直接做 Step 3c（下游坐标）和 §6（发布环境）。
+
 ### Step 0 备份（先做，防丢工作）
 
 ```powershell
@@ -93,6 +95,16 @@ git log --oneline -5                     # 记录本地 HEAD
 git status --short                       # 记录未提交改动
 ```
 
+macOS：
+
+```bash
+cd <本地仓库目录>
+git branch backup/pre-migration
+git bundle create ../scorpio-pre-migration.bundle --all
+git log --oneline -5
+git status --short
+```
+
 ### Step 1 取远程并检查分叉
 
 ```powershell
@@ -100,6 +112,8 @@ git fetch origin
 git log --oneline main..origin/main      # 远程有、本地没有（应含 70d4c5e、9f290e9 等）
 git log --oneline origin/main..main      # 本地有、远程没有（本地增量提交）
 ```
+
+macOS 同样执行上述三条 git 命令。
 
 按下表选择合并方式：
 
@@ -136,14 +150,18 @@ Get-ChildItem -Recurse -Filter pom.xml | ForEach-Object {
 
 **3c 下游业务工程改坐标**（若该机器另有引用本框架的业务项目）：
 
+只改**框架构件**的 groupId。下游工程自己的 groupId（例如身份示例、平台仓的 `com.lvpb.scorpio`）保持不动。不要对业务仓执行「全文替换所有 `<groupId>com.lvpb.scorpio</groupId>`」。
+
 ```xml
-<!-- 旧 -->
+<!-- 旧：框架依赖 / BOM -->
 <groupId>com.lvpb.scorpio</groupId>
+<artifactId>scorpio-framework-dependencies</artifactId>
 <!-- 新 -->
 <groupId>io.github.lvpv</groupId>
+<artifactId>scorpio-framework-dependencies</artifactId>
 ```
 
-依赖版本改 `1.0.0`（中央仓库同步落地后直接拉取），或先在本仓 `mvn -DskipTests install` 用本地安装过渡。推荐引 BOM 仲裁：
+依赖版本改 `1.0.0`，从 Maven Central 直接拉取。只有改框架源码、尚未发新版本时，才用本仓 `mvn -DskipTests install` 过渡。推荐引 BOM 仲裁：
 
 ```xml
 <dependencyManagement>
@@ -175,7 +193,7 @@ git push origin main                                                            
 ### 6.1 配置步骤摘要
 
 1. **Token**：GitHub lvpv 登录 central.sonatype.com → View Account → Generate User Token → 写入 settings.xml（§6.2 模板）。命名空间免验证（账号绑定）。
-2. **GPG**：无程序先装（`winget install GnuPG.Gpg4win` 或 Git 自带）；**无密钥属正常**，推荐本机新建：
+2. **GPG**：Windows 无程序先装（`winget install GnuPG.Gpg4win` 或 Git 自带）；macOS 用 `brew install gnupg pinentry-mac`。**无密钥属正常**，推荐本机新建：
 
    ```powershell
    gpg --quick-gen-key "lvpb <lvpv@users.noreply.github.com>" rsa4096 sign never
@@ -183,7 +201,9 @@ git push origin main                                                            
    gpg --keyserver hkps://keyserver.ubuntu.com --send-keys <40位指纹>
    ```
 
-3. **gpg-agent.conf**（`~/.gnupg/gpg-agent.conf`，Git 自带 gpg 才需 pinentry 行）：
+3. **gpg-agent.conf**（`~/.gnupg/gpg-agent.conf`）：
+
+   Windows，且使用 Git 自带 gpg 时：
 
    ```
    pinentry-program D:/Git/git/Git/usr/bin/pinentry-w32.exe
@@ -191,7 +211,15 @@ git push origin main                                                            
    max-cache-ttl 28800
    ```
 
-   写完 `gpgconf --kill gpg-agent`。路径按本机 Git 安装位置改。
+   macOS（Homebrew）：
+
+   ```
+   pinentry-program /opt/homebrew/bin/pinentry-mac
+   default-cache-ttl 7200
+   max-cache-ttl 28800
+   ```
+
+   写完 `gpgconf --kill gpg-agent`。路径按本机安装位置改。详细 macOS 步骤见 PUBLISHING.md §3.7。
 4. **代理**：按本机网络决定；需要时用 §6.2 的 JAVA_TOOL_OPTIONS。
 5. 详细版见 PUBLISHING.md §3。
 

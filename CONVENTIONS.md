@@ -4,7 +4,8 @@
 
 ## 1. Maven
 
-- 坐标：`io.github.lvpv` / `scorpio-framework-{module}`（中央仓库命名空间已按 GitHub 账号 lvpv 验证；Java 根包不变，见 §2）
+- 坐标：`io.github.lvpv` / `scorpio-framework-{module}`（中央仓库命名空间已按 GitHub 账号 lvpv 验证）
+- Maven `groupId` 与 Java 包名故意不一致：POM 只写 `io.github.lvpv`，包名继续 `com.lvpb.scorpio.framework.*`。不要把包名抄进 `<groupId>`
 - 版本：`${revision}` + flatten（`validate` 阶段）
 - 发布中央仓库：`mvn clean deploy -P release`（GPG 签名 + settings.xml 中 id=central 的门户 Token；日常构建/CI 不带 release profile）
 - 三方版本只在 `scorpio-framework-dependencies`

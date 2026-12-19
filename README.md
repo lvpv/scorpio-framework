@@ -9,13 +9,19 @@ L1 机制框架（Boot 4.2.1 / Java 21）。当前版本 **1.0.0**。
 - 站点：<https://lvpv.github.io/scorpio-framework-docs/>
 - 源码：<https://github.com/lvpv/scorpio-framework-docs>
 
+## 坐标
+
+Maven 坐标：`io.github.lvpv` / `scorpio-framework-{module}`。  
+Java 根包：`com.lvpb.scorpio.framework.{module}`。  
+`1.0.0` 已发布到 Maven Central。使用方引入 BOM `io.github.lvpv:scorpio-framework-dependencies:1.0.0` 即可。
+
 ## 构建
 
 ```bash
 mvn -q verify
 ```
 
-本地安装供业务项目引用：
+改源码、尚未发新版本时，才需要本地安装：
 
 ```bash
 mvn -DskipTests install

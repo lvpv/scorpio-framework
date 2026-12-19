@@ -37,6 +37,8 @@ graph TD
 
 在新机器上从零配置到可发布，按以下顺序执行。命名空间与账号绑定，**无需重新验证**。
 
+下文命令以 Windows / PowerShell 为主。本仓库维护用的 macOS 机器见 **§3.7**，不要把 `winget`、`pinentry-w32.exe`、`$env:TEMP` 原样抄到 Mac 上。
+
 **前置（代码同步）**：新机器 clone/pull 的仓库必须包含发布配置提交（根 `pom.xml` 含 `central-publishing-maven-plugin` 与 `release` profile）。自检：`Select-String -Path pom.xml -Pattern central-publishing` 有命中即具备；若无，先在持有发布配置的机器上 push，再在本机 pull。
 
 ### 3.1 环境准备
@@ -135,6 +137,58 @@ mvn clean deploy -P release "-DskipTests"
    - 浏览器打开 `https://repo.maven.apache.org/maven2/io/github/lvpv/scorpio-framework-core/1.0.0/`；
    - 干净环境执行 `mvn dependency:get "-Dartifact=io.github.lvpv:scorpio-framework-core:1.0.0"`。
 4. 使用方无需任何仓库配置，直接声明依赖即可；版本仲裁引入 `io.github.lvpv:scorpio-framework-dependencies:1.0.0`（type=pom, scope=import）。
+
+### 3.7 macOS 操作手册
+
+已在 macOS（Apple Silicon / Homebrew）上核对过的路径。Windows 专有步骤仍以 §3.1～§3.5 为准。
+
+**环境**
+
+```bash
+brew install gnupg pinentry-mac
+gpg --version
+```
+
+`~/.gnupg/gpg-agent.conf`：
+
+```
+pinentry-program /opt/homebrew/bin/pinentry-mac
+default-cache-ttl 7200
+max-cache-ttl 28800
+```
+
+写完执行 `gpgconf --kill gpg-agent`。shell 里保留 `export GPG_TTY=$(tty)`，pinentry 才能找到当前终端。
+
+**settings.xml**
+
+本机 Maven 安装在 `/Users/lvpb/App/Maven/apache-maven-3.9.12`，全局 `conf/settings.xml` 已指定本地仓库 `/Users/lvpb/Store/MavenRepository`。用户级配置写 `~/.m2/settings.xml` 的 `<servers>`，**id 必须是 `central`**。不要把 Token 写进仓库或全局 Maven 安装目录后提交。若 `~/.m2/settings.xml` 不写 `<localRepository>`，仍走全局仓库路径。
+
+**迁移已有密钥或本机新建**（与 §3.3 相同，命令改 bash）：
+
+```bash
+# 方案 A：导入
+gpg --import scorpio-secret.asc
+gpg --list-secret-keys --keyid-format long
+rm -f scorpio-secret.asc
+
+# 方案 B：新建
+gpg --quick-gen-key "lvpb <lvpv@users.noreply.github.com>" rsa4096 sign never
+gpg --list-secret-keys --keyid-format long
+gpg --keyserver hkps://keyserver.ubuntu.com --send-keys <40位指纹>
+```
+
+**预热与上传**
+
+```bash
+export GPG_TTY=$(tty)
+echo test | gpg --clearsign --local-user <keyId> --output /tmp/prewarm.asc
+
+# 需要代理时
+export JAVA_TOOL_OPTIONS="-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=7890 -Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=7890 -Dhttp.nonProxyHosts=maven.aliyun.com|*.aliyun.com|localhost|127.0.0.1"
+mvn clean deploy -P release -DskipTests
+```
+
+成功锚点与 §3.5 / §3.6 相同。下一发版从 `1.0.1` 起，不要重发 `1.0.0`。
 
 ## 4. 版本迭代
 
